@@ -1,6 +1,7 @@
 const mysql = require('mysql2/promise');
 
 let pool = null;
+let dbReady = false;
 
 /**
  * Get or create the MySQL connection pool.
@@ -16,9 +17,31 @@ function getPool() {
       waitForConnections: true,
       connectionLimit: 10,
       queueLimit: 0,
+      connectTimeout: 2000,
     });
   }
   return pool;
+}
+
+/**
+ * Probe MySQL once at startup; if unreachable, fall back to in-memory store.
+ */
+async function initDatabase() {
+  try {
+    const conn = await getPool().getConnection();
+    await conn.ping();
+    conn.release();
+    dbReady = true;
+    console.log('[DB] Connected to MySQL:', process.env.DB_NAME || 'aqua_bill');
+  } catch (err) {
+    dbReady = false;
+    console.warn('[DB] MySQL unavailable, running with unified in-memory store:', err.message);
+  }
+  return dbReady;
+}
+
+function isDbReady() {
+  return dbReady;
 }
 
 /**
@@ -41,5 +64,7 @@ async function withTransaction(callback) {
 
 module.exports = {
   getPool,
+  initDatabase,
+  isDbReady,
   withTransaction,
 };

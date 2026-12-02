@@ -1,10 +1,25 @@
-const { getPool, withTransaction } = require('../config/db');
+const { getPool, withTransaction, isDbReady } = require('../config/db');
+const store = require('../config/memoryStore');
 
 /**
- * MySQL repository for invoices, invoice_details, and related meter reading lookups.
+ * Repository for invoices, invoice_details, and related meter reading lookups.
  */
 const invoiceModel = {
   async findAll({ status, billing_period_id, customer_id, search, page = 1, limit = 10 } = {}) {
+    if (!isDbReady()) {
+      let filtered = [...store.invoices];
+      if (status) filtered = filtered.filter((i) => i.status === status);
+      if (billing_period_id) filtered = filtered.filter((i) => i.billing_period_id === Number(billing_period_id));
+      if (customer_id) filtered = filtered.filter((i) => i.customer_id === Number(customer_id));
+      if (search) {
+        const q = search.trim().toLowerCase();
+        filtered = filtered.filter(
+          (i) => i.invoice_code.toLowerCase().includes(q) || (i.customer_name || '').toLowerCase().includes(q)
+        );
+      }
+      const start = (Number(page) - 1) * Number(limit);
+      return { items: filtered.slice(start, start + Number(limit)), total: filtered.length };
+    }
     const pool = getPool();
     const conditions = [];
     const params = [];
@@ -54,6 +69,9 @@ const invoiceModel = {
   },
 
   async findById(id) {
+    if (!isDbReady()) {
+      return store.invoices.find((i) => i.id === Number(id)) || null;
+    }
     const pool = getPool();
     const [rows] = await pool.query(
       `SELECT i.*,
@@ -74,6 +92,9 @@ const invoiceModel = {
   },
 
   async findByCustomerId(customerId) {
+    if (!isDbReady()) {
+      return store.invoices.filter((i) => i.customer_id === Number(customerId));
+    }
     const pool = getPool();
     const [rows] = await pool.query(
       `SELECT i.*, (i.total_amount - i.paid_amount) AS remaining_amount
@@ -86,6 +107,9 @@ const invoiceModel = {
   },
 
   async findReadingForBilling(meterReadingId) {
+    if (!isDbReady()) {
+      return store.readings.find((r) => r.id === Number(meterReadingId)) || null;
+    }
     const pool = getPool();
     const [rows] = await pool.query(
       `SELECT mr.id, mr.water_meter_id, mr.billing_period_id,
@@ -101,6 +125,9 @@ const invoiceModel = {
   },
 
   async findActiveInvoiceByReadingId(meterReadingId) {
+    if (!isDbReady()) {
+      return store.invoices.find((i) => i.meter_reading_id === Number(meterReadingId) && i.status !== 'cancelled') || null;
+    }
     const pool = getPool();
     const [rows] = await pool.query(
       `SELECT id, invoice_code, status FROM invoices
@@ -112,6 +139,22 @@ const invoiceModel = {
   },
 
   async create(invoiceData, details) {
+    if (!isDbReady()) {
+      const reading = store.readings.find((r) => r.id === Number(invoiceData.meter_reading_id));
+      const created = {
+        id: Date.now(),
+        ...invoiceData,
+        customer_name: reading?.customer_name || '',
+        period: reading?.period || '12/2026',
+        paid_amount: 0,
+        remaining_amount: invoiceData.total_amount,
+        status: 'unpaid',
+        details,
+      };
+      if (reading) reading.invoiced = true;
+      store.invoices.unshift(created);
+      return created;
+    }
     return withTransaction(async (conn) => {
       const [result] = await conn.query(
         `INSERT INTO invoices (
@@ -163,6 +206,12 @@ const invoiceModel = {
   },
 
   async update(id, data) {
+    if (!isDbReady()) {
+      const idx = store.invoices.findIndex((i) => i.id === Number(id));
+      if (idx === -1) return null;
+      store.invoices[idx] = { ...store.invoices[idx], ...data };
+      return store.invoices[idx];
+    }
     const pool = getPool();
     const fields = [];
     const params = [];

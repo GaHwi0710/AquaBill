@@ -1,10 +1,18 @@
-const { getPool, withTransaction } = require('../config/db');
+const { getPool, withTransaction, isDbReady } = require('../config/db');
+const store = require('../config/memoryStore');
 
 /**
- * MySQL repository for water_tariffs and tariff_tiers.
+ * Repository for water_tariffs and tariff_tiers (MySQL with automatic memoryStore fallback).
  */
 const tariffModel = {
   async findAll({ customer_type_id, status, page = 1, limit = 10 } = {}) {
+    if (!isDbReady()) {
+      let filtered = [...store.tariffs];
+      if (customer_type_id) filtered = filtered.filter((t) => t.customer_type_id === Number(customer_type_id));
+      if (status) filtered = filtered.filter((t) => t.status === status);
+      const start = (Number(page) - 1) * Number(limit);
+      return { items: filtered.slice(start, start + Number(limit)), total: filtered.length };
+    }
     const pool = getPool();
     const conditions = [];
     const params = [];
@@ -63,6 +71,9 @@ const tariffModel = {
   },
 
   async findById(id) {
+    if (!isDbReady()) {
+      return store.tariffs.find((t) => t.id === Number(id)) || null;
+    }
     const pool = getPool();
     const [rows] = await pool.query(
       `SELECT wt.*, ct.name AS customer_type_name
@@ -81,6 +92,9 @@ const tariffModel = {
   },
 
   async findActiveByCustomerType(customerTypeId, targetDate = null) {
+    if (!isDbReady()) {
+      return store.tariffs.find((t) => t.customer_type_id === Number(customerTypeId) && t.status === 'active') || null;
+    }
     const pool = getPool();
     const dateParam = targetDate || new Date().toISOString().slice(0, 10);
     const [rows] = await pool.query(
@@ -103,6 +117,31 @@ const tariffModel = {
   },
 
   async create(data) {
+    if (!isDbReady()) {
+      if ((data.status || 'active') === 'active') {
+        for (const t of store.tariffs) {
+          if (t.customer_type_id === Number(data.customer_type_id) && t.status === 'active') {
+            t.status = 'inactive';
+          }
+        }
+      }
+      const typeName = store.customerTypes.find((c) => c.id === Number(data.customer_type_id))?.name || '';
+      const created = {
+        id: Date.now(),
+        code: data.code.trim(),
+        name: data.name.trim(),
+        customer_type_id: Number(data.customer_type_id),
+        customer_type_name: typeName,
+        tax_rate: Number(data.tax_rate ?? 0.05),
+        env_fee_rate: Number(data.env_fee_rate ?? 0.1),
+        effective_from: data.effective_from,
+        effective_to: data.effective_to || null,
+        status: data.status || 'active',
+        tiers: data.tiers,
+      };
+      store.tariffs.unshift(created);
+      return created;
+    }
     return withTransaction(async (conn) => {
       if (data.status === 'active') {
         await conn.query(
@@ -194,6 +233,11 @@ const tariffModel = {
   },
 
   async deactivate(id) {
+    if (!isDbReady()) {
+      const idx = store.tariffs.findIndex((t) => t.id === Number(id));
+      if (idx !== -1) store.tariffs[idx].status = 'inactive';
+      return store.tariffs[idx] || null;
+    }
     const pool = getPool();
     await pool.query(`UPDATE water_tariffs SET status = 'inactive' WHERE id = ?`, [Number(id)]);
     return this.findById(id);
