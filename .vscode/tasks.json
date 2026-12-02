@@ -36,13 +36,6 @@
       "type": "shell",
       "dependsOn": "Build AquaBill (.NET 4.8)",
       "command": "${workspaceFolder}\\src\\AquaBill.WinForms\\bin\\Debug\\AquaBill.exe"
-    },
-    {
-      "label": "Run AquaBill SQL Server Verification",
-      "type": "shell",
-      "dependsOn": "Build AquaBill (.NET 4.8)",
-      "command": "${workspaceFolder}\\tests\\AquaBill.Verify\\bin\\Debug\\AquaBill.Verify.exe",
-      "group": "test"
     }
   ]
 }
