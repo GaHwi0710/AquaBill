@@ -1,0 +1,193 @@
+# BÁO CÁO KẾT QUẢ BÀI TẬP LỚN – AQUABILL (PHIÊN BẢN WINFORMS .NET 4.8 + SQL SERVER 2022)
+
+> Tài liệu chuẩn hóa để nhóm trực tiếp chuyển sang file Word (`.docx`) theo đúng cấu trúc yêu cầu của giảng viên.
+
+---
+
+## TRANG 1 – TRANG BÌA
+
+- **Tên đề tài:** Xây dựng phần mềm quản lý khách hàng, tiêu thụ và tính tiền nước sạch **AquaBill**
+- **Học phần:** Ứng dụng Tin học trong Tài chính – Ngân hàng *(hoặc tên học phần theo lớp)*
+- **Đơn vị:** Trường Đại học Tài chính – Ngân hàng Hà Nội
+- **Nhóm thực hiện:** Nhóm *(điền số nhóm, VD: Nhóm 2)*
+- **Danh sách thành viên:**
+  1. Kiều Gia Huy – Technical Lead & Tích hợp hệ thống
+  2. Ngô Gia Huy – Thiết kế CSDL SQL Server 2022 & ERD
+  3. Nguyễn Duy An – Nghiệp vụ & Thuật toán tính tiền bậc thang
+  4. Nguyễn Trung Đức – Thiết kế & Chụp ảnh giao diện WinForms, Hướng dẫn sử dụng
+  5. Đinh Tiến Đạt – Kiểm thử chức năng, Slide & Kịch bản Demo
+
+---
+
+## TRANG 2 – BẢNG PHÂN CÔNG NHIỆM VỤ THÀNH VIÊN
+
+| STT | Thành viên | Vai trò | Nhiệm vụ chính (theo hệ thống WinForms + SQL Server 2022) | Sản phẩm bàn giao |
+|---|---|---|---|---|
+| 1 | **Kiều Gia Huy** | Technical Lead / C# Developer | Xây dựng toàn bộ ứng dụng WinForms (.NET Framework 4.8): `Program.cs`, `DangNhap`, `frmMain` (`MenuStrip`), 11 màn hình nghiệp vụ, `DbHelper` (`ADO.NET`), `CrystalReportService`, test tích hợp trên SQL Server 2022 và ghép báo cáo cuối | Source code `AquaBill.sln` + File Word tổng hợp |
+| 2 | **Ngô Gia Huy** | Database & ERD (SSMS 2022) | Chạy script `AquaBill_Full_SSMS2022.sql` trên SQL Server 2022 Express (`.\SQLEXPRESS`), vẽ/xuất sơ đồ ERD 15 bảng trên SSMS, mô tả khóa chính/khóa ngoại/View/Stored Procedure | Sơ đồ ERD 15 bảng + Phần thiết kế CSDL |
+| 3 | **Nguyễn Duy An** | Nghiệp vụ & Thuật toán | Vẽ lưu đồ thuật toán tính tiền nước bậc thang (`25 m³ = 166.750 đ`, VAT 5%, BVMT 10%), phân tích quy trình ghi chỉ số (bình thường, quay vòng, thay đồng hồ) | Lưu đồ thuật toán + Phần phân tích nghiệp vụ |
+| 4 | **Nguyễn Trung Đức** | Giao diện & Hướng dẫn | Chạy `AquaBill.exe`, chụp ảnh minh họa toàn bộ Form theo đúng trình tự sử dụng (`DangNhap` -> `frmMain` -> `MenuStrip` -> 11 màn hình -> `Thoát`), viết chú thích & hướng dẫn thao tác | Bộ ảnh màn hình + Phần 3 (Cài đặt phần mềm) |
+| 5 | **Đinh Tiến Đạt** | Kiểm thử & Slide | Thực hiện kiểm thử các ca đúng/sai trên phần mềm (`AquaBill.exe` + `AquaBill.Verify.exe`), chuẩn bị kịch bản demo trực tiếp & Slide thuyết trình | Bảng Test Case + Slide PowerPoint + Kịch bản demo |
+
+---
+
+## PHẦN 1: ĐẶT BÀI TOÁN
+
+### 1.1. Lý do chọn đề tài
+Tại các đơn vị cấp nước sạch quy mô vừa và nhỏ, việc ghi nhận chỉ số đồng hồ nước theo kỳ, tính tiền nước theo nhiều bậc lũy tiến kèm thuế VAT (5%) và phí bảo vệ môi trường (10%), theo dõi hóa đơn thanh toán một phần hoặc quá hạn thường dễ xảy ra sai sót khi xử lý thủ công bằng sổ sách hoặc Excel rời rạc. Do đó, nhóm xây dựng phần mềm **AquaBill** nhằm tin học hóa khép kín quy trình từ quản lý khách hàng -> đồng hồ -> ghi chỉ số -> lập hóa đơn -> thu tiền -> theo dõi công nợ -> báo cáo thống kê.
+
+### 1.2. Mục tiêu và phạm vi đề tài
+- **Mục tiêu:** Xây dựng ứng dụng Desktop ổn định, giao diện thống nhất, dữ liệu lưu trữ tập trung trên **SQL Server 2022 Express**, chống sai lệch công thức tính tiền bậc thang và chống thu trùng/thu vượt công nợ.
+- **Công nghệ sử dụng:**
+  - Ngôn ngữ & Framework: **C# / .NET Framework 4.8** (Windows Forms).
+  - Công cụ phát triển: **Visual Studio Code** (kèm `.vscode/tasks.json` gọi `MSBuild.exe`) hoặc **Visual Studio 2022 Community**.
+  - Hệ quản trị CSDL: **Microsoft SQL Server 2022 Express** (`.\SQLEXPRESS`), quản trị bằng **SSMS 2022**.
+  - Báo cáo & In ấn: **Crystal Reports 2022 Adapter** (`AquaBillReportDataSet.xsd`, SQL Views + `PrintPreviewDialog` tích hợp).
+- **Đối tượng sử dụng (5 vai trò):** Quản trị viên (`admin`), Nhân viên quản lý (`staff`), Nhân viên ghi chỉ số (`reader`), Nhân viên kế toán (`accountant`), Người quản lý (`manager`).
+
+---
+
+## PHẦN 2: PHÂN TÍCH, THIẾT KẾ
+
+### 2.1. Quy trình nghiệp vụ tổng thể
+1. Thêm/quản lý **Khách hàng** theo 4 nhóm (`Hộ sinh hoạt`, `Kinh doanh dịch vụ`, `Sản xuất công nghiệp`, `Cơ quan hành chính`).
+2. Gắn **Đồng hồ nước** cho khách hàng; hỗ trợ thay thế đồng hồ định kỳ/hỏng hóc (`meter_replacements`) mà vẫn giữ nguyên lịch sử chỉ số cũ.
+3. Tạo **Kỳ ghi chỉ số** và **Ghi chỉ số nước** (`normal`, `rollover`, `replacement`, `broken_estimate`), kiểm tra chống ghi trùng kỳ và chống chỉ số âm.
+4. Cấu hình **Biểu giá bậc thang** liên tục (kiểm tra `min_usage` bậc sau = `max_usage` bậc trước).
+5. **Lập hóa đơn** từ chỉ số chờ xử lý trong `SqlTransaction`, lưu chi tiết từng bậc vào `invoice_details`, có unique index `UX_invoices_active_reading` ngăn lập trùng hóa đơn trên cùng bản ghi chỉ số.
+6. **Ghi nhận thanh toán** qua Stored Procedure `dbo.sp_RecordPayment` (hỗ trợ thanh toán đủ hoặc một phần, tự động đổi trạng thái `partial` / `paid`, chặn thu vượt số dư còn lại).
+7. **Theo dõi công nợ** quá hạn (`vw_DebtAging`), **Báo cáo doanh thu** (`vw_MonthlyRevenue`) và in hóa đơn/báo cáo (`vw_InvoicePrint`).
+
+### 2.2. Thiết kế Cơ sở dữ liệu (15 bảng trên SQL Server 2022)
+*(12 bảng lõi theo thiết kế ban đầu + 3 bảng nâng cấp thực tế để xử lý thay đồng hồ, lưu cấu hình và nhật ký)*:
+
+1. `roles` – Danh mục 5 vai trò phân quyền
+2. `users` – Tài khoản nhân viên (mật khẩu mã hóa `SHA256` / `PBKDF2`)
+3. `customer_types` – 4 nhóm khách hàng
+4. `customers` – Hồ sơ khách hàng
+5. `water_meters` – Đồng hồ nước (`active`, `broken`, `replaced`)
+6. `meter_replacements` – Lịch sử thay thế đồng hồ nước *(bổ sung sau Audit)*
+7. `billing_periods` – Kỳ tính tiền (`open`, `closed`)
+8. `meter_readings` – Chỉ số tiêu thụ nước theo đồng hồ & kỳ (`UNIQUE (water_meter_id, billing_period_id)`)
+9. `water_tariffs` – Biểu giá áp dụng theo nhóm khách hàng
+10. `tariff_tiers` – Chi tiết từng bậc tiêu thụ lũy tiến
+11. `invoices` – Hóa đơn tiền nước (`draft`, `issued`, `unpaid`, `partial`, `paid`, `overdue`, `cancelled`)
+12. `invoice_details` – Chi tiết phân rã tiền nước từng bậc của hóa đơn
+13. `payments` – Lịch sử giao dịch thu tiền
+14. `system_settings` – Cấu hình đơn vị cấp nước, VAT%, BVMT%, hạn thanh toán *(bổ sung sau Audit)*
+15. `activity_logs` – Nhật ký hoạt động hệ thống *(bổ sung sau Audit)*
+
+**4 SQL Views & Stored Procedure trọng tâm (`database/03_procedures_views.sql`):**
+- `vw_InvoiceSummary`, `vw_InvoicePrint` (nguồn cho `rptHoaDonNuoc.rpt`), `vw_DebtAging` (nguồn cho `rptCongNo.rpt`), `vw_MonthlyRevenue` (nguồn cho `rptDoanhThuThang.rpt`), và `dbo.sp_RecordPayment`.
+
+### 2.3. Thuật toán tính tiền nước bậc thang (Ví dụ minh họa thực tế từ Seed Data)
+Với hộ sinh hoạt tiêu thụ **25 m³** (Biểu giá `BG-SH-2026`: Bậc 1 `0-10 m³ = 5.000đ`, Bậc 2 `10-20 m³ = 6.000đ`, Bậc 3 `20-30 m³ = 7.000đ`, VAT 5%, Phí BVMT 10%):
+- Bậc 1: `10 × 5.000 = 50.000 đ`
+- Bậc 2: `10 × 6.000 = 60.000 đ`
+- Bậc 3: `5 × 7.000 = 35.000 đ`
+- Tiền nước trước thuế: `145.000 đ`
+- Thuế VAT (5%): `7.250 đ`
+- Phí BVMT (10%): `14.500 đ`
+- **Tổng thanh toán:** **`166.750 đ`** *(khớp hóa đơn mẫu `HD-202612-0101` trong SQL Server)*.
+
+---
+
+## PHẦN 3: CÀI ĐẶT PHẦN MỀM (TRÌNH TỰ CÁC FORM & DANH SÁCH ẢNH CẦN CHỤP)
+
+Sinh viên chạy `.\src\AquaBill.WinForms\bin\Release\AquaBill.exe` và chụp lại màn hình theo đúng thứ tự sau để chèn vào Word:
+
+1. **Khởi chạy `Program.Main()` -> Form `DangNhap`**
+   - Chụp ảnh 1: Form `DangNhap` khi vừa mở (hiển thị trạng thái `SQL Server 2022 Express: Đã kết nối (AquaBill)`).
+   - Chụp ảnh 2: Thông báo lỗi khi nhập sai mật khẩu (chứng minh không cho vào `frmMain`).
+2. **Giao diện chính `frmMain` & `MenuStrip`**
+   - Chụp ảnh 3: Màn hình chính sau khi đăng nhập thành công bằng `ngogiahuy`, thấy rõ `MenuStrip` (`Hệ thống`, `Quản lý`, `Nghiệp vụ`, `Thống kê - Báo cáo`, `Trợ giúp`), Sidebar trái, thanh thông tin tài khoản + nút **Đăng xuất** và nút **Thoát**, cùng `DashboardControl` hiển thị 5 thẻ KPI + bảng doanh thu + nhật ký.
+3. **Nhóm Quản lý (`CustomersControl`, `MetersControl`, `TariffsControl`)**
+   - Chụp ảnh 4: Màn hình Khách hàng + hộp thoại Thêm/Sửa khách hàng.
+   - Chụp ảnh 5: Màn hình Đồng hồ nước + chức năng Sửa / Thay thế đồng hồ.
+   - Chụp ảnh 6: Màn hình Biểu giá bậc thang + kết quả Mô phỏng tính thử `25 m³ = 166.750 đ`.
+4. **Nhóm Nghiệp vụ (`ReadingsControl`, `InvoicesControl`, `PaymentsControl`, `DebtsControl`)**
+   - Chụp ảnh 7: Màn hình Ghi chỉ số nước + form ghi chỉ số mới.
+   - Chụp ảnh 8: Màn hình Hóa đơn + form Lập hóa đơn có khung xem trước chi tiết từng bậc + cửa sổ **Xem & In Hóa đơn**.
+   - Chụp ảnh 9: Màn hình Thanh toán + hộp thoại Ghi nhận thanh toán (thu một phần / đủ).
+   - Chụp ảnh 10: Màn hình Công nợ quá hạn + thông báo thu nợ nhanh.
+5. **Thống kê – Báo cáo & Hệ thống (`ReportsControl`, `UsersControl`, `SettingsControl`)**
+   - Chụp ảnh 11: Màn hình Báo cáo doanh thu & bản xem trước in ấn Crystal Report Adapter.
+   - Chụp ảnh 12: Màn hình Quản lý người dùng & Cài đặt hệ thống (chỉ `admin` mới thấy).
+6. **Đăng xuất & Thoát chương trình**
+   - Chụp ảnh 13: Mở menu `Hệ thống` thấy mục `Đăng xuất` và mục cuối cùng `Thoát`, kèm hộp thoại `Trợ giúp`.
+
+---
+
+## PHẦN PHỤ LỤC: MỘT SỐ ĐOẠN CODE QUAN TRỌNG
+
+### A. Điểm khởi chạy `Main()` ([Program.cs](../../src/AquaBill.WinForms/Program.cs))
+```csharp
+[STAThread]
+private static void Main()
+{
+    Application.EnableVisualStyles();
+    Application.SetCompatibleTextRenderingDefault(false);
+    Application.Run(new DangNhap());
+}
+```
+
+### B. Kết nối SQL Server 2022 qua ADO.NET ([DbHelper.cs](../../src/AquaBill.WinForms/Data/DbHelper.cs))
+```csharp
+public static SqlConnection CreateConnection()
+{
+    SqlConnection conn = new SqlConnection(GetConnectionString());
+    conn.Open();
+    return conn;
+}
+```
+
+### C. Thuật toán tính tiền nước bậc thang ([BillingCalculator.cs](../../src/AquaBill.WinForms/Services/BillingCalculator.cs))
+```csharp
+foreach (TariffTier tier in sorted)
+{
+    if (remaining <= 0m) break;
+    decimal capacity = tier.MaxUsage.HasValue
+        ? Math.Max(0m, tier.MaxUsage.Value - tier.MinUsage)
+        : decimal.MaxValue;
+    decimal qty = Math.Min(remaining, capacity);
+    if (qty > 0m)
+    {
+        decimal amt = Math.Round(qty * tier.UnitPrice, 0, MidpointRounding.AwayFromZero);
+        waterAmount += amt;
+        remaining -= qty;
+        details.Add(new InvoiceDetail { TierOrder = tier.TierOrder, RangeLabel = label, Quantity = qty, UnitPrice = tier.UnitPrice, Amount = amt });
+    }
+}
+decimal taxAmount = Math.Round(waterAmount * tariff.TaxRate, 0, MidpointRounding.AwayFromZero);
+decimal envFeeAmount = Math.Round(waterAmount * tariff.EnvFeeRate, 0, MidpointRounding.AwayFromZero);
+decimal totalAmount = waterAmount + taxAmount + envFeeAmount;
+```
+
+### D. Lối thoát & Đăng xuất trên `frmMain` ([frmMain.cs](../../src/AquaBill.WinForms/Forms/frmMain.cs))
+```csharp
+ToolStripMenuItem mnuExit = new ToolStripMenuItem("Thoát");
+mnuExit.Click += delegate { this.Close(); };
+
+private void PerformLogout()
+{
+    AuthService.Logout();
+    IsLoggingOut = true;
+    this.Close();
+}
+```
+
+### E. Stored Procedure ghi nhận thanh toán an toàn ([03_procedures_views.sql](../../database/03_procedures_views.sql))
+```sql
+CREATE OR ALTER PROCEDURE dbo.sp_RecordPayment
+    @invoice_id INT, @amount DECIMAL(18,2), @payment_method VARCHAR(30),
+    @collected_by INT = NULL, @note NVARCHAR(255) = NULL, @transaction_code VARCHAR(40) OUTPUT
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SET XACT_ABORT ON;
+    BEGIN TRANSACTION;
+    -- Khóa dòng hóa đơn kiểm tra số dư còn lại, chống thu vượt nợ và tự cập nhật paid/partial
+    ...
+    COMMIT TRANSACTION;
+END
+```

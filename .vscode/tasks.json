@@ -1,0 +1,48 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "Build AquaBill (.NET 4.8)",
+      "type": "shell",
+      "command": "C:\\Windows\\Microsoft.NET\\Framework64\\v4.0.30319\\MSBuild.exe",
+      "args": [
+        "${workspaceFolder}\\AquaBill.sln",
+        "/p:Configuration=Debug",
+        "/m"
+      ],
+      "group": {
+        "kind": "build",
+        "isDefault": true
+      },
+      "problemMatcher": "$msCompile"
+    },
+    {
+      "label": "Init SQL Server 2022 DB (SQLEXPRESS)",
+      "type": "shell",
+      "command": "sqlcmd",
+      "args": [
+        "-S",
+        ".\\SQLEXPRESS",
+        "-E",
+        "-b",
+        "-f",
+        "65001",
+        "-i",
+        "${workspaceFolder}\\database\\AquaBill_Full_SSMS2022.sql"
+      ]
+    },
+    {
+      "label": "Run AquaBill WinForms",
+      "type": "shell",
+      "dependsOn": "Build AquaBill (.NET 4.8)",
+      "command": "${workspaceFolder}\\src\\AquaBill.WinForms\\bin\\Debug\\AquaBill.exe"
+    },
+    {
+      "label": "Run AquaBill SQL Server Verification",
+      "type": "shell",
+      "dependsOn": "Build AquaBill (.NET 4.8)",
+      "command": "${workspaceFolder}\\tests\\AquaBill.Verify\\bin\\Debug\\AquaBill.Verify.exe",
+      "group": "test"
+    }
+  ]
+}

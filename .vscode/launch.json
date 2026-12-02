@@ -1,0 +1,13 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "Run AquaBill WinForms (.NET 4.8)",
+      "type": "clr",
+      "request": "launch",
+      "program": "${workspaceFolder}/src/AquaBill.WinForms/bin/Debug/AquaBill.exe",
+      "cwd": "${workspaceFolder}/src/AquaBill.WinForms/bin/Debug",
+      "preLaunchTask": "Build AquaBill (.NET 4.8)"
+    }
+  ]
+}

@@ -1,20 +1,15 @@
-# Dependencies
-node_modules/
+# .NET Framework / Visual Studio / MSBuild outputs
+bin/
+obj/
+.vs/
+*.user
+*.suo
+*.cache
 
-# Environment variables
+# Environment & Logs
 .env
-.env.local
-.env.*.local
-
-# Logs
 *.log
-npm-debug.log*
 
-# Build outputs
-dist/
-build/
-
-# OS & Editor
+# OS
 .DS_Store
 Thumbs.db
-.vscode/

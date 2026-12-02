@@ -1,4 +1,4 @@
-name: AquaBill CI
+name: AquaBill .NET 4.8 CI
 
 on:
   push:
@@ -7,16 +7,11 @@ on:
     branches: [main, develop]
 
 jobs:
-  verify:
-    runs-on: ubuntu-latest
+  build:
+    runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-      - name: Install dependencies
-        run: npm run install:all
-      - name: Run Backend integration tests
-        run: npm test
-      - name: Build Frontend
-        run: npm run build
+      - name: Setup MSBuild
+        uses: microsoft/setup-msbuild@v2
+      - name: Build AquaBill Solution (.NET Framework 4.8)
+        run: msbuild AquaBill.sln /p:Configuration=Release /m
