@@ -138,8 +138,8 @@ describe('AquaBill Business APIs - Tariffs, Billing Integration & Invoices', () 
     const invoiceService = createInvoiceService(invoiceRepo, tariffRepo);
 
     const app = createApp({
-      customTariffRoutes: createTariffRoutes(createTariffController(tariffService)),
-      customInvoiceRoutes: createInvoiceRoutes(createInvoiceController(invoiceService)),
+      customTariffRoutes: createTariffRoutes(createTariffController(tariffService), { requireAuth: false }),
+      customInvoiceRoutes: createInvoiceRoutes(createInvoiceController(invoiceService), { requireAuth: false }),
     });
 
     server = http.createServer(app);

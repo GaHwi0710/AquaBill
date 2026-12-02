@@ -1,14 +1,14 @@
 require('dotenv').config();
 const { createApp } = require('./app');
 const { initDatabase } = require('./config/db');
-
-const PORT = Number(process.env.PORT || 5000);
+const { getEnvConfig } = require('./config/env');
 
 async function start() {
+  const { port } = getEnvConfig();
   await initDatabase();
   const app = createApp();
-  app.listen(PORT, () => {
-    console.log(`AquaBill Unified Server running at http://localhost:${PORT}`);
+  app.listen(port, () => {
+    console.log(`AquaBill Unified Server running at http://localhost:${port}`);
   });
 }
 

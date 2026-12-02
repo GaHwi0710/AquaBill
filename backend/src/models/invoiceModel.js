@@ -141,14 +141,17 @@ const invoiceModel = {
   async create(invoiceData, details) {
     if (!isDbReady()) {
       const reading = store.readings.find((r) => r.id === Number(invoiceData.meter_reading_id));
+      const customer = store.customers.find((c) => c.id === Number(invoiceData.customer_id));
       const created = {
         id: Date.now(),
         ...invoiceData,
-        customer_name: reading?.customer_name || '',
+        customer_name: reading?.customer_name || customer?.full_name || '',
+        customer_type_id: customer?.customer_type_id || 1,
+        customer_type_name: customer?.customer_type_name || '',
         period: reading?.period || '12/2026',
         paid_amount: 0,
         remaining_amount: invoiceData.total_amount,
-        status: 'unpaid',
+        status: invoiceData.status || 'unpaid',
         details,
       };
       if (reading) reading.invoiced = true;
@@ -179,7 +182,7 @@ const invoiceModel = {
           0,
           invoiceData.issue_date,
           invoiceData.due_date || null,
-          'unpaid',
+          invoiceData.status || 'unpaid',
           invoiceData.note || null,
         ]
       );

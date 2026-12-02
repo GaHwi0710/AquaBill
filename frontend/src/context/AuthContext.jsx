@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import { authApi } from '../services/api';
 
 const AuthContext = createContext(null);
@@ -10,42 +10,69 @@ export function AuthProvider({ children }) {
   const [user, setUser] = useState(() => {
     try {
       const saved = localStorage.getItem(STORAGE_KEY);
-      return saved ? JSON.parse(saved) : null;
+      const token = localStorage.getItem(TOKEN_KEY);
+      return saved && token ? JSON.parse(saved) : null;
     } catch {
       return null;
     }
   });
+  const [verifying, setVerifying] = useState(() => Boolean(localStorage.getItem(TOKEN_KEY)));
 
-  const login = async ({ username, password }) => {
-    let profile = {
-      username: username || 'kieugiahuy',
-      fullName: username === 'admin' ? 'Ngô Gia Huy' : 'Kiều Gia Huy',
-      roleLabel: username === 'admin' ? 'Quản trị viên' : 'Phó phụ trách kỹ thuật / Kế toán',
-      initials: username === 'admin' ? 'NH' : 'KH',
-    };
-    try {
-      const res = await authApi.login({ username, password });
-      if (res?.data?.user) {
-        profile = res.data.user;
-      }
-      if (res?.data?.token) {
-        localStorage.setItem(TOKEN_KEY, res.data.token);
-      }
-    } catch {
-      // Fallback if backend is offline
-    }
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(profile));
-    setUser(profile);
-  };
-
-  const logout = () => {
+  const logout = useCallback(() => {
     localStorage.removeItem(STORAGE_KEY);
     localStorage.removeItem(TOKEN_KEY);
     setUser(null);
+  }, []);
+
+  useEffect(() => {
+    const token = localStorage.getItem(TOKEN_KEY);
+    if (!token) {
+      setVerifying(false);
+      return undefined;
+    }
+
+    let active = true;
+    authApi
+      .me()
+      .then((res) => {
+        if (active && res?.data) {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(res.data));
+          setUser(res.data);
+        }
+      })
+      .catch(() => {
+        if (active) logout();
+      })
+      .finally(() => {
+        if (active) setVerifying(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [logout]);
+
+  useEffect(() => {
+    const onUnauthorized = () => logout();
+    window.addEventListener('aquabill:unauthorized', onUnauthorized);
+    return () => window.removeEventListener('aquabill:unauthorized', onUnauthorized);
+  }, [logout]);
+
+  const login = async ({ username, password }) => {
+    const res = await authApi.login({ username, password });
+    const token = res?.data?.token;
+    const profile = res?.data?.user;
+    if (!token || !profile) {
+      throw new Error('Phản hồi đăng nhập không hợp lệ');
+    }
+    localStorage.setItem(TOKEN_KEY, token);
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(profile));
+    setUser(profile);
+    return profile;
   };
 
   return (
-    <AuthContext.Provider value={{ user, isAuthenticated: Boolean(user), login, logout }}>
+    <AuthContext.Provider value={{ user, isAuthenticated: Boolean(user), verifying, login, logout }}>
       {children}
     </AuthContext.Provider>
   );

@@ -1,5 +1,5 @@
 import React, { useState, useCallback, useEffect } from 'react';
-import { Plus, Pencil, Power } from 'lucide-react';
+import { Plus, Pencil, Power, KeyRound } from 'lucide-react';
 import { PageHeader } from '../components/shared/PageHeader';
 import { DataTable } from '../components/shared/DataTable';
 import { StatusBadge } from '../components/shared/StatusBadge';
@@ -7,7 +7,6 @@ import { Badge } from '../components/ui/Badge';
 import { Button } from '../components/ui/Button';
 import { Select, Input, FormField } from '../components/ui/Input';
 import { Modal, ConfirmDialog } from '../components/ui/Modal';
-import { INITIAL_USERS } from '../data/mockData';
 import { useDataTable } from '../hooks/useDataTable';
 import { useToast } from '../context/ToastContext';
 import { userApi } from '../services/api';
@@ -22,31 +21,31 @@ const ROLES = [
 
 export function UsersPage() {
   const { showToast } = useToast();
-  const [users, setUsers] = useState(INITIAL_USERS);
-  const [loading, setLoading] = useState(false);
+  const [users, setUsers] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
   const [roleFilter, setRoleFilter] = useState('all');
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState(null);
   const [confirmTarget, setConfirmTarget] = useState(null);
+  const [resetTarget, setResetTarget] = useState(null);
+  const [newPassword, setNewPassword] = useState('123456');
   const [errors, setErrors] = useState({});
-  const [form, setForm] = useState({ username: '', full_name: '', email: '', role: 'staff', status: 'active' });
+  const [form, setForm] = useState({ username: '', full_name: '', email: '', role: 'staff', password: '' });
 
-  useEffect(() => {
-    let active = true;
+  const loadUsers = useCallback(() => {
     setLoading(true);
+    setLoadError('');
     userApi
       .list()
-      .then((res) => {
-        if (active && Array.isArray(res.data)) setUsers(res.data);
-      })
-      .catch(() => {})
-      .finally(() => {
-        if (active) setLoading(false);
-      });
-    return () => {
-      active = false;
-    };
+      .then((res) => setUsers(res.data || []))
+      .catch((err) => setLoadError(err.message))
+      .finally(() => setLoading(false));
   }, []);
+
+  useEffect(() => {
+    loadUsers();
+  }, [loadUsers]);
 
   const filterFn = useCallback(
     (item, q) => {
@@ -65,14 +64,14 @@ export function UsersPage() {
 
   const openCreate = () => {
     setEditing(null);
-    setForm({ username: '', full_name: '', email: '', role: 'staff', status: 'active' });
+    setForm({ username: '', full_name: '', email: '', role: 'staff', password: '123456' });
     setErrors({});
     setModalOpen(true);
   };
 
   const openEdit = (row) => {
     setEditing(row);
-    setForm({ username: row.username, full_name: row.full_name, email: row.email, role: row.role, status: row.status });
+    setForm({ username: row.username, full_name: row.full_name, email: row.email, role: row.role, password: '' });
     setErrors({});
     setModalOpen(true);
   };
@@ -83,45 +82,50 @@ export function UsersPage() {
     if (!form.username.trim()) next.username = 'Tên đăng nhập bắt buộc';
     if (!form.full_name.trim()) next.full_name = 'Họ tên bắt buộc';
     if (!form.email.includes('@')) next.email = 'Email không hợp lệ';
+    if (!editing && (!form.password || form.password.length < 4)) next.password = 'Mật khẩu tối thiểu 4 ký tự';
     setErrors(next);
     if (Object.keys(next).length > 0) return;
 
-    const roleLabel = ROLES.find((r) => r.value === form.role)?.label || '';
-    if (editing) {
-      let updated = { ...editing, ...form, role_label: roleLabel };
-      try {
-        const res = await userApi.update(editing.id, form);
-        if (res?.data) updated = res.data;
-      } catch {
-        // fallback
-      }
-      setUsers((prev) => prev.map((u) => (u.id === editing.id ? updated : u)));
-      showToast({ title: 'Cập nhật tài khoản thành công', message: form.full_name });
-    } else {
-      let created = { id: Date.now(), ...form, role_label: roleLabel, last_login: 'Chưa đăng nhập' };
-      try {
+    try {
+      if (editing) {
+        const res = await userApi.update(editing.id, { full_name: form.full_name, email: form.email, role: form.role });
+        setUsers((prev) => prev.map((u) => (u.id === editing.id ? res.data : u)));
+        showToast({ title: 'Cập nhật tài khoản thành công', message: form.full_name });
+      } else {
         const res = await userApi.create(form);
-        if (res?.data) created = res.data;
-      } catch {
-        // fallback
+        setUsers((prev) => [res.data, ...prev]);
+        showToast({ title: 'Tạo tài khoản thành công', message: `Đã tạo tài khoản ${form.username}` });
       }
-      setUsers((prev) => [created, ...prev]);
-      showToast({ title: 'Tạo tài khoản thành công', message: `Đã tạo tài khoản ${form.username}` });
+      setModalOpen(false);
+    } catch (err) {
+      showToast({ title: 'Thao tác thất bại', message: err.message, type: 'error' });
     }
-    setModalOpen(false);
   };
 
   const handleToggle = async () => {
     if (!confirmTarget) return;
     const nextStatus = confirmTarget.status === 'active' ? 'inactive' : 'active';
     try {
-      await userApi.update(confirmTarget.id, { status: nextStatus });
-    } catch {
-      // fallback
+      const res = await userApi.update(confirmTarget.id, { status: nextStatus });
+      setUsers((prev) => prev.map((u) => (u.id === confirmTarget.id ? res.data : u)));
+      showToast({ title: 'Đã cập nhật trạng thái tài khoản', message: confirmTarget.full_name });
+    } catch (err) {
+      showToast({ title: 'Không thể cập nhật', message: err.message, type: 'error' });
+    } finally {
+      setConfirmTarget(null);
     }
-    setUsers((prev) => prev.map((u) => (u.id === confirmTarget.id ? { ...u, status: nextStatus } : u)));
-    showToast({ title: 'Đã cập nhật trạng thái tài khoản', message: confirmTarget.full_name });
-    setConfirmTarget(null);
+  };
+
+  const handleResetPassword = async (e) => {
+    e.preventDefault();
+    if (!resetTarget) return;
+    try {
+      await userApi.resetPassword(resetTarget.id, newPassword);
+      showToast({ title: 'Đặt lại mật khẩu thành công', message: `Tài khoản ${resetTarget.username} đã được cập nhật mật khẩu` });
+      setResetTarget(null);
+    } catch (err) {
+      showToast({ title: 'Lỗi đặt lại mật khẩu', message: err.message, type: 'error' });
+    }
   };
 
   const columns = [
@@ -137,10 +141,21 @@ export function UsersPage() {
       align: 'right',
       render: (r) => (
         <div className="flex items-center justify-end gap-1">
-          <Button variant="ghost" size="icon" onClick={() => openEdit(r)}>
+          <Button variant="ghost" size="icon" onClick={() => openEdit(r)} title="Chỉnh sửa">
             <Pencil className="w-4 h-4" />
           </Button>
-          <Button variant="ghost" size="icon" onClick={() => setConfirmTarget(r)}>
+          <Button
+            variant="ghost"
+            size="icon"
+            onClick={() => {
+              setResetTarget(r);
+              setNewPassword('123456');
+            }}
+            title="Đặt lại mật khẩu"
+          >
+            <KeyRound className="w-4 h-4" />
+          </Button>
+          <Button variant="ghost" size="icon" onClick={() => setConfirmTarget(r)} title="Khóa / Mở khóa">
             <Power className="w-4 h-4" />
           </Button>
         </div>
@@ -152,7 +167,7 @@ export function UsersPage() {
     <div>
       <PageHeader
         title="Quản lý tài khoản & Phân quyền"
-        description="Quản lý nhân sự truy cập hệ thống AquaBill theo 5 nhóm vai trò nghiệp vụ."
+        description="Quản lý nhân sự theo 5 vai trò RBAC, đặt lại mật khẩu và khóa tài khoản."
         breadcrumbs={[{ label: 'AquaBill', to: '/' }, { label: 'Quản lý tài khoản' }]}
         actions={
           <Button onClick={openCreate}>
@@ -166,6 +181,8 @@ export function UsersPage() {
         columns={columns}
         data={table.pagedData}
         loading={loading}
+        error={loadError}
+        onRetry={loadUsers}
         searchValue={table.search}
         onSearchChange={table.setSearch}
         searchPlaceholder="Tìm theo tài khoản, họ tên, email..."
@@ -177,9 +194,7 @@ export function UsersPage() {
           <Select value={roleFilter} onChange={(e) => setRoleFilter(e.target.value)} className="w-48">
             <option value="all">Tất cả vai trò</option>
             {ROLES.map((r) => (
-              <option key={r.value} value={r.value}>
-                {r.label}
-              </option>
+              <option key={r.value} value={r.value}>{r.label}</option>
             ))}
           </Select>
         }
@@ -191,21 +206,14 @@ export function UsersPage() {
         title={editing ? 'Chỉnh sửa tài khoản' : 'Thêm tài khoản mới'}
         footer={
           <>
-            <Button variant="outline" onClick={() => setModalOpen(false)}>
-              Hủy
-            </Button>
+            <Button variant="outline" onClick={() => setModalOpen(false)}>Hủy</Button>
             <Button onClick={handleSave}>Lưu tài khoản</Button>
           </>
         }
       >
         <form onSubmit={handleSave} className="space-y-4">
           <FormField label="Tên đăng nhập" required error={errors.username}>
-            <Input
-              value={form.username}
-              onChange={(e) => setForm({ ...form, username: e.target.value })}
-              disabled={Boolean(editing)}
-              error={errors.username}
-            />
+            <Input value={form.username} onChange={(e) => setForm({ ...form, username: e.target.value })} disabled={Boolean(editing)} error={errors.username} />
           </FormField>
           <FormField label="Họ và tên" required error={errors.full_name}>
             <Input value={form.full_name} onChange={(e) => setForm({ ...form, full_name: e.target.value })} error={errors.full_name} />
@@ -216,11 +224,33 @@ export function UsersPage() {
           <FormField label="Vai trò phân quyền" required>
             <Select value={form.role} onChange={(e) => setForm({ ...form, role: e.target.value })}>
               {ROLES.map((r) => (
-                <option key={r.value} value={r.value}>
-                  {r.label}
-                </option>
+                <option key={r.value} value={r.value}>{r.label}</option>
               ))}
             </Select>
+          </FormField>
+          {!editing && (
+            <FormField label="Mật khẩu khởi tạo" required error={errors.password}>
+              <Input type="password" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} error={errors.password} />
+            </FormField>
+          )}
+        </form>
+      </Modal>
+
+      <Modal
+        open={Boolean(resetTarget)}
+        onClose={() => setResetTarget(null)}
+        title={`Đặt lại mật khẩu – ${resetTarget?.username || ''}`}
+        size="sm"
+        footer={
+          <>
+            <Button variant="outline" onClick={() => setResetTarget(null)}>Hủy</Button>
+            <Button onClick={handleResetPassword}>Cập nhật mật khẩu</Button>
+          </>
+        }
+      >
+        <form onSubmit={handleResetPassword}>
+          <FormField label="Mật khẩu mới" required>
+            <Input type="password" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} />
           </FormField>
         </form>
       </Modal>

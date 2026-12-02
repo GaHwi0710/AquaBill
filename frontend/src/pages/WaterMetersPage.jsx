@@ -1,53 +1,60 @@
 import React, { useState, useCallback, useEffect } from 'react';
-import { Plus, Pencil, Trash2 } from 'lucide-react';
+import { Plus, Pencil, RefreshCw, Eye } from 'lucide-react';
 import { PageHeader } from '../components/shared/PageHeader';
 import { DataTable } from '../components/shared/DataTable';
 import { StatusBadge } from '../components/shared/StatusBadge';
 import { Button } from '../components/ui/Button';
 import { Select, Input, FormField } from '../components/ui/Input';
-import { Modal, ConfirmDialog } from '../components/ui/Modal';
-import { INITIAL_METERS, INITIAL_CUSTOMERS } from '../data/mockData';
+import { Modal } from '../components/ui/Modal';
 import { useDataTable } from '../hooks/useDataTable';
 import { useToast } from '../context/ToastContext';
 import { meterApi, customerApi } from '../services/api';
-import { formatDate } from '../utils/format';
+import { formatDate, formatVolume } from '../utils/format';
 
 export function WaterMetersPage() {
   const { showToast } = useToast();
-  const [meters, setMeters] = useState(INITIAL_METERS);
-  const [customers, setCustomers] = useState(INITIAL_CUSTOMERS);
-  const [loading, setLoading] = useState(false);
+  const [meters, setMeters] = useState([]);
+  const [customers, setCustomers] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState(null);
-  const [confirmTarget, setConfirmTarget] = useState(null);
+  const [detail, setDetail] = useState(null);
+  const [replaceTarget, setReplaceTarget] = useState(null);
+  const [replaceForm, setReplaceForm] = useState({
+    new_code: '',
+    new_serial_number: '',
+    old_meter_final_reading: 0,
+    new_meter_initial_reading: 0,
+    reason: 'Thay thế đồng hồ hỏng / hết hạn kiểm định',
+  });
   const [errors, setErrors] = useState({});
   const [form, setForm] = useState({
     code: '',
     serial_number: '',
-    customer_id: INITIAL_CUSTOMERS[0].id,
+    customer_id: '',
     installed_at: new Date().toISOString().slice(0, 10),
     initial_reading: 0,
     status: 'active',
     note: '',
   });
 
-  useEffect(() => {
-    let active = true;
+  const loadAll = useCallback(() => {
     setLoading(true);
-    Promise.all([meterApi.list().catch(() => null), customerApi.list().catch(() => null)])
+    setLoadError('');
+    Promise.all([meterApi.list(), customerApi.list()])
       .then(([mRes, cRes]) => {
-        if (!active) return;
-        if (Array.isArray(mRes?.data)) setMeters(mRes.data);
-        if (Array.isArray(cRes?.data)) setCustomers(cRes.data);
+        setMeters(mRes.data || []);
+        setCustomers(cRes.data || []);
       })
-      .finally(() => {
-        if (active) setLoading(false);
-      });
-    return () => {
-      active = false;
-    };
+      .catch((err) => setLoadError(err.message))
+      .finally(() => setLoading(false));
   }, []);
+
+  useEffect(() => {
+    loadAll();
+  }, [loadAll]);
 
   const filterFn = useCallback(
     (item, q) => {
@@ -69,7 +76,7 @@ export function WaterMetersPage() {
     setForm({
       code: `DH-${1001 + meters.length}`,
       serial_number: `SN-VN-2026-00${meters.length + 1}`,
-      customer_id: customers[0]?.id || 1,
+      customer_id: customers[0]?.id || '',
       installed_at: new Date().toISOString().slice(0, 10),
       initial_reading: 0,
       status: 'active',
@@ -94,6 +101,26 @@ export function WaterMetersPage() {
     setModalOpen(true);
   };
 
+  const openDetail = async (row) => {
+    try {
+      const res = await meterApi.getById(row.id);
+      setDetail(res.data);
+    } catch (err) {
+      showToast({ title: 'Lỗi tải chi tiết', message: err.message, type: 'error' });
+    }
+  };
+
+  const openReplace = (row) => {
+    setReplaceTarget(row);
+    setReplaceForm({
+      new_code: `DH-${1001 + meters.length}`,
+      new_serial_number: `SN-VN-2026-R${meters.length + 1}`,
+      old_meter_final_reading: row.last_reading ?? row.initial_reading ?? 0,
+      new_meter_initial_reading: 0,
+      reason: 'Thay mới đồng hồ định kỳ / hỏng hóc',
+    });
+  };
+
   const handleSave = async (e) => {
     e.preventDefault();
     const next = {};
@@ -103,48 +130,36 @@ export function WaterMetersPage() {
     setErrors(next);
     if (Object.keys(next).length > 0) return;
 
-    const customerName = customers.find((c) => c.id === Number(form.customer_id))?.full_name || '';
-
-    if (editing) {
-      let updated = { ...editing, ...form, customer_id: Number(form.customer_id), customer_name: customerName };
-      try {
+    try {
+      if (editing) {
         const res = await meterApi.update(editing.id, form);
-        if (res?.data) updated = res.data;
-      } catch {
-        // fallback
-      }
-      setMeters((prev) => prev.map((m) => (m.id === editing.id ? updated : m)));
-      showToast({ title: 'Cập nhật đồng hồ thành công', message: `Đã lưu đồng hồ ${form.code}` });
-    } else {
-      let created = {
-        id: Date.now(),
-        ...form,
-        customer_id: Number(form.customer_id),
-        customer_name: customerName,
-        last_reading: Number(form.initial_reading),
-      };
-      try {
+        setMeters((prev) => prev.map((m) => (m.id === editing.id ? res.data : m)));
+        showToast({ title: 'Cập nhật đồng hồ thành công', message: `Đã lưu đồng hồ ${form.code}` });
+      } else {
         const res = await meterApi.create(form);
-        if (res?.data) created = res.data;
-      } catch {
-        // fallback
+        setMeters((prev) => [res.data, ...prev]);
+        showToast({ title: 'Thêm đồng hồ thành công', message: `Đã tạo đồng hồ ${form.code}` });
       }
-      setMeters((prev) => [created, ...prev]);
-      showToast({ title: 'Thêm đồng hồ thành công', message: `Đã gắn đồng hồ ${form.code} cho ${customerName}` });
+      setModalOpen(false);
+    } catch (err) {
+      showToast({ title: 'Thao tác thất bại', message: err.message, type: 'error' });
     }
-    setModalOpen(false);
   };
 
-  const handleDeactivate = async () => {
-    if (!confirmTarget) return;
+  const handleReplace = async (e) => {
+    e.preventDefault();
+    if (!replaceTarget) return;
     try {
-      await meterApi.update(confirmTarget.id, { status: 'inactive' });
-    } catch {
-      // fallback
+      await meterApi.replace(replaceTarget.id, replaceForm);
+      showToast({
+        title: 'Thay thế đồng hồ thành công',
+        message: `Đã chuyển ${replaceTarget.code} sang đồng hồ mới ${replaceForm.new_code}`,
+      });
+      setReplaceTarget(null);
+      loadAll();
+    } catch (err) {
+      showToast({ title: 'Không thể thay đồng hồ', message: err.message, type: 'error' });
     }
-    setMeters((prev) => prev.map((m) => (m.id === confirmTarget.id ? { ...m, status: 'inactive' } : m)));
-    showToast({ title: 'Đã ngừng sử dụng đồng hồ', message: `Đồng hồ ${confirmTarget.code} đã chuyển trạng thái` });
-    setConfirmTarget(null);
   };
 
   const columns = [
@@ -160,17 +175,20 @@ export function WaterMetersPage() {
       align: 'right',
       render: (r) => (
         <div className="flex items-center justify-end gap-1">
+          <Button variant="ghost" size="icon" onClick={() => openDetail(r)} title="Chi tiết & Lịch sử">
+            <Eye className="w-4 h-4" />
+          </Button>
           <Button variant="ghost" size="icon" onClick={() => openEdit(r)} title="Chỉnh sửa">
             <Pencil className="w-4 h-4" />
           </Button>
           <Button
             variant="ghost"
             size="icon"
-            disabled={r.status === 'inactive'}
-            onClick={() => setConfirmTarget(r)}
-            title="Ngừng sử dụng"
+            disabled={r.status === 'replaced' || r.status === 'inactive'}
+            onClick={() => openReplace(r)}
+            title="Thay thế đồng hồ"
           >
-            <Trash2 className="w-4 h-4" />
+            <RefreshCw className="w-4 h-4" />
           </Button>
         </div>
       ),
@@ -181,7 +199,7 @@ export function WaterMetersPage() {
     <div>
       <PageHeader
         title="Quản lý đồng hồ nước"
-        description="Theo dõi số serial, khách hàng liên kết, chỉ số ban đầu và tình trạng kỹ thuật đồng hồ."
+        description="Theo dõi số serial, chỉ số hiện tại, lịch sử ghi chỉ số và quy trình thay thế đồng hồ."
         breadcrumbs={[{ label: 'AquaBill', to: '/' }, { label: 'Đồng hồ nước' }]}
         actions={
           <Button onClick={openCreate}>
@@ -195,6 +213,8 @@ export function WaterMetersPage() {
         columns={columns}
         data={table.pagedData}
         loading={loading}
+        error={loadError}
+        onRetry={loadAll}
         searchValue={table.search}
         onSearchChange={table.setSearch}
         searchPlaceholder="Tìm theo mã ĐH, serial hoặc khách hàng..."
@@ -207,20 +227,107 @@ export function WaterMetersPage() {
             <option value="all">Tất cả trạng thái</option>
             <option value="active">Đang hoạt động</option>
             <option value="broken">Hỏng đồng hồ</option>
+            <option value="replaced">Đã thay thế</option>
             <option value="inactive">Ngừng hoạt động</option>
           </Select>
         }
       />
 
+      {/* Detail & Replacement History Modal */}
+      <Modal
+        open={Boolean(detail)}
+        onClose={() => setDetail(null)}
+        title={`Chi tiết đồng hồ – ${detail?.code || ''}`}
+        subtitle={`Khách hàng: ${detail?.customer_name || ''} • Serial: ${detail?.serial_number || ''}`}
+        size="lg"
+        footer={<Button onClick={() => setDetail(null)}>Đóng</Button>}
+      >
+        {detail && (
+          <div className="space-y-4 text-xs">
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 p-3.5 rounded-xl bg-slate-50 border border-slate-200/70">
+              <div><p className="text-[#64748B]">Ngày lắp</p><p className="font-semibold mt-0.5">{formatDate(detail.installed_at)}</p></div>
+              <div><p className="text-[#64748B]">Chỉ số đầu</p><p className="font-semibold mt-0.5">{detail.initial_reading} m³</p></div>
+              <div><p className="text-[#64748B]">Chỉ số hiện tại</p><p className="font-semibold text-[#0284C7] mt-0.5">{detail.last_reading} m³</p></div>
+              <div><p className="text-[#64748B]">Trạng thái</p><div className="mt-0.5"><StatusBadge status={detail.status} /></div></div>
+            </div>
+
+            <div>
+              <h4 className="font-semibold text-[#0F172A] mb-2">Lịch sử thay thế ({detail.replacements?.length || 0})</h4>
+              <div className="border border-slate-200 rounded-xl divide-y divide-slate-100">
+                {(detail.replacements || []).length === 0 ? (
+                  <p className="p-3 text-[#64748B]">Chưa có lịch sử thay thế.</p>
+                ) : (
+                  detail.replacements.map((rep) => (
+                    <div key={rep.id} className="px-3.5 py-2.5 flex justify-between">
+                      <span>{rep.old_meter_code} → <strong className="text-[#0284C7]">{rep.new_meter_code}</strong> ({rep.reason})</span>
+                      <span className="text-[#64748B]">{formatDate(rep.replaced_at)}</span>
+                    </div>
+                  ))
+                )}
+              </div>
+            </div>
+
+            <div>
+              <h4 className="font-semibold text-[#0F172A] mb-2">Lịch sử ghi chỉ số ({detail.readings?.length || 0})</h4>
+              <div className="border border-slate-200 rounded-xl divide-y divide-slate-100">
+                {(detail.readings || []).length === 0 ? (
+                  <p className="p-3 text-[#64748B]">Chưa có bản ghi chỉ số.</p>
+                ) : (
+                  detail.readings.map((r) => (
+                    <div key={r.id} className="px-3.5 py-2.5 flex justify-between">
+                      <span>Kỳ {r.period}: {r.previous_reading} → {r.current_reading}</span>
+                      <span className="font-semibold text-[#0284C7]">{formatVolume(r.consumption)}</span>
+                    </div>
+                  ))
+                )}
+              </div>
+            </div>
+          </div>
+        )}
+      </Modal>
+
+      {/* Replace Meter Modal */}
+      <Modal
+        open={Boolean(replaceTarget)}
+        onClose={() => setReplaceTarget(null)}
+        title={`Thay thế đồng hồ ${replaceTarget?.code || ''}`}
+        subtitle="Bảo toàn lịch sử chỉ số đồng hồ cũ và gắn đồng hồ mới cho khách hàng."
+        footer={
+          <>
+            <Button variant="outline" onClick={() => setReplaceTarget(null)}>Hủy</Button>
+            <Button onClick={handleReplace}>Xác nhận thay đồng hồ</Button>
+          </>
+        }
+      >
+        <form onSubmit={handleReplace} className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <FormField label="Mã đồng hồ mới" required>
+            <Input value={replaceForm.new_code} onChange={(e) => setReplaceForm({ ...replaceForm, new_code: e.target.value })} />
+          </FormField>
+          <FormField label="Số Serial mới" required>
+            <Input value={replaceForm.new_serial_number} onChange={(e) => setReplaceForm({ ...replaceForm, new_serial_number: e.target.value })} />
+          </FormField>
+          <FormField label="Chỉ số chốt đồng hồ cũ (m³)">
+            <Input type="number" min="0" value={replaceForm.old_meter_final_reading} onChange={(e) => setReplaceForm({ ...replaceForm, old_meter_final_reading: e.target.value })} />
+          </FormField>
+          <FormField label="Chỉ số ban đầu đồng hồ mới (m³)">
+            <Input type="number" min="0" value={replaceForm.new_meter_initial_reading} onChange={(e) => setReplaceForm({ ...replaceForm, new_meter_initial_reading: e.target.value })} />
+          </FormField>
+          <div className="sm:col-span-2">
+            <FormField label="Lý do thay thế">
+              <Input value={replaceForm.reason} onChange={(e) => setReplaceForm({ ...replaceForm, reason: e.target.value })} />
+            </FormField>
+          </div>
+        </form>
+      </Modal>
+
+      {/* Create / Edit Modal */}
       <Modal
         open={modalOpen}
         onClose={() => setModalOpen(false)}
         title={editing ? 'Cập nhật đồng hồ nước' : 'Thêm đồng hồ nước mới'}
         footer={
           <>
-            <Button variant="outline" onClick={() => setModalOpen(false)}>
-              Hủy
-            </Button>
+            <Button variant="outline" onClick={() => setModalOpen(false)}>Hủy</Button>
             <Button onClick={handleSave}>{editing ? 'Lưu thay đổi' : 'Thêm đồng hồ'}</Button>
           </>
         }
@@ -230,22 +337,13 @@ export function WaterMetersPage() {
             <Input value={form.code} onChange={(e) => setForm({ ...form, code: e.target.value })} error={errors.code} />
           </FormField>
           <FormField label="Số Serial" required error={errors.serial_number}>
-            <Input
-              value={form.serial_number}
-              onChange={(e) => setForm({ ...form, serial_number: e.target.value })}
-              error={errors.serial_number}
-            />
+            <Input value={form.serial_number} onChange={(e) => setForm({ ...form, serial_number: e.target.value })} error={errors.serial_number} />
           </FormField>
           <div className="sm:col-span-2">
             <FormField label="Khách hàng sử dụng" required>
-              <Select
-                value={form.customer_id}
-                onChange={(e) => setForm({ ...form, customer_id: Number(e.target.value) })}
-              >
+              <Select value={form.customer_id} onChange={(e) => setForm({ ...form, customer_id: Number(e.target.value) })}>
                 {customers.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.code} – {c.full_name}
-                  </option>
+                  <option key={c.id} value={c.id}>{c.code} – {c.full_name}</option>
                 ))}
               </Select>
             </FormField>
@@ -254,13 +352,7 @@ export function WaterMetersPage() {
             <Input type="date" value={form.installed_at} onChange={(e) => setForm({ ...form, installed_at: e.target.value })} />
           </FormField>
           <FormField label="Chỉ số ban đầu (m³)" error={errors.initial_reading}>
-            <Input
-              type="number"
-              min="0"
-              value={form.initial_reading}
-              onChange={(e) => setForm({ ...form, initial_reading: Number(e.target.value) })}
-              error={errors.initial_reading}
-            />
+            <Input type="number" min="0" value={form.initial_reading} onChange={(e) => setForm({ ...form, initial_reading: Number(e.target.value) })} error={errors.initial_reading} />
           </FormField>
           <FormField label="Trạng thái">
             <Select value={form.status} onChange={(e) => setForm({ ...form, status: e.target.value })}>
@@ -275,15 +367,6 @@ export function WaterMetersPage() {
           </FormField>
         </form>
       </Modal>
-
-      <ConfirmDialog
-        open={Boolean(confirmTarget)}
-        onClose={() => setConfirmTarget(null)}
-        onConfirm={handleDeactivate}
-        title="Ngừng sử dụng đồng hồ"
-        message={`Xác nhận chuyển đồng hồ ${confirmTarget?.code} sang trạng thái Ngừng hoạt động?`}
-        confirmText="Ngừng sử dụng"
-      />
     </div>
   );
 }

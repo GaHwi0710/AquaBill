@@ -1,17 +1,18 @@
-import React, { useState, useCallback, useEffect } from 'react';
+import React, { useState, useCallback, useEffect, useMemo } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { Plus, Pencil, Power } from 'lucide-react';
+import { Plus, Pencil, Power, Eye, Users, UserCheck, UserX } from 'lucide-react';
 import { PageHeader } from '../components/shared/PageHeader';
+import { StatCard } from '../components/shared/StatCard';
 import { DataTable } from '../components/shared/DataTable';
 import { StatusBadge } from '../components/shared/StatusBadge';
 import { Button } from '../components/ui/Button';
 import { Select, Input, FormField } from '../components/ui/Input';
 import { Modal, ConfirmDialog } from '../components/ui/Modal';
-import { INITIAL_CUSTOMERS, CUSTOMER_TYPES } from '../data/mockData';
+import { CUSTOMER_TYPES } from '../data/mockData';
 import { useDataTable } from '../hooks/useDataTable';
 import { useToast } from '../context/ToastContext';
 import { customerApi } from '../services/api';
-import { formatDate } from '../utils/format';
+import { formatDate, formatCurrency, formatVolume } from '../utils/format';
 
 const EMPTY_FORM = {
   code: '',
@@ -26,32 +27,32 @@ const EMPTY_FORM = {
 export function CustomersPage() {
   const [searchParams] = useSearchParams();
   const { showToast } = useToast();
-  const [customers, setCustomers] = useState(INITIAL_CUSTOMERS);
-  const [loading, setLoading] = useState(false);
+  const [customers, setCustomers] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
   const [typeFilter, setTypeFilter] = useState('all');
   const [statusFilter, setStatusFilter] = useState('all');
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState(null);
   const [form, setForm] = useState(EMPTY_FORM);
   const [errors, setErrors] = useState({});
+  const [saving, setSaving] = useState(false);
   const [confirmTarget, setConfirmTarget] = useState(null);
+  const [profile, setProfile] = useState(null);
 
-  useEffect(() => {
-    let active = true;
+  const loadCustomers = useCallback(() => {
     setLoading(true);
+    setLoadError('');
     customerApi
       .list()
-      .then((res) => {
-        if (active && Array.isArray(res.data)) setCustomers(res.data);
-      })
-      .catch(() => {})
-      .finally(() => {
-        if (active) setLoading(false);
-      });
-    return () => {
-      active = false;
-    };
+      .then((res) => setCustomers(res.data || []))
+      .catch((err) => setLoadError(err.message))
+      .finally(() => setLoading(false));
   }, []);
+
+  useEffect(() => {
+    loadCustomers();
+  }, [loadCustomers]);
 
   const filterFn = useCallback(
     (item, q) => {
@@ -73,6 +74,24 @@ export function CustomersPage() {
     const q = searchParams.get('q');
     if (q) table.setSearch(q);
   }, [searchParams]);
+
+  const stats = useMemo(
+    () => ({
+      total: customers.length,
+      active: customers.filter((c) => c.status === 'active').length,
+      inactive: customers.filter((c) => c.status !== 'active').length,
+    }),
+    [customers]
+  );
+
+  const openProfile = async (row) => {
+    try {
+      const res = await customerApi.getById(row.id);
+      setProfile(res.data);
+    } catch (err) {
+      showToast({ title: 'Không thể tải hồ sơ', message: err.message, type: 'error' });
+    }
+  };
 
   const openCreate = () => {
     setEditing(null);
@@ -112,52 +131,40 @@ export function CustomersPage() {
   const handleSave = async (e) => {
     e.preventDefault();
     if (!validate()) return;
-    const typeName = CUSTOMER_TYPES.find((t) => t.id === Number(form.customer_type_id))?.name || '';
-
-    if (editing) {
-      let updatedRow = { ...editing, ...form, customer_type_id: Number(form.customer_type_id), customer_type_name: typeName };
-      try {
+    setSaving(true);
+    try {
+      if (editing) {
         const res = await customerApi.update(editing.id, form);
-        if (res?.data) updatedRow = res.data;
-      } catch {
-        // fallback local update
-      }
-      setCustomers((prev) => prev.map((c) => (c.id === editing.id ? updatedRow : c)));
-      showToast({ title: 'Cập nhật thành công', message: `Đã lưu thông tin khách hàng ${form.full_name}` });
-    } else {
-      let created = {
-        id: Date.now(),
-        ...form,
-        customer_type_id: Number(form.customer_type_id),
-        customer_type_name: typeName,
-        registered_at: new Date().toISOString().slice(0, 10),
-      };
-      try {
+        setCustomers((prev) => prev.map((c) => (c.id === editing.id ? res.data : c)));
+        showToast({ title: 'Cập nhật thành công', message: `Đã lưu thông tin khách hàng ${form.full_name}` });
+      } else {
         const res = await customerApi.create(form);
-        if (res?.data) created = res.data;
-      } catch {
-        // fallback local create
+        setCustomers((prev) => [res.data, ...prev]);
+        showToast({ title: 'Thêm khách hàng thành công', message: `Đã tạo hồ sơ ${form.full_name}` });
       }
-      setCustomers((prev) => [created, ...prev]);
-      showToast({ title: 'Thêm khách hàng thành công', message: `Đã tạo hồ sơ ${form.full_name}` });
+      setModalOpen(false);
+    } catch (err) {
+      showToast({ title: 'Thao tác thất bại', message: err.message, type: 'error' });
+    } finally {
+      setSaving(false);
     }
-    setModalOpen(false);
   };
 
   const handleToggleStatus = async () => {
     if (!confirmTarget) return;
     const nextStatus = confirmTarget.status === 'active' ? 'inactive' : 'active';
     try {
-      await customerApi.update(confirmTarget.id, { status: nextStatus });
-    } catch {
-      // fallback
+      const res = await customerApi.update(confirmTarget.id, { status: nextStatus });
+      setCustomers((prev) => prev.map((c) => (c.id === confirmTarget.id ? res.data : c)));
+      showToast({
+        title: 'Đã cập nhật trạng thái',
+        message: `Khách hàng ${confirmTarget.full_name} hiện ${nextStatus === 'active' ? 'đang hoạt động' : 'ngừng hoạt động'}`,
+      });
+    } catch (err) {
+      showToast({ title: 'Không thể cập nhật', message: err.message, type: 'error' });
+    } finally {
+      setConfirmTarget(null);
     }
-    setCustomers((prev) => prev.map((c) => (c.id === confirmTarget.id ? { ...c, status: nextStatus } : c)));
-    showToast({
-      title: 'Đã cập nhật trạng thái',
-      message: `Khách hàng ${confirmTarget.full_name} hiện ${nextStatus === 'active' ? 'đang hoạt động' : 'ngừng hoạt động'}`,
-    });
-    setConfirmTarget(null);
   };
 
   const columns = [
@@ -167,7 +174,7 @@ export function CustomersPage() {
       label: 'Khách hàng',
       render: (r) => (
         <div>
-          <p className="font-medium text-[#172B3A]">{r.full_name}</p>
+          <p className="font-medium text-[#0F172A]">{r.full_name}</p>
           <p className="text-xs text-[#64748B] truncate max-w-xs">{r.address}</p>
         </div>
       ),
@@ -182,6 +189,9 @@ export function CustomersPage() {
       align: 'right',
       render: (r) => (
         <div className="flex items-center justify-end gap-1">
+          <Button variant="ghost" size="icon" onClick={() => openProfile(r)} title="Xem hồ sơ chi tiết">
+            <Eye className="w-4 h-4" />
+          </Button>
           <Button variant="ghost" size="icon" onClick={() => openEdit(r)} title="Chỉnh sửa">
             <Pencil className="w-4 h-4" />
           </Button>
@@ -202,7 +212,7 @@ export function CustomersPage() {
     <div>
       <PageHeader
         title="Quản lý khách hàng"
-        description="Quản lý hồ sơ khách hàng sử dụng nước sạch, phân loại nhóm và trạng thái hợp đồng."
+        description="Quản lý hồ sơ khách hàng, đồng hồ liên kết, lịch sử hóa đơn và thanh toán."
         breadcrumbs={[{ label: 'AquaBill', to: '/' }, { label: 'Khách hàng' }]}
         actions={
           <Button onClick={openCreate}>
@@ -212,10 +222,18 @@ export function CustomersPage() {
         }
       />
 
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6">
+        <StatCard title="Tổng khách hàng" value={stats.total} icon={Users} tone="primary" />
+        <StatCard title="Đang hoạt động" value={stats.active} icon={UserCheck} tone="success" />
+        <StatCard title="Ngừng hoạt động" value={stats.inactive} icon={UserX} tone="warning" />
+      </div>
+
       <DataTable
         columns={columns}
         data={table.pagedData}
         loading={loading}
+        error={loadError}
+        onRetry={loadCustomers}
         searchValue={table.search}
         onSearchChange={table.setSearch}
         searchPlaceholder="Tìm theo mã KH, tên hoặc SĐT..."
@@ -242,6 +260,103 @@ export function CustomersPage() {
         }
       />
 
+      {/* Profile Modal */}
+      <Modal
+        open={Boolean(profile)}
+        onClose={() => setProfile(null)}
+        title={`Hồ sơ khách hàng – ${profile?.full_name || ''}`}
+        subtitle={`${profile?.code || ''} • ${profile?.customer_type_name || ''}`}
+        size="lg"
+        footer={<Button onClick={() => setProfile(null)}>Đóng</Button>}
+      >
+        {profile && (
+          <div className="space-y-5 text-xs">
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 p-3.5 rounded-xl bg-slate-50 border border-slate-200/70">
+              <div>
+                <p className="text-[#64748B]">Điện thoại</p>
+                <p className="font-semibold text-[#0F172A] mt-0.5">{profile.phone}</p>
+              </div>
+              <div>
+                <p className="text-[#64748B]">Email</p>
+                <p className="font-semibold text-[#0F172A] mt-0.5">{profile.email || '—'}</p>
+              </div>
+              <div>
+                <p className="text-[#64748B]">Trạng thái</p>
+                <div className="mt-0.5"><StatusBadge status={profile.status} /></div>
+              </div>
+              <div className="col-span-2 sm:col-span-3">
+                <p className="text-[#64748B]">Địa chỉ cấp nước</p>
+                <p className="font-medium text-[#0F172A] mt-0.5">{profile.address}</p>
+              </div>
+            </div>
+
+            <div>
+              <h4 className="font-semibold text-[#0F172A] mb-2">Đồng hồ liên kết ({profile.meters?.length || 0})</h4>
+              <div className="border border-slate-200 rounded-xl divide-y divide-slate-100">
+                {(profile.meters || []).length === 0 ? (
+                  <p className="p-3 text-[#64748B]">Chưa gắn đồng hồ nào.</p>
+                ) : (
+                  profile.meters.map((m) => (
+                    <div key={m.id} className="px-3.5 py-2.5 flex items-center justify-between">
+                      <div>
+                        <span className="font-semibold text-[#0284C7]">{m.code}</span>
+                        <span className="text-[#64748B] ml-2">({m.serial_number})</span>
+                      </div>
+                      <div className="flex items-center gap-3">
+                        <span>Chỉ số: <strong>{m.last_reading ?? m.initial_reading} m³</strong></span>
+                        <StatusBadge status={m.status} />
+                      </div>
+                    </div>
+                  ))
+                )}
+              </div>
+            </div>
+
+            <div>
+              <h4 className="font-semibold text-[#0F172A] mb-2">Lịch sử hóa đơn ({profile.invoices?.length || 0})</h4>
+              <div className="border border-slate-200 rounded-xl divide-y divide-slate-100">
+                {(profile.invoices || []).length === 0 ? (
+                  <p className="p-3 text-[#64748B]">Chưa phát sinh hóa đơn.</p>
+                ) : (
+                  profile.invoices.map((inv) => (
+                    <div key={inv.id} className="px-3.5 py-2.5 flex items-center justify-between">
+                      <div>
+                        <span className="font-semibold text-[#0F172A]">{inv.invoice_code}</span>
+                        <span className="text-[#64748B] ml-2">Kỳ {inv.period} • {formatVolume(inv.consumption)}</span>
+                      </div>
+                      <div className="flex items-center gap-3">
+                        <span className="font-semibold">{formatCurrency(inv.total_amount)}</span>
+                        <StatusBadge status={inv.status} />
+                      </div>
+                    </div>
+                  ))
+                )}
+              </div>
+            </div>
+
+            <div>
+              <h4 className="font-semibold text-[#0F172A] mb-2">Lịch sử thanh toán ({profile.payments?.length || 0})</h4>
+              <div className="border border-slate-200 rounded-xl divide-y divide-slate-100">
+                {(profile.payments || []).length === 0 ? (
+                  <p className="p-3 text-[#64748B]">Chưa có giao dịch thanh toán.</p>
+                ) : (
+                  profile.payments.map((p) => (
+                    <div key={p.id} className="px-3.5 py-2.5 flex items-center justify-between">
+                      <div>
+                        <span className="font-semibold text-[#0284C7]">{p.transaction_code}</span>
+                        <span className="text-[#64748B] ml-2">{p.paid_at}</span>
+                      </div>
+                      <span className="font-semibold text-[#16A34A]">{formatCurrency(p.amount)}</span>
+                    </div>
+                  ))
+                )}
+              </div>
+            </div>
+          </div>
+        )}
+      </Modal>
+
+      {/* Create/Edit Modal */}
       <Modal
         open={modalOpen}
         onClose={() => setModalOpen(false)}
@@ -252,7 +367,9 @@ export function CustomersPage() {
             <Button variant="outline" onClick={() => setModalOpen(false)}>
               Hủy
             </Button>
-            <Button onClick={handleSave}>{editing ? 'Lưu thay đổi' : 'Tạo khách hàng'}</Button>
+            <Button onClick={handleSave} disabled={saving}>
+              {saving ? 'Đang lưu...' : editing ? 'Lưu thay đổi' : 'Tạo khách hàng'}
+            </Button>
           </>
         }
       >

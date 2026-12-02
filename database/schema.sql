@@ -62,12 +62,31 @@ CREATE TABLE IF NOT EXISTS water_meters (
   customer_id INT NOT NULL,
   installed_at DATE NOT NULL,
   initial_reading DECIMAL(12, 2) NOT NULL DEFAULT 0.00,
+  last_reading DECIMAL(12, 2) NOT NULL DEFAULT 0.00,
   status ENUM('active', 'broken', 'replaced', 'inactive') NOT NULL DEFAULT 'active',
   note VARCHAR(255) NULL,
   CONSTRAINT fk_meters_customer FOREIGN KEY (customer_id) REFERENCES customers(id)
 ) ENGINE=InnoDB;
 
--- 6. Billing Periods
+-- 6. Meter Replacements History
+CREATE TABLE IF NOT EXISTS meter_replacements (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  customer_id INT NOT NULL,
+  old_meter_id INT NOT NULL,
+  new_meter_id INT NOT NULL,
+  old_meter_final_reading DECIMAL(12, 2) NOT NULL DEFAULT 0.00,
+  new_meter_initial_reading DECIMAL(12, 2) NOT NULL DEFAULT 0.00,
+  replaced_at DATE NOT NULL,
+  reason VARCHAR(255) NULL,
+  performed_by INT NULL,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  CONSTRAINT fk_replace_customer FOREIGN KEY (customer_id) REFERENCES customers(id),
+  CONSTRAINT fk_replace_old_meter FOREIGN KEY (old_meter_id) REFERENCES water_meters(id),
+  CONSTRAINT fk_replace_new_meter FOREIGN KEY (new_meter_id) REFERENCES water_meters(id),
+  CONSTRAINT fk_replace_user FOREIGN KEY (performed_by) REFERENCES users(id)
+) ENGINE=InnoDB;
+
+-- 7. Billing Periods
 CREATE TABLE IF NOT EXISTS billing_periods (
   id INT AUTO_INCREMENT PRIMARY KEY,
   period_code VARCHAR(20) NOT NULL UNIQUE,
@@ -77,7 +96,7 @@ CREATE TABLE IF NOT EXISTS billing_periods (
   status ENUM('open', 'closed') NOT NULL DEFAULT 'open'
 ) ENGINE=InnoDB;
 
--- 7. Meter Readings
+-- 8. Meter Readings
 CREATE TABLE IF NOT EXISTS meter_readings (
   id INT AUTO_INCREMENT PRIMARY KEY,
   water_meter_id INT NOT NULL,
@@ -85,18 +104,20 @@ CREATE TABLE IF NOT EXISTS meter_readings (
   previous_reading DECIMAL(12, 2) NOT NULL,
   current_reading DECIMAL(12, 2) NOT NULL,
   consumption DECIMAL(12, 2) NOT NULL,
+  reading_type ENUM('normal', 'rollover', 'replacement', 'broken_estimate') NOT NULL DEFAULT 'normal',
+  meter_max_scale DECIMAL(12, 2) NULL,
   reading_date DATE NOT NULL,
   recorded_by INT NULL,
   note VARCHAR(255) NULL,
   created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   CONSTRAINT uq_meter_period UNIQUE (water_meter_id, billing_period_id),
-  CONSTRAINT chk_reading_non_negative CHECK (previous_reading >= 0 AND current_reading >= previous_reading),
+  CONSTRAINT chk_reading_non_negative CHECK (previous_reading >= 0 AND current_reading >= 0 AND consumption >= 0),
   CONSTRAINT fk_readings_meter FOREIGN KEY (water_meter_id) REFERENCES water_meters(id),
   CONSTRAINT fk_readings_period FOREIGN KEY (billing_period_id) REFERENCES billing_periods(id),
   CONSTRAINT fk_readings_user FOREIGN KEY (recorded_by) REFERENCES users(id)
 ) ENGINE=InnoDB;
 
--- 8. Water Tariffs
+-- 9. Water Tariffs
 CREATE TABLE IF NOT EXISTS water_tariffs (
   id INT AUTO_INCREMENT PRIMARY KEY,
   code VARCHAR(40) NOT NULL UNIQUE,
@@ -112,7 +133,7 @@ CREATE TABLE IF NOT EXISTS water_tariffs (
   CONSTRAINT fk_tariffs_customer_type FOREIGN KEY (customer_type_id) REFERENCES customer_types(id)
 ) ENGINE=InnoDB;
 
--- 9. Tariff Tiers
+-- 10. Tariff Tiers
 CREATE TABLE IF NOT EXISTS tariff_tiers (
   id INT AUTO_INCREMENT PRIMARY KEY,
   tariff_id INT NOT NULL,
@@ -124,7 +145,7 @@ CREATE TABLE IF NOT EXISTS tariff_tiers (
   CONSTRAINT fk_tiers_tariff FOREIGN KEY (tariff_id) REFERENCES water_tariffs(id) ON DELETE CASCADE
 ) ENGINE=InnoDB;
 
--- 10. Invoices
+-- 11. Invoices
 CREATE TABLE IF NOT EXISTS invoices (
   id INT AUTO_INCREMENT PRIMARY KEY,
   invoice_code VARCHAR(40) NOT NULL UNIQUE,
@@ -142,7 +163,7 @@ CREATE TABLE IF NOT EXISTS invoices (
   paid_amount DECIMAL(15, 2) NOT NULL DEFAULT 0.00,
   issue_date DATE NOT NULL,
   due_date DATE NULL,
-  status ENUM('unpaid', 'partial', 'paid', 'overdue', 'cancelled') NOT NULL DEFAULT 'unpaid',
+  status ENUM('draft', 'issued', 'unpaid', 'partial', 'paid', 'overdue', 'cancelled') NOT NULL DEFAULT 'issued',
   note VARCHAR(255) NULL,
   created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   CONSTRAINT fk_invoices_customer FOREIGN KEY (customer_id) REFERENCES customers(id),
@@ -151,7 +172,7 @@ CREATE TABLE IF NOT EXISTS invoices (
   CONSTRAINT fk_invoices_tariff FOREIGN KEY (tariff_id) REFERENCES water_tariffs(id)
 ) ENGINE=InnoDB;
 
--- 11. Invoice Details (Tier Breakdown)
+-- 12. Invoice Details (Tier Breakdown)
 CREATE TABLE IF NOT EXISTS invoice_details (
   id INT AUTO_INCREMENT PRIMARY KEY,
   invoice_id INT NOT NULL,
@@ -163,7 +184,7 @@ CREATE TABLE IF NOT EXISTS invoice_details (
   CONSTRAINT fk_details_invoice FOREIGN KEY (invoice_id) REFERENCES invoices(id) ON DELETE CASCADE
 ) ENGINE=InnoDB;
 
--- 12. Payments
+-- 13. Payments
 CREATE TABLE IF NOT EXISTS payments (
   id INT AUTO_INCREMENT PRIMARY KEY,
   transaction_code VARCHAR(40) NOT NULL UNIQUE,
@@ -178,8 +199,33 @@ CREATE TABLE IF NOT EXISTS payments (
   CONSTRAINT fk_payments_user FOREIGN KEY (collected_by) REFERENCES users(id)
 ) ENGINE=InnoDB;
 
--- Indexes for common queries
+-- 14. System Settings
+CREATE TABLE IF NOT EXISTS system_settings (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  setting_key VARCHAR(80) NOT NULL UNIQUE,
+  setting_value TEXT NOT NULL,
+  updated_by INT NULL,
+  updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  CONSTRAINT fk_settings_user FOREIGN KEY (updated_by) REFERENCES users(id)
+) ENGINE=InnoDB;
+
+-- 15. Activity Logs
+CREATE TABLE IF NOT EXISTS activity_logs (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  actor_name VARCHAR(120) NOT NULL,
+  action VARCHAR(255) NOT NULL,
+  entity_type VARCHAR(50) NOT NULL,
+  entity_id INT NULL,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+) ENGINE=InnoDB;
+
+-- Indexes for performance
 CREATE INDEX idx_customers_phone ON customers(phone);
+CREATE INDEX idx_customers_status ON customers(status, customer_type_id);
+CREATE INDEX idx_meters_customer_status ON water_meters(customer_id, status);
+CREATE INDEX idx_readings_period ON meter_readings(billing_period_id);
 CREATE INDEX idx_invoices_status ON invoices(status);
 CREATE INDEX idx_invoices_period ON invoices(billing_period_id);
+CREATE INDEX idx_invoices_customer ON invoices(customer_id, issue_date);
 CREATE INDEX idx_tariffs_active ON water_tariffs(customer_type_id, status, effective_from);
+CREATE INDEX idx_payments_invoice ON payments(invoice_id);

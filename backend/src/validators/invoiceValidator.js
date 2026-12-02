@@ -1,6 +1,6 @@
 const { AppError } = require('../utils/apiResponse');
 
-const ALLOWED_INVOICE_STATUSES = ['unpaid', 'partial', 'paid', 'overdue', 'cancelled'];
+const ALLOWED_INVOICE_STATUSES = ['draft', 'issued', 'unpaid', 'partial', 'paid', 'overdue', 'cancelled'];
 
 /**
  * Validate payload for creating an invoice from a meter reading.
@@ -17,6 +17,10 @@ function validateCreateInvoicePayload(payload) {
     if (Number.isNaN(Date.parse(payload.due_date))) {
       errors.push({ field: 'due_date', message: 'Hạn thanh toán không đúng định dạng ngày' });
     }
+  }
+
+  if (payload.status !== undefined && !['draft', 'issued', 'unpaid'].includes(payload.status)) {
+    errors.push({ field: 'status', message: 'Trạng thái khởi tạo chỉ hỗ trợ draft, issued hoặc unpaid' });
   }
 
   if (errors.length > 0) {

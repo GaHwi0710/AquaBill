@@ -8,9 +8,6 @@ const {
 } = require('../validators/invoiceValidator');
 const { AppError } = require('../utils/apiResponse');
 
-/**
- * Generate a standardized invoice code, e.g. HD-202612-1234.
- */
 function generateInvoiceCode(issueDate = new Date()) {
   const d = new Date(issueDate);
   const ym = `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}`;
@@ -55,6 +52,7 @@ function createInvoiceService(invoiceRepo = defaultInvoiceModel, tariffRepo = de
       let consumption;
       let customerTypeId;
       let reading = null;
+      let targetDate = payload.target_date || null;
 
       if (payload.meter_reading_id !== undefined) {
         reading = await invoiceRepo.findReadingForBilling(payload.meter_reading_id);
@@ -63,12 +61,13 @@ function createInvoiceService(invoiceRepo = defaultInvoiceModel, tariffRepo = de
         }
         consumption = Number(reading.consumption);
         customerTypeId = Number(reading.customer_type_id);
+        targetDate = targetDate || reading.reading_date || null;
       } else {
         consumption = Number(payload.consumption);
         customerTypeId = Number(payload.customer_type_id);
       }
 
-      const tariff = await tariffRepo.findActiveByCustomerType(customerTypeId);
+      const tariff = await tariffRepo.findActiveByCustomerType(customerTypeId, targetDate);
       if (!tariff) {
         throw new AppError('Chưa cấu hình biểu giá đang hiệu lực cho nhóm khách hàng này', 422, 'ACTIVE_TARIFF_NOT_FOUND');
       }
@@ -99,7 +98,7 @@ function createInvoiceService(invoiceRepo = defaultInvoiceModel, tariffRepo = de
         );
       }
 
-      const tariff = await tariffRepo.findActiveByCustomerType(reading.customer_type_id);
+      const tariff = await tariffRepo.findActiveByCustomerType(reading.customer_type_id, reading.reading_date);
       if (!tariff) {
         throw new AppError(
           'Chưa cấu hình biểu giá đang hiệu lực cho nhóm khách hàng này',
@@ -108,7 +107,11 @@ function createInvoiceService(invoiceRepo = defaultInvoiceModel, tariffRepo = de
         );
       }
 
-      const consumption = Number(reading.current_reading) - Number(reading.previous_reading);
+      const consumption =
+        reading.consumption !== undefined && reading.consumption !== null
+          ? Number(reading.consumption)
+          : Math.max(0, Number(reading.current_reading) - Number(reading.previous_reading));
+
       const billing = calculateWaterBill(consumption, tariff);
       const issueDate = new Date().toISOString().slice(0, 10);
 
@@ -127,6 +130,7 @@ function createInvoiceService(invoiceRepo = defaultInvoiceModel, tariffRepo = de
         total_amount: billing.total_amount,
         issue_date: issueDate,
         due_date: payload.due_date || null,
+        status: payload.status || 'unpaid',
         note: payload.note || null,
       };
 

@@ -1,54 +1,52 @@
 import React, { useState, useCallback, useMemo, useEffect } from 'react';
-import { CreditCard, AlertTriangle, Wallet, Clock } from 'lucide-react';
+import { CreditCard, AlertTriangle, Wallet, Clock, Download } from 'lucide-react';
 import { PageHeader } from '../components/shared/PageHeader';
 import { StatCard } from '../components/shared/StatCard';
 import { DataTable } from '../components/shared/DataTable';
 import { StatusBadge } from '../components/shared/StatusBadge';
+import { Badge } from '../components/ui/Badge';
 import { Button } from '../components/ui/Button';
 import { Select, Input, FormField } from '../components/ui/Input';
 import { Modal } from '../components/ui/Modal';
-import { INITIAL_INVOICES } from '../data/mockData';
 import { useDataTable } from '../hooks/useDataTable';
 import { useToast } from '../context/ToastContext';
-import { invoiceApi, paymentApi } from '../services/api';
-import { formatCurrency, formatDate } from '../utils/format';
+import { reportApi, paymentApi } from '../services/api';
+import { formatCurrency, formatDate, exportRowsToCsv } from '../utils/format';
 
 export function DebtsPage() {
   const { showToast } = useToast();
-  const [invoices, setInvoices] = useState(INITIAL_INVOICES);
-  const [loading, setLoading] = useState(false);
+  const [debtRows, setDebtRows] = useState([]);
+  const [aging, setAging] = useState({ current: 0, days1to15: 0, days16to30: 0, over30: 0 });
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
+  const [periodFilter, setPeriodFilter] = useState('all');
   const [payTarget, setPayTarget] = useState(null);
   const [payAmount, setPayAmount] = useState(0);
   const [payError, setPayError] = useState('');
 
-  useEffect(() => {
-    let active = true;
+  const loadDebts = useCallback(() => {
     setLoading(true);
-    invoiceApi
-      .list()
+    setLoadError('');
+    reportApi
+      .analytics({ period: periodFilter })
       .then((res) => {
-        if (active && Array.isArray(res.data)) setInvoices(res.data);
+        setDebtRows(res.data?.debtRows || []);
+        setAging(res.data?.debtAging || { current: 0, days1to15: 0, days16to30: 0, over30: 0 });
       })
-      .catch(() => {})
-      .finally(() => {
-        if (active) setLoading(false);
-      });
-    return () => {
-      active = false;
-    };
-  }, []);
+      .catch((err) => setLoadError(err.message))
+      .finally(() => setLoading(false));
+  }, [periodFilter]);
 
-  const debtInvoices = useMemo(
-    () => invoices.filter((i) => Number(i.remaining_amount) > 0 && i.status !== 'cancelled'),
-    [invoices]
-  );
+  useEffect(() => {
+    loadDebts();
+  }, [loadDebts]);
 
   const totalDebt = useMemo(
-    () => debtInvoices.reduce((acc, i) => acc + Number(i.remaining_amount), 0),
-    [debtInvoices]
+    () => debtRows.reduce((acc, i) => acc + Number(i.remaining_amount), 0),
+    [debtRows]
   );
-  const overdueCount = useMemo(() => debtInvoices.filter((i) => i.status === 'overdue').length, [debtInvoices]);
+  const overdueCount = useMemo(() => debtRows.filter((i) => i.overdue_days > 0 || i.status === 'overdue').length, [debtRows]);
 
   const filterFn = useCallback(
     (item, q) => {
@@ -60,7 +58,7 @@ export function DebtsPage() {
     [statusFilter]
   );
 
-  const table = useDataTable(debtInvoices, { pageSize: 6, filterFn });
+  const table = useDataTable(debtRows, { pageSize: 6, filterFn });
 
   const openQuickPay = (row) => {
     setPayTarget(row);
@@ -71,7 +69,7 @@ export function DebtsPage() {
   const handleConfirmPay = async (e) => {
     e.preventDefault();
     const val = Number(payAmount);
-    if (Number.isNaN(val) || val <= 0 || val > payTarget.remaining_amount) {
+    if (Number.isNaN(val) || val <= 0 || val > Number(payTarget.remaining_amount)) {
       setPayError(`Số tiền phải từ 1 đ đến ${formatCurrency(payTarget.remaining_amount)}`);
       return;
     }
@@ -83,20 +81,30 @@ export function DebtsPage() {
         method: 'bank_transfer',
         note: 'Thu công nợ nhanh',
       });
-    } catch {
-      // fallback
+      showToast({ title: 'Thu nợ thành công', message: `Đã ghi nhận ${formatCurrency(val)} cho ${payTarget.invoice_code}` });
+      setPayTarget(null);
+      loadDebts();
+    } catch (err) {
+      setPayError(err.message);
     }
+  };
 
-    setInvoices((prev) =>
-      prev.map((i) => {
-        if (i.id !== payTarget.id) return i;
-        const paid = Number(i.paid_amount) + val;
-        const remaining = Math.max(0, Number(i.total_amount) - paid);
-        return { ...i, paid_amount: paid, remaining_amount: remaining, status: remaining === 0 ? 'paid' : 'partial' };
-      })
+  const handleExport = () => {
+    exportRowsToCsv(
+      'aquabill-cong-no.csv',
+      ['Mã hóa đơn', 'Khách hàng', 'Kỳ', 'Tổng tiền', 'Đã thu', 'Còn nợ', 'Hạn TT', 'Số ngày quá hạn', 'Trạng thái'],
+      table.filtered.map((r) => [
+        r.invoice_code,
+        r.customer_name,
+        r.period,
+        r.total_amount,
+        r.paid_amount,
+        r.remaining_amount,
+        r.due_date,
+        r.overdue_days,
+        r.status,
+      ])
     );
-    showToast({ title: 'Thu nợ thành công', message: `Đã ghi nhận ${formatCurrency(val)} cho ${payTarget.invoice_code}` });
-    setPayTarget(null);
   };
 
   const columns = [
@@ -112,6 +120,12 @@ export function DebtsPage() {
       render: (r) => <span className="font-bold text-[#DC2626]">{formatCurrency(r.remaining_amount)}</span>,
     },
     { key: 'due_date', label: 'Hạn TT', render: (r) => formatDate(r.due_date) },
+    {
+      key: 'overdue_days',
+      label: 'Tuổi nợ',
+      render: (r) =>
+        r.overdue_days > 0 ? <Badge tone="danger">Quá {r.overdue_days} ngày</Badge> : <Badge tone="success">Trong hạn</Badge>,
+    },
     { key: 'status', label: 'Trạng thái', render: (r) => <StatusBadge status={r.status} /> },
     {
       key: 'actions',
@@ -130,20 +144,29 @@ export function DebtsPage() {
     <div>
       <PageHeader
         title="Quản lý công nợ"
-        description="Theo dõi các hóa đơn chưa thanh toán, thanh toán một phần và công nợ quá hạn theo khách hàng."
+        description="Theo dõi công nợ theo kỳ, phân tích tuổi nợ quá hạn và thu hồi công nợ trực tiếp."
         breadcrumbs={[{ label: 'AquaBill', to: '/' }, { label: 'Công nợ' }]}
+        actions={
+          <Button variant="outline" onClick={handleExport} disabled={table.filtered.length === 0}>
+            <Download className="w-4 h-4" />
+            Xuất CSV
+          </Button>
+        }
       />
 
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
         <StatCard title="Tổng công nợ phải thu" value={formatCurrency(totalDebt)} icon={Wallet} tone="danger" />
-        <StatCard title="Hóa đơn đang nợ" value={debtInvoices.length} icon={Clock} tone="warning" />
-        <StatCard title="Hóa đơn quá hạn" value={overdueCount} icon={AlertTriangle} tone="danger" />
+        <StatCard title="Hóa đơn đang nợ" value={debtRows.length} subtitle={`${overdueCount} hóa đơn quá hạn`} icon={Clock} tone="warning" />
+        <StatCard title="Quá hạn 1–15 ngày" value={formatCurrency(aging.days1to15)} icon={AlertTriangle} tone="warning" />
+        <StatCard title="Quá hạn > 15 ngày" value={formatCurrency(aging.days16to30 + aging.over30)} icon={AlertTriangle} tone="danger" />
       </div>
 
       <DataTable
         columns={columns}
         data={table.pagedData}
         loading={loading}
+        error={loadError}
+        onRetry={loadDebts}
         searchValue={table.search}
         onSearchChange={table.setSearch}
         searchPlaceholder="Tìm theo mã hóa đơn hoặc khách hàng..."
@@ -152,12 +175,20 @@ export function DebtsPage() {
         totalItems={table.totalItems}
         onPageChange={table.setPage}
         filters={
-          <Select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className="w-48">
-            <option value="all">Mọi trạng thái nợ</option>
-            <option value="unpaid">Chưa thanh toán</option>
-            <option value="partial">Thanh toán một phần</option>
-            <option value="overdue">Quá hạn</option>
-          </Select>
+          <>
+            <Select value={periodFilter} onChange={(e) => setPeriodFilter(e.target.value)} className="w-36">
+              <option value="all">Tất cả kỳ</option>
+              <option value="12/2026">Kỳ 12/2026</option>
+              <option value="11/2026">Kỳ 11/2026</option>
+            </Select>
+            <Select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className="w-48">
+              <option value="all">Mọi trạng thái nợ</option>
+              <option value="issued">Đã phát hành</option>
+              <option value="unpaid">Chưa thanh toán</option>
+              <option value="partial">Thanh toán một phần</option>
+              <option value="overdue">Quá hạn</option>
+            </Select>
+          </>
         }
       />
 
@@ -168,21 +199,15 @@ export function DebtsPage() {
         size="sm"
         footer={
           <>
-            <Button variant="outline" onClick={() => setPayTarget(null)}>
-              Hủy
-            </Button>
+            <Button variant="outline" onClick={() => setPayTarget(null)}>Hủy</Button>
             <Button onClick={handleConfirmPay}>Xác nhận thu nợ</Button>
           </>
         }
       >
         <form onSubmit={handleConfirmPay} className="space-y-4">
           <div className="p-3 rounded-lg bg-slate-50 border border-slate-200 text-xs space-y-1">
-            <p className="text-[#64748B]">
-              Khách hàng: <strong className="text-[#172B3A]">{payTarget?.customer_name}</strong>
-            </p>
-            <p className="text-[#64748B]">
-              Số tiền còn nợ: <strong className="text-[#DC2626]">{formatCurrency(payTarget?.remaining_amount)}</strong>
-            </p>
+            <p className="text-[#64748B]">Khách hàng: <strong className="text-[#0F172A]">{payTarget?.customer_name}</strong></p>
+            <p className="text-[#64748B]">Số tiền còn nợ: <strong className="text-[#DC2626]">{formatCurrency(payTarget?.remaining_amount)}</strong></p>
           </div>
           <FormField label="Số tiền thu (VNĐ)" required error={payError}>
             <Input

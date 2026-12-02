@@ -1,12 +1,11 @@
 import React, { useState, useCallback, useMemo, useEffect } from 'react';
-import { Plus } from 'lucide-react';
+import { Plus, Receipt, Printer } from 'lucide-react';
 import { PageHeader } from '../components/shared/PageHeader';
 import { DataTable } from '../components/shared/DataTable';
 import { StatusBadge } from '../components/shared/StatusBadge';
 import { Button } from '../components/ui/Button';
 import { Select, Input, FormField } from '../components/ui/Input';
 import { Modal } from '../components/ui/Modal';
-import { INITIAL_PAYMENTS, INITIAL_INVOICES } from '../data/mockData';
 import { useDataTable } from '../hooks/useDataTable';
 import { useToast } from '../context/ToastContext';
 import { paymentApi, invoiceApi } from '../services/api';
@@ -14,41 +13,37 @@ import { formatCurrency } from '../utils/format';
 
 export function PaymentsPage() {
   const { showToast } = useToast();
-  const [payments, setPayments] = useState(INITIAL_PAYMENTS);
-  const [invoices, setInvoices] = useState(INITIAL_INVOICES);
-  const [loading, setLoading] = useState(false);
+  const [payments, setPayments] = useState([]);
+  const [invoices, setInvoices] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
   const [methodFilter, setMethodFilter] = useState('all');
   const [modalOpen, setModalOpen] = useState(false);
+  const [receipt, setReceipt] = useState(null);
   const [errors, setErrors] = useState({});
 
-  useEffect(() => {
-    let active = true;
+  const loadAll = useCallback(() => {
     setLoading(true);
-    Promise.all([paymentApi.list().catch(() => null), invoiceApi.list().catch(() => null)])
+    setLoadError('');
+    Promise.all([paymentApi.list(), invoiceApi.list()])
       .then(([pRes, iRes]) => {
-        if (!active) return;
-        if (Array.isArray(pRes?.data)) setPayments(pRes.data);
-        if (Array.isArray(iRes?.data)) setInvoices(iRes.data);
+        setPayments(pRes.data || []);
+        setInvoices(iRes.data || []);
       })
-      .finally(() => {
-        if (active) setLoading(false);
-      });
-    return () => {
-      active = false;
-    };
+      .catch((err) => setLoadError(err.message))
+      .finally(() => setLoading(false));
   }, []);
 
+  useEffect(() => {
+    loadAll();
+  }, [loadAll]);
+
   const payableInvoices = useMemo(
-    () => invoices.filter((i) => ['unpaid', 'partial', 'overdue'].includes(i.status)),
+    () => invoices.filter((i) => ['issued', 'unpaid', 'partial', 'overdue'].includes(i.status) && Number(i.remaining_amount) > 0),
     [invoices]
   );
 
-  const [form, setForm] = useState({
-    invoice_id: '',
-    amount: 0,
-    method: 'bank_transfer',
-    note: '',
-  });
+  const [form, setForm] = useState({ invoice_id: '', amount: 0, method: 'bank_transfer', note: '' });
 
   const filterFn = useCallback(
     (item, q) => {
@@ -94,26 +89,12 @@ export function PaymentsPage() {
 
     if (!inv) next.invoice_id = 'Vui lòng chọn hóa đơn';
     if (Number.isNaN(payAmount) || payAmount <= 0) next.amount = 'Số tiền thanh toán phải > 0';
-    if (inv && payAmount > inv.remaining_amount) {
+    if (inv && payAmount > Number(inv.remaining_amount)) {
       next.amount = `Số tiền vượt quá công nợ còn lại (${formatCurrency(inv.remaining_amount)})`;
     }
 
     setErrors(next);
     if (Object.keys(next).length > 0) return;
-
-    const txCode = `GD-202612-${String(payments.length + 1).padStart(3, '0')}`;
-    let newPayment = {
-      id: Date.now(),
-      transaction_code: txCode,
-      invoice_id: inv.id,
-      invoice_code: inv.invoice_code,
-      customer_name: inv.customer_name,
-      amount: payAmount,
-      method: form.method,
-      paid_at: new Date().toISOString().slice(0, 16).replace('T', ' '),
-      collector: 'Kiều Gia Huy',
-      note: form.note,
-    };
 
     try {
       const res = await paymentApi.create({
@@ -122,28 +103,16 @@ export function PaymentsPage() {
         method: form.method,
         note: form.note,
       });
-      if (res?.data?.payment) newPayment = res.data.payment;
-    } catch {
-      // fallback
+      showToast({
+        title: 'Ghi nhận thanh toán thành công',
+        message: `${res.data.payment.transaction_code}: ${formatCurrency(payAmount)}`,
+      });
+      setModalOpen(false);
+      setReceipt(res.data.payment);
+      loadAll();
+    } catch (err) {
+      showToast({ title: 'Không thể ghi nhận thanh toán', message: err.message, type: 'error' });
     }
-
-    setPayments((prev) => [newPayment, ...prev]);
-    setInvoices((prev) =>
-      prev.map((i) => {
-        if (i.id !== inv.id) return i;
-        const paid = Number(i.paid_amount) + payAmount;
-        const remaining = Math.max(0, Number(i.total_amount) - paid);
-        return {
-          ...i,
-          paid_amount: paid,
-          remaining_amount: remaining,
-          status: remaining === 0 ? 'paid' : 'partial',
-        };
-      })
-    );
-
-    showToast({ title: 'Ghi nhận thanh toán thành công', message: `${newPayment.transaction_code}: ${formatCurrency(payAmount)}` });
-    setModalOpen(false);
   };
 
   const columns = [
@@ -154,13 +123,23 @@ export function PaymentsPage() {
     { key: 'method', label: 'Phương thức', render: (r) => <StatusBadge status={r.method} /> },
     { key: 'paid_at', label: 'Thời gian' },
     { key: 'collector', label: 'Người thu' },
+    {
+      key: 'actions',
+      label: 'Biên nhận',
+      align: 'right',
+      render: (r) => (
+        <Button variant="ghost" size="icon" onClick={() => setReceipt(r)} title="Xem biên nhận">
+          <Receipt className="w-4 h-4" />
+        </Button>
+      ),
+    },
   ];
 
   return (
     <div>
       <PageHeader
         title="Quản lý thanh toán"
-        description="Ghi nhận giao dịch thu tiền nước (thanh toán đủ hoặc một phần) và tra cứu lịch sử thu ngân."
+        description="Ghi nhận thanh toán đủ hoặc một phần, ngăn thu trùng/vượt nợ và xuất biên nhận."
         breadcrumbs={[{ label: 'AquaBill', to: '/' }, { label: 'Thanh toán' }]}
         actions={
           <Button onClick={openCreate} disabled={payableInvoices.length === 0}>
@@ -174,6 +153,8 @@ export function PaymentsPage() {
         columns={columns}
         data={table.pagedData}
         loading={loading}
+        error={loadError}
+        onRetry={loadAll}
         searchValue={table.search}
         onSearchChange={table.setSearch}
         searchPlaceholder="Tìm theo mã giao dịch, hóa đơn, khách hàng..."
@@ -196,9 +177,7 @@ export function PaymentsPage() {
         title="Ghi nhận thanh toán hóa đơn"
         footer={
           <>
-            <Button variant="outline" onClick={() => setModalOpen(false)}>
-              Hủy
-            </Button>
+            <Button variant="outline" onClick={() => setModalOpen(false)}>Hủy</Button>
             <Button onClick={handleSave}>Xác nhận thu tiền</Button>
           </>
         }
@@ -215,13 +194,7 @@ export function PaymentsPage() {
           </FormField>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <FormField label="Số tiền thanh toán (VNĐ)" required error={errors.amount}>
-              <Input
-                type="number"
-                min="1"
-                value={form.amount}
-                onChange={(e) => setForm({ ...form, amount: e.target.value })}
-                error={errors.amount}
-              />
+              <Input type="number" min="1" value={form.amount} onChange={(e) => setForm({ ...form, amount: e.target.value })} error={errors.amount} />
             </FormField>
             <FormField label="Phương thức thanh toán" required>
               <Select value={form.method} onChange={(e) => setForm({ ...form, method: e.target.value })}>
@@ -234,6 +207,35 @@ export function PaymentsPage() {
             <Input value={form.note} onChange={(e) => setForm({ ...form, note: e.target.value })} placeholder="VD: Số tham chiếu ngân hàng..." />
           </FormField>
         </form>
+      </Modal>
+
+      {/* Receipt Modal */}
+      <Modal
+        open={Boolean(receipt)}
+        onClose={() => setReceipt(null)}
+        title={`Biên nhận thanh toán – ${receipt?.transaction_code || ''}`}
+        size="sm"
+        footer={
+          <>
+            <Button variant="outline" onClick={() => window.print()}>
+              <Printer className="w-4 h-4" />
+              In biên nhận
+            </Button>
+            <Button onClick={() => setReceipt(null)}>Đóng</Button>
+          </>
+        }
+      >
+        {receipt && (
+          <div className="space-y-3 text-xs bg-slate-50 p-4 rounded-xl border border-slate-200">
+            <div className="flex justify-between"><span className="text-[#64748B]">Mã giao dịch:</span><strong>{receipt.transaction_code}</strong></div>
+            <div className="flex justify-between"><span className="text-[#64748B]">Hóa đơn:</span><strong>{receipt.invoice_code}</strong></div>
+            <div className="flex justify-between"><span className="text-[#64748B]">Khách hàng:</span><strong>{receipt.customer_name}</strong></div>
+            <div className="flex justify-between"><span className="text-[#64748B]">Số tiền thu:</span><strong className="text-[#16A34A] text-sm">{formatCurrency(receipt.amount)}</strong></div>
+            <div className="flex justify-between"><span className="text-[#64748B]">Phương thức:</span><StatusBadge status={receipt.method} /></div>
+            <div className="flex justify-between"><span className="text-[#64748B]">Thời gian:</span><span>{receipt.paid_at}</span></div>
+            <div className="flex justify-between"><span className="text-[#64748B]">Người thu:</span><span>{receipt.collector}</span></div>
+          </div>
+        )}
       </Modal>
     </div>
   );

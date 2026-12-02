@@ -1,19 +1,22 @@
-# Kết quả Kiểm thử API Nghiệp vụ & Tích hợp (Biểu giá – Tính tiền – Hóa đơn)
+# Kết quả Kiểm thử Toàn hệ thống AquaBill
 
-**Người thực hiện:** Kiều Gia Huy – Technical Deputy  
-**Tệp kiểm thử:** [tariffs-invoices.test.js](file:///d:/AqualBill/tests/integration/tariffs-invoices.test.js)  
-**Lệnh chạy:** `npm test` (trong thư mục `backend/`, sử dụng `node --test`)
+**Lệnh chạy:** `npm test` (từ thư mục gốc `d:\AqualBill`, sử dụng `node --test`)  
+**Bộ kiểm thử:**
+- [full-system.test.js](file:///d:/AqualBill/tests/integration/full-system.test.js) (6 nhóm kịch bản toàn hệ thống)
+- [tariffs-invoices.test.js](file:///d:/AqualBill/tests/integration/tariffs-invoices.test.js) (5 kịch bản nghiệp vụ Biểu giá & Hóa đơn)
 
 ---
 
-## Tổng hợp kết quả
+## Tổng hợp kết quả (11/11 PASS)
 
-| STT | Trường hợp kiểm thử | API Endpoint | Kết quả |
+| STT | Nhóm kiểm thử | Nội dung đã kiểm chứng | Kết quả |
 |---|---|---|---|
-| 1 | Từ chối biểu giá có bậc tiêu thụ không liên tục | `POST /api/tariffs` | **PASS** (HTTP `400`, `VALIDATION_ERROR`) |
-| 2 | Tạo biểu giá bậc thang hợp lệ & truy vấn danh sách | `POST /api/tariffs`, `GET /api/tariffs` | **PASS** (HTTP `201` & `200`, đủ 4 bậc) |
-| 3 | Tính thử tiền nước 25 m³ theo biểu giá bậc thang + thuế 5% + phí BVMT 10% | `POST /api/invoices/preview` | **PASS** (`water_amount: 145000`, `total_amount: 166750`) |
-| 4 | Lập hóa đơn & chặn lập trùng cho cùng bản ghi chỉ số | `POST /api/invoices` | **PASS** (Lần 1 `201`, lần 2 `409 DUPLICATE_INVOICE`) |
-| 5 | Xử lý trường hợp không tiêu thụ nước (0 m³) | `POST /api/invoices` | **PASS** (`consumption: 0`, `total_amount: 0`) |
+| 1 | Authentication & JWT | Chặn thiếu token (`401`), sai mật khẩu (`401`), đăng nhập hợp lệ cấp JWT chuẩn 3 phần & `/api/auth/me` | **PASS** |
+| 2 | RBAC Authorization | Vai trò `reader` gọi `POST /api/invoices` (`403`); vai trò `accountant` gọi `PUT /api/settings` (`403`) | **PASS** |
+| 3 | Customers & Water Meters | Tạo KH, chặn trùng mã KH (`409`), tạo đồng hồ, ghi chỉ số quay vòng (`35 m³`), thay thế đồng hồ bảo toàn lịch sử (`status: replaced`) | **PASS** |
+| 4 | Meter Readings | Chặn chỉ số âm / `CS_cuối < CS_đầu` (`400 NEGATIVE_CONSUMPTION`), chặn ghi trùng kỳ (`409`) | **PASS** |
+| 5 | Invoices & Payments | Hóa đơn `draft` → chặn thu tiền nháp (`400`) → phát hành (`issued`) → thu một phần (`partial`) → chặn thu vượt nợ (`400 OVERPAYMENT`) → thu đủ (`paid`) → chặn thu trùng (`409`) | **PASS** |
+| 6 | Reports & Settings | `/api/reports/dashboard`, `/api/reports/analytics` (kèm `debtAging`), `admin` cập nhật `/api/settings` | **PASS** |
+| 7–11 | Tariff & Billing Engine | Chặn bậc giá hở/chồng chéo (`400`), tạo biểu giá 4 bậc, tính thử 25 m³ (`166.750 đ`), lập hóa đơn chống trùng (`409`), tiêu thụ `0 m³` | **PASS** |
 
-**Tổng kết:** 5/5 test cases đạt yêu cầu (`pass: 5, fail: 0`).
+**Lưu ý phạm vi:** Các test trên chạy trực tiếp qua HTTP trên Express `createApp()` sử dụng `memoryStore` đồng bộ (vì MySQL Server trên máy hiện chưa khởi chạy). Nhánh SQL trong MySQL đã được đồng bộ hóa đầy đủ qua parameterized queries và `withTransaction`.

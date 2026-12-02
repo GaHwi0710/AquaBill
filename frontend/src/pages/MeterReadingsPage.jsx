@@ -1,12 +1,12 @@
-import React, { useState, useCallback, useEffect } from 'react';
-import { Plus, Pencil, Trash2 } from 'lucide-react';
+import React, { useState, useCallback, useEffect, useMemo } from 'react';
+import { Plus, Pencil, Trash2, AlertTriangle } from 'lucide-react';
 import { PageHeader } from '../components/shared/PageHeader';
 import { DataTable } from '../components/shared/DataTable';
+import { StatusBadge } from '../components/shared/StatusBadge';
 import { Badge } from '../components/ui/Badge';
 import { Button } from '../components/ui/Button';
 import { Select, Input, FormField } from '../components/ui/Input';
 import { Modal, ConfirmDialog } from '../components/ui/Modal';
-import { INITIAL_READINGS, INITIAL_METERS } from '../data/mockData';
 import { useDataTable } from '../hooks/useDataTable';
 import { useToast } from '../context/ToastContext';
 import { readingApi, meterApi } from '../services/api';
@@ -14,10 +14,12 @@ import { formatDate, formatVolume } from '../utils/format';
 
 export function MeterReadingsPage() {
   const { showToast } = useToast();
-  const [readings, setReadings] = useState(INITIAL_READINGS);
-  const [meters, setMeters] = useState(INITIAL_METERS);
-  const [loading, setLoading] = useState(false);
+  const [readings, setReadings] = useState([]);
+  const [meters, setMeters] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
   const [periodFilter, setPeriodFilter] = useState('all');
+  const [invoicedFilter, setInvoicedFilter] = useState('all');
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState(null);
   const [confirmTarget, setConfirmTarget] = useState(null);
@@ -25,41 +27,50 @@ export function MeterReadingsPage() {
 
   const [form, setForm] = useState({
     period: '12/2026',
-    meter_id: INITIAL_METERS[0].id,
-    previous_reading: INITIAL_METERS[0].last_reading,
-    current_reading: INITIAL_METERS[0].last_reading + 15,
+    meter_id: '',
+    previous_reading: 0,
+    current_reading: 0,
+    reading_type: 'normal',
+    meter_max_scale: 9999,
     reading_date: new Date().toISOString().slice(0, 10),
-    staff_name: 'Đinh Tiến Đạt',
     note: '',
   });
 
-  useEffect(() => {
-    let active = true;
+  const loadAll = useCallback(() => {
     setLoading(true);
-    Promise.all([readingApi.list().catch(() => null), meterApi.list().catch(() => null)])
+    setLoadError('');
+    Promise.all([readingApi.list(), meterApi.list()])
       .then(([rRes, mRes]) => {
-        if (!active) return;
-        if (Array.isArray(rRes?.data)) setReadings(rRes.data);
-        if (Array.isArray(mRes?.data)) setMeters(mRes.data);
+        setReadings(rRes.data || []);
+        setMeters(mRes.data || []);
       })
-      .finally(() => {
-        if (active) setLoading(false);
-      });
-    return () => {
-      active = false;
-    };
+      .catch((err) => setLoadError(err.message))
+      .finally(() => setLoading(false));
   }, []);
+
+  useEffect(() => {
+    loadAll();
+  }, [loadAll]);
+
+  const avgConsumption = useMemo(() => {
+    if (readings.length === 0) return 50;
+    const sum = readings.reduce((s, r) => s + Number(r.consumption || 0), 0);
+    return Math.max(10, sum / readings.length);
+  }, [readings]);
 
   const filterFn = useCallback(
     (item, q) => {
       const matchQ =
         !q ||
-        item.meter_code.toLowerCase().includes(q) ||
-        item.customer_name.toLowerCase().includes(q);
+        (item.meter_code || '').toLowerCase().includes(q) ||
+        (item.customer_name || '').toLowerCase().includes(q);
       const matchP = periodFilter === 'all' || item.period === periodFilter;
-      return matchQ && matchP;
+      const matchInv =
+        invoicedFilter === 'all' ||
+        (invoicedFilter === 'pending' ? !item.invoiced : item.invoiced);
+      return matchQ && matchP && matchInv;
     },
-    [periodFilter]
+    [periodFilter, invoicedFilter]
   );
 
   const table = useDataTable(readings, { pageSize: 6, filterFn });
@@ -67,13 +78,15 @@ export function MeterReadingsPage() {
   const openCreate = () => {
     setEditing(null);
     const firstMeter = meters.find((m) => m.status === 'active') || meters[0];
+    const base = firstMeter ? Number(firstMeter.last_reading ?? firstMeter.initial_reading ?? 0) : 0;
     setForm({
       period: '12/2026',
-      meter_id: firstMeter.id,
-      previous_reading: firstMeter.last_reading ?? firstMeter.initial_reading ?? 0,
-      current_reading: (firstMeter.last_reading ?? firstMeter.initial_reading ?? 0) + 10,
+      meter_id: firstMeter ? firstMeter.id : '',
+      previous_reading: base,
+      current_reading: base + 10,
+      reading_type: 'normal',
+      meter_max_scale: 9999,
       reading_date: new Date().toISOString().slice(0, 10),
-      staff_name: 'Đinh Tiến Đạt',
       note: '',
     });
     setErrors({});
@@ -87,8 +100,9 @@ export function MeterReadingsPage() {
       meter_id: row.meter_id,
       previous_reading: row.previous_reading,
       current_reading: row.current_reading,
+      reading_type: row.reading_type || 'normal',
+      meter_max_scale: row.meter_max_scale || 9999,
       reading_date: row.reading_date,
-      staff_name: row.staff_name,
       note: row.note || '',
     });
     setErrors({});
@@ -97,7 +111,7 @@ export function MeterReadingsPage() {
 
   const handleMeterChange = (meterId) => {
     const m = meters.find((x) => x.id === Number(meterId));
-    const base = m ? m.last_reading ?? m.initial_reading ?? 0 : 0;
+    const base = m ? Number(m.last_reading ?? m.initial_reading ?? 0) : 0;
     setForm((prev) => ({
       ...prev,
       meter_id: Number(meterId),
@@ -105,6 +119,21 @@ export function MeterReadingsPage() {
       current_reading: base + 10,
     }));
   };
+
+  const previewConsumption = useMemo(() => {
+    const prev = Number(form.previous_reading || 0);
+    const curr = Number(form.current_reading || 0);
+    if (form.reading_type === 'rollover') {
+      const scale = Number(form.meter_max_scale || 0);
+      return scale > prev ? scale - prev + curr : 0;
+    }
+    if (form.reading_type === 'replacement' || form.reading_type === 'broken_estimate') {
+      return curr >= prev ? curr - prev : curr;
+    }
+    return Math.max(0, curr - prev);
+  }, [form]);
+
+  const isAnomaly = previewConsumption > avgConsumption * 2.5;
 
   const handleSave = async (e) => {
     e.preventDefault();
@@ -114,98 +143,70 @@ export function MeterReadingsPage() {
 
     if (prevVal < 0) next.previous_reading = 'Chỉ số đầu kỳ không được âm';
     if (currVal < 0) next.current_reading = 'Chỉ số cuối kỳ không được âm';
-    if (currVal < prevVal) next.current_reading = 'Chỉ số cuối kỳ phải lớn hơn hoặc bằng chỉ số đầu kỳ';
-
-    if (!editing) {
-      const dup = readings.find((r) => r.meter_id === Number(form.meter_id) && r.period === form.period);
-      if (dup) {
-        next.meter_id = `Đồng hồ này đã được ghi chỉ số trong kỳ ${form.period}`;
-      }
+    if (form.reading_type === 'normal' && currVal < prevVal) {
+      next.current_reading = 'Chỉ số cuối kỳ nhỏ hơn đầu kỳ (chọn loại Quay vòng / Thay thế nếu là ngoại lệ)';
+    }
+    if (form.reading_type === 'rollover' && Number(form.meter_max_scale) <= prevVal) {
+      next.meter_max_scale = 'Ngưỡng tối đa đồng hồ phải > chỉ số đầu kỳ';
     }
 
     setErrors(next);
     if (Object.keys(next).length > 0) return;
 
-    const meter = meters.find((m) => m.id === Number(form.meter_id));
-    const consumption = currVal - prevVal;
-
-    if (editing) {
-      let updated = { ...editing, ...form, previous_reading: prevVal, current_reading: currVal, consumption };
-      try {
-        const res = await readingApi.update(editing.id, {
-          previous_reading: prevVal,
-          current_reading: currVal,
-          reading_date: form.reading_date,
-          staff_name: form.staff_name,
-          note: form.note,
-        });
-        if (res?.data) updated = res.data;
-      } catch {
-        // fallback
-      }
-      setReadings((prev) => prev.map((r) => (r.id === editing.id ? updated : r)));
-      showToast({ title: 'Cập nhật chỉ số thành công', message: `Sản lượng tiêu thụ: ${consumption} m³` });
-    } else {
-      let created = {
-        id: Date.now(),
-        ...form,
-        meter_id: Number(form.meter_id),
-        meter_code: meter?.code || '',
-        customer_id: meter?.customer_id || 1,
-        customer_name: meter?.customer_name || '',
-        customer_type_id: 1,
-        previous_reading: prevVal,
-        current_reading: currVal,
-        consumption,
-        invoiced: false,
-      };
-      try {
+    try {
+      if (editing) {
+        const res = await readingApi.update(editing.id, form);
+        setReadings((prev) => prev.map((r) => (r.id === editing.id ? res.data : r)));
+        showToast({ title: 'Cập nhật chỉ số thành công', message: `Sản lượng: ${res.data.consumption} m³` });
+      } else {
         const res = await readingApi.create(form);
-        if (res?.data) created = res.data;
-      } catch (err) {
-        if (err.message?.includes('đã được ghi')) {
-          setErrors({ meter_id: err.message });
-          return;
-        }
+        setReadings((prev) => [res.data, ...prev]);
+        showToast({ title: 'Ghi chỉ số thành công', message: `Đã lưu chỉ số ${res.data.meter_code} (${res.data.consumption} m³)` });
       }
-      setReadings((prev) => [created, ...prev]);
-      showToast({ title: 'Ghi chỉ số thành công', message: `Đã lưu chỉ số ${meter?.code} (${consumption} m³)` });
+      setModalOpen(false);
+    } catch (err) {
+      showToast({ title: 'Không thể lưu chỉ số', message: err.message, type: 'error' });
     }
-    setModalOpen(false);
   };
 
   const handleDelete = async () => {
     if (!confirmTarget) return;
     try {
       await readingApi.remove(confirmTarget.id);
-    } catch {
-      // fallback
+      setReadings((prev) => prev.filter((r) => r.id !== confirmTarget.id));
+      showToast({ title: 'Đã xóa bản ghi chỉ số', message: `Đã xóa bản ghi của ${confirmTarget.meter_code}` });
+    } catch (err) {
+      showToast({ title: 'Không thể xóa', message: err.message, type: 'error' });
+    } finally {
+      setConfirmTarget(null);
     }
-    setReadings((prev) => prev.filter((r) => r.id !== confirmTarget.id));
-    showToast({ title: 'Đã xóa bản ghi chỉ số', message: `Đã xóa bản ghi của ${confirmTarget.meter_code}` });
-    setConfirmTarget(null);
   };
-
-  const previewConsumption = Math.max(0, Number(form.current_reading || 0) - Number(form.previous_reading || 0));
 
   const columns = [
     { key: 'period', label: 'Kỳ ghi', render: (r) => <Badge tone="secondary">{r.period}</Badge> },
-    { key: 'meter_code', label: 'Mã đồng hồ', render: (r) => <span className="font-semibold text-[#0284C7]">{r.meter_code}</span> },
+    { key: 'meter_code', label: 'Mã ĐH', render: (r) => <span className="font-semibold text-[#0284C7]">{r.meter_code}</span> },
     { key: 'customer_name', label: 'Khách hàng', render: (r) => <span className="font-medium">{r.customer_name}</span> },
-    { key: 'previous_reading', label: 'Chỉ số đầu', align: 'right' },
-    { key: 'current_reading', label: 'Chỉ số cuối', align: 'right' },
+    { key: 'previous_reading', label: 'Đầu kỳ', align: 'right' },
+    { key: 'current_reading', label: 'Cuối kỳ', align: 'right' },
     {
       key: 'consumption',
       label: 'Tiêu thụ',
       align: 'right',
-      render: (r) => <span className="font-semibold text-[#172B3A]">{formatVolume(r.consumption)}</span>,
+      render: (r) => (
+        <div className="inline-flex items-center gap-1.5">
+          {Number(r.consumption) > avgConsumption * 2.5 && (
+            <AlertTriangle className="w-3.5 h-3.5 text-[#D97706]" title="Tiêu thụ bất thường cao" />
+          )}
+          <span className="font-semibold text-[#0F172A]">{formatVolume(r.consumption)}</span>
+        </div>
+      ),
     },
+    { key: 'reading_type', label: 'Loại ghi', render: (r) => <StatusBadge status={r.reading_type || 'normal'} /> },
     { key: 'reading_date', label: 'Ngày ghi', render: (r) => formatDate(r.reading_date) },
     {
       key: 'invoiced',
       label: 'Hóa đơn',
-      render: (r) =>
-        r.invoiced ? <Badge tone="success">Đã lập HĐ</Badge> : <Badge tone="warning">Chưa lập HĐ</Badge>,
+      render: (r) => (r.invoiced ? <Badge tone="success">Đã lập HĐ</Badge> : <Badge tone="warning">Chờ lập HĐ</Badge>),
     },
     {
       key: 'actions',
@@ -228,7 +229,7 @@ export function MeterReadingsPage() {
     <div>
       <PageHeader
         title="Ghi nhận chỉ số nước"
-        description="Ghi nhận chỉ số đồng hồ theo từng kỳ, tự động tính lượng nước tiêu thụ và kiểm tra hợp lệ."
+        description="Ghi nhận chỉ số định kỳ, hỗ trợ đồng hồ quay vòng/thay thế và cảnh báo tiêu thụ bất thường."
         breadcrumbs={[{ label: 'AquaBill', to: '/' }, { label: 'Ghi chỉ số' }]}
         actions={
           <Button onClick={openCreate}>
@@ -242,6 +243,8 @@ export function MeterReadingsPage() {
         columns={columns}
         data={table.pagedData}
         loading={loading}
+        error={loadError}
+        onRetry={loadAll}
         searchValue={table.search}
         onSearchChange={table.setSearch}
         searchPlaceholder="Tìm theo mã đồng hồ hoặc khách hàng..."
@@ -250,11 +253,18 @@ export function MeterReadingsPage() {
         totalItems={table.totalItems}
         onPageChange={table.setPage}
         filters={
-          <Select value={periodFilter} onChange={(e) => setPeriodFilter(e.target.value)} className="w-36">
-            <option value="all">Tất cả kỳ</option>
-            <option value="12/2026">Kỳ 12/2026</option>
-            <option value="11/2026">Kỳ 11/2026</option>
-          </Select>
+          <>
+            <Select value={periodFilter} onChange={(e) => setPeriodFilter(e.target.value)} className="w-36">
+              <option value="all">Tất cả kỳ</option>
+              <option value="12/2026">Kỳ 12/2026</option>
+              <option value="11/2026">Kỳ 11/2026</option>
+            </Select>
+            <Select value={invoicedFilter} onChange={(e) => setInvoicedFilter(e.target.value)} className="w-40">
+              <option value="all">Mọi trạng thái HĐ</option>
+              <option value="pending">Chờ lập hóa đơn</option>
+              <option value="done">Đã lập hóa đơn</option>
+            </Select>
+          </>
         }
       />
 
@@ -264,9 +274,7 @@ export function MeterReadingsPage() {
         title={editing ? 'Chỉnh sửa chỉ số nước' : 'Ghi nhận chỉ số nước mới'}
         footer={
           <>
-            <Button variant="outline" onClick={() => setModalOpen(false)}>
-              Hủy
-            </Button>
+            <Button variant="outline" onClick={() => setModalOpen(false)}>Hủy</Button>
             <Button onClick={handleSave}>{editing ? 'Lưu chỉ số' : 'Ghi nhận'}</Button>
           </>
         }
@@ -293,12 +301,34 @@ export function MeterReadingsPage() {
                   .filter((m) => m.status === 'active')
                   .map((m) => (
                     <option key={m.id} value={m.id}>
-                      {m.code} – {m.customer_name}
+                      {m.code} – {m.customer_name} (Hiện tại: {m.last_reading ?? m.initial_reading} m³)
                     </option>
                   ))}
               </Select>
             </FormField>
           </div>
+
+          <FormField label="Loại ghi chỉ số">
+            <Select value={form.reading_type} onChange={(e) => setForm({ ...form, reading_type: e.target.value })}>
+              <option value="normal">Bình thường</option>
+              <option value="rollover">Đồng hồ quay vòng về 0</option>
+              <option value="replacement">Thay thế đồng hồ</option>
+              <option value="broken_estimate">Ước tính đồng hồ hỏng</option>
+            </Select>
+          </FormField>
+
+          {form.reading_type === 'rollover' && (
+            <FormField label="Ngưỡng tối đa đồng hồ" required error={errors.meter_max_scale}>
+              <Input
+                type="number"
+                min="1"
+                value={form.meter_max_scale}
+                onChange={(e) => setForm({ ...form, meter_max_scale: e.target.value })}
+                error={errors.meter_max_scale}
+              />
+            </FormField>
+          )}
+
           <FormField label="Chỉ số đầu kỳ (m³)" required error={errors.previous_reading}>
             <Input
               type="number"
@@ -317,16 +347,24 @@ export function MeterReadingsPage() {
               error={errors.current_reading}
             />
           </FormField>
-          <div className="sm:col-span-2 p-3.5 rounded-lg bg-[#0284C7]/5 border border-[#0284C7]/20 flex items-center justify-between">
-            <span className="text-xs font-medium text-[#172B3A]">Lượng nước tiêu thụ dự kiến (Q = CS_cuối - CS_đầu):</span>
-            <span className="text-base font-bold text-[#0284C7]">{formatVolume(previewConsumption)}</span>
+
+          <div className={`sm:col-span-2 p-3.5 rounded-xl border flex items-center justify-between ${isAnomaly ? 'bg-[#D97706]/10 border-[#D97706]/30' : 'bg-[#0284C7]/5 border-[#0284C7]/20'}`}>
+            <div>
+              <span className="text-xs font-medium text-[#0F172A] block">Lượng nước tiêu thụ dự kiến:</span>
+              {isAnomaly && (
+                <span className="text-[11px] text-[#D97706] font-medium flex items-center gap-1 mt-0.5">
+                  <AlertTriangle className="w-3.5 h-3.5" /> Cảnh báo: sản lượng cao bất thường so với trung bình!
+                </span>
+              )}
+            </div>
+            <span className="text-base font-bold text-[#0284C7] tabular-nums">{formatVolume(previewConsumption)}</span>
           </div>
-          <FormField label="Nhân viên ghi">
-            <Input value={form.staff_name} onChange={(e) => setForm({ ...form, staff_name: e.target.value })} />
-          </FormField>
-          <FormField label="Ghi chú">
-            <Input value={form.note} onChange={(e) => setForm({ ...form, note: e.target.value })} />
-          </FormField>
+
+          <div className="sm:col-span-2">
+            <FormField label="Ghi chú">
+              <Input value={form.note} onChange={(e) => setForm({ ...form, note: e.target.value })} />
+            </FormField>
+          </div>
         </form>
       </Modal>
 

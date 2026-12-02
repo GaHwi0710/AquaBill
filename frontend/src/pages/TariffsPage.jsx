@@ -1,25 +1,31 @@
 import React, { useState, useCallback, useEffect } from 'react';
-import { Plus, Power, Trash2 } from 'lucide-react';
+import { Plus, Power, Trash2, Calculator } from 'lucide-react';
 import { PageHeader } from '../components/shared/PageHeader';
 import { DataTable } from '../components/shared/DataTable';
 import { StatusBadge } from '../components/shared/StatusBadge';
+import { Card, CardHeader, CardContent } from '../components/ui/Card';
 import { Button } from '../components/ui/Button';
 import { Select, Input, FormField } from '../components/ui/Input';
 import { Modal, ConfirmDialog } from '../components/ui/Modal';
-import { INITIAL_TARIFFS, CUSTOMER_TYPES } from '../data/mockData';
+import { CUSTOMER_TYPES } from '../data/mockData';
 import { useDataTable } from '../hooks/useDataTable';
 import { useToast } from '../context/ToastContext';
-import { tariffApi } from '../services/api';
+import { tariffApi, invoiceApi } from '../services/api';
 import { formatCurrency, formatDate } from '../utils/format';
 
 export function TariffsPage() {
   const { showToast } = useToast();
-  const [tariffs, setTariffs] = useState(INITIAL_TARIFFS);
-  const [loading, setLoading] = useState(false);
+  const [tariffs, setTariffs] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
   const [modalOpen, setModalOpen] = useState(false);
   const [confirmTarget, setConfirmTarget] = useState(null);
   const [errors, setErrors] = useState({});
+
+  const [simTypeId, setSimTypeId] = useState(1);
+  const [simUsage, setSimUsage] = useState(25);
+  const [simResult, setSimResult] = useState(null);
 
   const [form, setForm] = useState({
     code: '',
@@ -28,31 +34,39 @@ export function TariffsPage() {
     tax_rate: 5,
     env_fee_rate: 10,
     effective_from: new Date().toISOString().slice(0, 10),
+    effective_to: '',
     tiers: [
       { tier_order: 1, min_usage: 0, max_usage: 10, unit_price: 5000 },
       { tier_order: 2, min_usage: 10, max_usage: '', unit_price: 6500 },
     ],
   });
 
-  // Sync with Backend /api/tariffs when available, silently keep sample data if offline
-  useEffect(() => {
-    let active = true;
+  const loadTariffs = useCallback(() => {
     setLoading(true);
+    setLoadError('');
     tariffApi
       .list()
-      .then((res) => {
-        if (active && Array.isArray(res.data) && res.data.length > 0) {
-          setTariffs(res.data);
-        }
-      })
-      .catch(() => {})
-      .finally(() => {
-        if (active) setLoading(false);
-      });
-    return () => {
-      active = false;
-    };
+      .then((res) => setTariffs(res.data || []))
+      .catch((err) => setLoadError(err.message))
+      .finally(() => setLoading(false));
   }, []);
+
+  useEffect(() => {
+    loadTariffs();
+  }, [loadTariffs]);
+
+  const handleSimulate = async (e) => {
+    e.preventDefault();
+    try {
+      const res = await invoiceApi.preview({
+        consumption: Number(simUsage),
+        customer_type_id: Number(simTypeId),
+      });
+      setSimResult(res.data);
+    } catch (err) {
+      showToast({ title: 'Không thể tính thử', message: err.message, type: 'error' });
+    }
+  };
 
   const filterFn = useCallback(
     (item, q) => {
@@ -77,6 +91,7 @@ export function TariffsPage() {
       tax_rate: 5,
       env_fee_rate: 10,
       effective_from: new Date().toISOString().slice(0, 10),
+      effective_to: '',
       tiers: [
         { tier_order: 1, min_usage: 0, max_usage: 10, unit_price: 5000 },
         { tier_order: 2, min_usage: 10, max_usage: '', unit_price: 6500 },
@@ -102,9 +117,7 @@ export function TariffsPage() {
     if (form.tiers.length <= 1) return;
     setForm((prev) => ({
       ...prev,
-      tiers: prev.tiers
-        .filter((_, i) => i !== idx)
-        .map((t, i) => ({ ...t, tier_order: i + 1 })),
+      tiers: prev.tiers.filter((_, i) => i !== idx).map((t, i) => ({ ...t, tier_order: i + 1 })),
     }));
   };
 
@@ -120,23 +133,6 @@ export function TariffsPage() {
     const next = {};
     if (!form.code.trim()) next.code = 'Mã biểu giá bắt buộc';
     if (!form.name.trim()) next.name = 'Tên biểu giá bắt buộc';
-
-    for (let i = 0; i < form.tiers.length; i += 1) {
-      const t = form.tiers[i];
-      if (i === 0 && Number(t.min_usage) !== 0) {
-        next.tiers = 'Bậc đầu tiên phải bắt đầu từ 0 m³';
-        break;
-      }
-      if (i > 0 && Number(t.min_usage) !== Number(form.tiers[i - 1].max_usage)) {
-        next.tiers = `Bậc ${i + 1} phải bắt đầu bằng mức tối đa của bậc ${i}`;
-        break;
-      }
-      if (Number(t.unit_price) < 0) {
-        next.tiers = 'Đơn giá không được âm';
-        break;
-      }
-    }
-
     setErrors(next);
     if (Object.keys(next).length > 0) return;
 
@@ -147,6 +143,7 @@ export function TariffsPage() {
       tax_rate: Number(form.tax_rate) / 100,
       env_fee_rate: Number(form.env_fee_rate) / 100,
       effective_from: form.effective_from,
+      effective_to: form.effective_to || null,
       status: 'active',
       tiers: form.tiers.map((t, i) => ({
         tier_order: i + 1,
@@ -156,33 +153,28 @@ export function TariffsPage() {
       })),
     };
 
-    const typeName = CUSTOMER_TYPES.find((c) => c.id === payload.customer_type_id)?.name || '';
     try {
-      const res = await tariffApi.create(payload);
-      setTariffs((prev) => [{ ...res.data, customer_type_name: typeName }, ...prev]);
-    } catch {
-      setTariffs((prev) => [
-        { id: Date.now(), ...payload, customer_type_name: typeName },
-        ...prev.map((t) =>
-          t.customer_type_id === payload.customer_type_id ? { ...t, status: 'inactive' } : t
-        ),
-      ]);
+      await tariffApi.create(payload);
+      showToast({ title: 'Tạo biểu giá thành công', message: `Đã lưu biểu giá ${payload.name}` });
+      setModalOpen(false);
+      loadTariffs();
+    } catch (err) {
+      setErrors({ tiers: err.message });
+      showToast({ title: 'Dữ liệu biểu giá không hợp lệ', message: err.message, type: 'error' });
     }
-
-    showToast({ title: 'Tạo biểu giá thành công', message: `Đã lưu biểu giá ${payload.name}` });
-    setModalOpen(false);
   };
 
   const handleDeactivate = async () => {
     if (!confirmTarget) return;
     try {
       await tariffApi.deactivate(confirmTarget.id);
-    } catch {
-      // local state update fallback
+      showToast({ title: 'Đã ngừng áp dụng biểu giá', message: confirmTarget.name });
+      loadTariffs();
+    } catch (err) {
+      showToast({ title: 'Không thể ngừng áp dụng', message: err.message, type: 'error' });
+    } finally {
+      setConfirmTarget(null);
     }
-    setTariffs((prev) => prev.map((t) => (t.id === confirmTarget.id ? { ...t, status: 'inactive' } : t)));
-    showToast({ title: 'Đã ngừng áp dụng biểu giá', message: confirmTarget.name });
-    setConfirmTarget(null);
   };
 
   const columns = [
@@ -197,13 +189,17 @@ export function TariffsPage() {
           {(r.tiers || []).map((t) => (
             <div key={t.tier_order}>
               Bậc {t.tier_order} ({t.min_usage}–{t.max_usage ?? '∞'} m³):{' '}
-              <span className="font-medium text-[#172B3A]">{formatCurrency(t.unit_price)}</span>
+              <span className="font-medium text-[#0F172A]">{formatCurrency(t.unit_price)}</span>
             </div>
           ))}
         </div>
       ),
     },
-    { key: 'effective_from', label: 'Hiệu lực từ', render: (r) => formatDate(r.effective_from) },
+    {
+      key: 'effective_from',
+      label: 'Hiệu lực',
+      render: (r) => `${formatDate(r.effective_from)} → ${r.effective_to ? formatDate(r.effective_to) : 'Không giới hạn'}`,
+    },
     { key: 'status', label: 'Trạng thái', render: (r) => <StatusBadge status={r.status} /> },
     {
       key: 'actions',
@@ -227,7 +223,7 @@ export function TariffsPage() {
     <div>
       <PageHeader
         title="Quản lý biểu giá nước"
-        description="Cấu hình biểu giá lũy tiến theo bậc tiêu thụ, thuế VAT và phí bảo vệ môi trường."
+        description="Cấu hình biểu giá lũy tiến theo bậc tiêu thụ, thuế VAT, phí BVMT và công cụ tính thử trực tiếp từ API."
         breadcrumbs={[{ label: 'AquaBill', to: '/' }, { label: 'Biểu giá nước' }]}
         actions={
           <Button onClick={openCreate}>
@@ -237,10 +233,41 @@ export function TariffsPage() {
         }
       />
 
+      {/* Live Billing Simulator using Backend API */}
+      <Card className="mb-6">
+        <CardHeader title="Tính thử tiền nước theo biểu giá hiệu lực (Backend Engine)" subtitle="Kết quả được tính trực tiếp từ API máy chủ" />
+        <CardContent>
+          <form onSubmit={handleSimulate} className="grid grid-cols-1 sm:grid-cols-4 gap-3 items-end">
+            <FormField label="Nhóm khách hàng">
+              <Select value={simTypeId} onChange={(e) => setSimTypeId(e.target.value)}>
+                {CUSTOMER_TYPES.map((t) => (
+                  <option key={t.id} value={t.id}>{t.name}</option>
+                ))}
+              </Select>
+            </FormField>
+            <FormField label="Sản lượng tiêu thụ (m³)">
+              <Input type="number" min="0" value={simUsage} onChange={(e) => setSimUsage(e.target.value)} />
+            </FormField>
+            <Button type="submit">
+              <Calculator className="w-4 h-4" />
+              Tính thử ngay
+            </Button>
+            {simResult && (
+              <div className="p-2.5 rounded-xl bg-[#0284C7]/10 border border-[#0284C7]/20 text-xs">
+                <p className="text-[#64748B]">Tổng tiền (gồm VAT + BVMT):</p>
+                <p className="text-base font-bold text-[#0284C7] tabular-nums">{formatCurrency(simResult.total_amount)}</p>
+              </div>
+            )}
+          </form>
+        </CardContent>
+      </Card>
+
       <DataTable
         columns={columns}
         data={table.pagedData}
         loading={loading}
+        error={loadError}
+        onRetry={loadTariffs}
         searchValue={table.search}
         onSearchChange={table.setSearch}
         searchPlaceholder="Tìm theo mã, tên biểu giá..."
@@ -264,9 +291,7 @@ export function TariffsPage() {
         size="lg"
         footer={
           <>
-            <Button variant="outline" onClick={() => setModalOpen(false)}>
-              Hủy
-            </Button>
+            <Button variant="outline" onClick={() => setModalOpen(false)}>Hủy</Button>
             <Button onClick={handleSave}>Lưu biểu giá</Button>
           </>
         }
@@ -277,14 +302,9 @@ export function TariffsPage() {
               <Input value={form.code} onChange={(e) => setForm({ ...form, code: e.target.value })} error={errors.code} />
             </FormField>
             <FormField label="Nhóm khách hàng" required>
-              <Select
-                value={form.customer_type_id}
-                onChange={(e) => setForm({ ...form, customer_type_id: Number(e.target.value) })}
-              >
+              <Select value={form.customer_type_id} onChange={(e) => setForm({ ...form, customer_type_id: Number(e.target.value) })}>
                 {CUSTOMER_TYPES.map((t) => (
-                  <option key={t.id} value={t.id}>
-                    {t.name}
-                  </option>
+                  <option key={t.id} value={t.id}>{t.name}</option>
                 ))}
               </Select>
             </FormField>
@@ -293,6 +313,12 @@ export function TariffsPage() {
                 <Input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} error={errors.name} />
               </FormField>
             </div>
+            <FormField label="Hiệu lực từ ngày" required>
+              <Input type="date" value={form.effective_from} onChange={(e) => setForm({ ...form, effective_from: e.target.value })} />
+            </FormField>
+            <FormField label="Hiệu lực đến ngày (tùy chọn)">
+              <Input type="date" value={form.effective_to} onChange={(e) => setForm({ ...form, effective_to: e.target.value })} />
+            </FormField>
             <FormField label="Thuế VAT (%)">
               <Input type="number" min="0" max="100" value={form.tax_rate} onChange={(e) => setForm({ ...form, tax_rate: e.target.value })} />
             </FormField>
@@ -303,7 +329,7 @@ export function TariffsPage() {
 
           <div className="pt-2">
             <div className="flex items-center justify-between mb-2">
-              <span className="text-xs font-semibold text-[#172B3A]">Cấu hình các bậc tiêu thụ</span>
+              <span className="text-xs font-semibold text-[#0F172A]">Cấu hình các bậc tiêu thụ</span>
               <Button variant="outline" size="sm" onClick={addTier}>
                 <Plus className="w-3.5 h-3.5" />
                 Thêm bậc
@@ -313,33 +339,15 @@ export function TariffsPage() {
             <div className="space-y-2">
               {form.tiers.map((tier, idx) => (
                 <div key={idx} className="grid grid-cols-12 gap-2 items-center bg-slate-50 p-2.5 rounded-lg border border-slate-200/70">
-                  <div className="col-span-2 text-xs font-semibold text-[#172B3A]">Bậc {idx + 1}</div>
+                  <div className="col-span-2 text-xs font-semibold text-[#0F172A]">Bậc {idx + 1}</div>
                   <div className="col-span-3">
-                    <Input
-                      type="number"
-                      min="0"
-                      placeholder="Từ (m³)"
-                      value={tier.min_usage}
-                      onChange={(e) => updateTier(idx, 'min_usage', e.target.value)}
-                    />
+                    <Input type="number" min="0" value={tier.min_usage} onChange={(e) => updateTier(idx, 'min_usage', e.target.value)} />
                   </div>
                   <div className="col-span-3">
-                    <Input
-                      type="number"
-                      min="0"
-                      placeholder="Đến (trống = ∞)"
-                      value={tier.max_usage ?? ''}
-                      onChange={(e) => updateTier(idx, 'max_usage', e.target.value)}
-                    />
+                    <Input type="number" min="0" placeholder="∞" value={tier.max_usage ?? ''} onChange={(e) => updateTier(idx, 'max_usage', e.target.value)} />
                   </div>
                   <div className="col-span-3">
-                    <Input
-                      type="number"
-                      min="0"
-                      placeholder="Đơn giá"
-                      value={tier.unit_price}
-                      onChange={(e) => updateTier(idx, 'unit_price', e.target.value)}
-                    />
+                    <Input type="number" min="0" value={tier.unit_price} onChange={(e) => updateTier(idx, 'unit_price', e.target.value)} />
                   </div>
                   <div className="col-span-1 flex justify-end">
                     <Button variant="ghost" size="icon" disabled={form.tiers.length <= 1} onClick={() => removeTier(idx)}>

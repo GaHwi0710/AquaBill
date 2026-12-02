@@ -1,9 +1,15 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Droplets, Lock, User, ArrowRight, CheckCircle2, ShieldCheck, BarChart3 } from 'lucide-react';
+import { Droplets, Lock, User, ArrowRight, CheckCircle2, ShieldCheck, BarChart3, AlertCircle } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { Button } from '../components/ui/Button';
 import { FormField, Input } from '../components/ui/Input';
+
+const DEMO_ACCOUNTS = [
+  { username: 'ngogiahuy', label: 'Quản trị viên' },
+  { username: 'kieugiahuy', label: 'Kế toán' },
+  { username: 'dinhtiendat', label: 'Ghi chỉ số' },
+];
 
 export function LoginPage() {
   const { login } = useAuth();
@@ -11,9 +17,12 @@ export function LoginPage() {
   const [username, setUsername] = useState('kieugiahuy');
   const [password, setPassword] = useState('123456');
   const [errors, setErrors] = useState({});
+  const [authError, setAuthError] = useState('');
+  const [submitting, setSubmitting] = useState(false);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    setAuthError('');
     const nextErrors = {};
     if (!username.trim()) nextErrors.username = 'Vui lòng nhập tên đăng nhập';
     if (!password.trim() || password.length < 4) nextErrors.password = 'Mật khẩu tối thiểu 4 ký tự';
@@ -23,13 +32,19 @@ export function LoginPage() {
       return;
     }
 
-    await login({ username: username.trim(), password });
-    navigate('/', { replace: true });
+    setSubmitting(true);
+    try {
+      await login({ username: username.trim(), password });
+      navigate('/', { replace: true });
+    } catch (err) {
+      setAuthError(err.message || 'Đăng nhập thất bại');
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
     <div className="min-h-screen bg-[#F8FAFC] grid grid-cols-1 lg:grid-cols-12">
-      {/* Left Dribbble-style Light Architectural Preview Panel */}
       <div className="hidden lg:flex lg:col-span-6 bg-[#F1F5F9] border-r border-slate-200/80 p-12 flex-col justify-between">
         <div className="flex items-center gap-3">
           <div className="w-10 h-10 rounded-xl bg-[#0284C7] text-white flex items-center justify-center shadow-sm">
@@ -46,7 +61,7 @@ export function LoginPage() {
             <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-white border border-slate-200 text-[#0284C7] mb-4">
               Enterprise Water Utility ERP
             </span>
-            <h2 className="text-3xl font-bold text-[#172B3A] tracking-tight leading-snug">
+            <h2 className="text-3xl font-bold text-[#0F172A] tracking-tight leading-snug">
               Quản lý cấp nước, biểu giá bậc thang và công nợ tập trung.
             </h2>
             <p className="text-sm text-[#64748B] mt-3 leading-relaxed">
@@ -54,30 +69,29 @@ export function LoginPage() {
             </p>
           </div>
 
-          {/* Mini Dribbble Preview Card */}
           <div className="bg-white border border-slate-200/90 rounded-2xl p-5 shadow-[0_4px_16px_rgba(15,23,42,0.04)] space-y-4">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold text-[#64748B]">Kỳ thanh toán 12/2026</span>
+              <span className="text-xs font-semibold text-[#64748B]">Kiến trúc bảo mật & Nghiệp vụ</span>
               <span className="text-[11px] font-semibold text-[#16A34A] bg-[#16A34A]/10 px-2 py-0.5 rounded-full">
-                +6,6% doanh thu
+                JWT + RBAC
               </span>
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div className="p-3 rounded-xl bg-[#F8FAFC] border border-slate-200/70">
-                <p className="text-[11px] text-[#64748B]">Doanh thu kỳ</p>
-                <p className="text-lg font-bold text-[#172B3A] mt-1 tabular-nums">54.600.000 đ</p>
+                <p className="text-[11px] text-[#64748B]">Cơ sở dữ liệu</p>
+                <p className="text-sm font-bold text-[#0F172A] mt-1">15 Bảng MySQL 8</p>
               </div>
               <div className="p-3 rounded-xl bg-[#F8FAFC] border border-slate-200/70">
-                <p className="text-[11px] text-[#64748B]">Sản lượng cấp</p>
-                <p className="text-lg font-bold text-[#0284C7] mt-1 tabular-nums">5.180 m³</p>
+                <p className="text-[11px] text-[#64748B]">Tính tiền bậc thang</p>
+                <p className="text-sm font-bold text-[#0284C7] mt-1">Single Source API</p>
               </div>
             </div>
             <div className="flex items-center gap-4 pt-1 text-xs text-[#64748B]">
               <span className="inline-flex items-center gap-1.5">
-                <CheckCircle2 className="w-3.5 h-3.5 text-[#16A34A]" /> Tính tiền tự động
+                <CheckCircle2 className="w-3.5 h-3.5 text-[#16A34A]" /> Transaction an toàn
               </span>
               <span className="inline-flex items-center gap-1.5">
-                <ShieldCheck className="w-3.5 h-3.5 text-[#0284C7]" /> Phân quyền 5 vai trò
+                <ShieldCheck className="w-3.5 h-3.5 text-[#0284C7]" /> 5 vai trò RBAC
               </span>
               <span className="inline-flex items-center gap-1.5">
                 <BarChart3 className="w-3.5 h-3.5 text-[#0C4A6E]" /> Báo cáo trực quan
@@ -91,7 +105,6 @@ export function LoginPage() {
         </p>
       </div>
 
-      {/* Right Login Form */}
       <div className="lg:col-span-6 flex items-center justify-center p-6 sm:p-10">
         <div className="w-full max-w-md bg-white border border-slate-200/90 rounded-2xl shadow-[0_1px_3px_rgba(15,23,42,0.04),0_8px_24px_rgba(15,23,42,0.03)] p-8">
           <div className="lg:hidden flex items-center gap-3 mb-6">
@@ -99,17 +112,24 @@ export function LoginPage() {
               <Droplets className="w-5 h-5" />
             </div>
             <div>
-              <h1 className="text-lg font-bold text-[#172B3A] leading-tight">AquaBill</h1>
+              <h1 className="text-lg font-bold text-[#0F172A] leading-tight">AquaBill</h1>
               <p className="text-xs text-[#64748B]">Water Billing & Management System</p>
             </div>
           </div>
 
           <div className="mb-6">
-            <h1 className="text-xl font-bold text-[#172B3A] tracking-tight">Đăng nhập hệ thống</h1>
+            <h1 className="text-xl font-bold text-[#0F172A] tracking-tight">Đăng nhập hệ thống</h1>
             <p className="text-sm text-[#64748B] mt-1">
               Nhập thông tin tài khoản nhân sự để truy cập bàn làm việc.
             </p>
           </div>
+
+          {authError && (
+            <div className="mb-4 p-3 rounded-xl bg-[#DC2626]/10 border border-[#DC2626]/20 flex items-center gap-2.5 text-xs text-[#DC2626]">
+              <AlertCircle className="w-4 h-4 shrink-0" />
+              <span>{authError}</span>
+            </div>
+          )}
 
           <form onSubmit={handleSubmit} className="space-y-4">
             <FormField label="Tên đăng nhập" required error={errors.username}>
@@ -145,17 +165,34 @@ export function LoginPage() {
               </div>
             </FormField>
 
-            <Button type="submit" className="w-full h-10 mt-2">
-              Đăng nhập vào hệ thống
+            <Button type="submit" disabled={submitting} className="w-full h-10 mt-2">
+              {submitting ? 'Đang xác thực...' : 'Đăng nhập vào hệ thống'}
               <ArrowRight className="w-4 h-4" />
             </Button>
           </form>
 
-          <div className="mt-6 pt-5 border-t border-slate-100 text-xs text-[#64748B] flex items-center justify-between">
-            <span>
-              Tài khoản mẫu: <strong className="text-[#172B3A]">kieugiahuy</strong> / <strong className="text-[#172B3A]">123456</strong>
-            </span>
-            <span className="text-[#0284C7] font-semibold">v1.0 ERP</span>
+          <div className="mt-6 pt-5 border-t border-slate-100 space-y-2">
+            <p className="text-[11px] font-medium text-[#64748B]">Chọn nhanh tài khoản thử nghiệm (mật khẩu: 123456):</p>
+            <div className="flex flex-wrap gap-1.5">
+              {DEMO_ACCOUNTS.map((acc) => (
+                <button
+                  key={acc.username}
+                  type="button"
+                  onClick={() => {
+                    setUsername(acc.username);
+                    setPassword('123456');
+                    setAuthError('');
+                  }}
+                  className={`px-2.5 py-1 rounded-lg text-[11px] font-medium border transition-colors ${
+                    username === acc.username
+                      ? 'bg-[#0284C7]/10 text-[#0284C7] border-[#0284C7]/30'
+                      : 'bg-slate-50 text-[#64748B] border-slate-200 hover:bg-slate-100'
+                  }`}
+                >
+                  {acc.label} ({acc.username})
+                </button>
+              ))}
+            </div>
           </div>
         </div>
       </div>

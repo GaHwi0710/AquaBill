@@ -1,8 +1,14 @@
 const { getPool, withTransaction, isDbReady } = require('../config/db');
 const store = require('../config/memoryStore');
 
+function isDateWithinTariff(tariff, targetDate) {
+  const from = tariff.effective_from ? String(tariff.effective_from).slice(0, 10) : '0000-01-01';
+  const to = tariff.effective_to ? String(tariff.effective_to).slice(0, 10) : null;
+  return from <= targetDate && (!to || to >= targetDate);
+}
+
 /**
- * Repository for water_tariffs and tariff_tiers (MySQL with automatic memoryStore fallback).
+ * Repository for water_tariffs and tariff_tiers (MySQL with memoryStore parity).
  */
 const tariffModel = {
   async findAll({ customer_type_id, status, page = 1, limit = 10 } = {}) {
@@ -44,9 +50,7 @@ const tariffModel = {
       [...params, Number(limit), offset]
     );
 
-    if (tariffs.length === 0) {
-      return { items: [], total };
-    }
+    if (tariffs.length === 0) return { items: [], total };
 
     const tariffIds = tariffs.map((t) => t.id);
     const [tiers] = await pool.query(
@@ -56,17 +60,11 @@ const tariffModel = {
 
     const tiersByTariff = new Map();
     for (const tier of tiers) {
-      if (!tiersByTariff.has(tier.tariff_id)) {
-        tiersByTariff.set(tier.tariff_id, []);
-      }
+      if (!tiersByTariff.has(tier.tariff_id)) tiersByTariff.set(tier.tariff_id, []);
       tiersByTariff.get(tier.tariff_id).push(tier);
     }
 
-    const items = tariffs.map((t) => ({
-      ...t,
-      tiers: tiersByTariff.get(t.id) || [],
-    }));
-
+    const items = tariffs.map((t) => ({ ...t, tiers: tiersByTariff.get(t.id) || [] }));
     return { items, total };
   },
 
@@ -92,11 +90,14 @@ const tariffModel = {
   },
 
   async findActiveByCustomerType(customerTypeId, targetDate = null) {
+    const dateParam = (targetDate ? String(targetDate).slice(0, 10) : null) || new Date().toISOString().slice(0, 10);
     if (!isDbReady()) {
-      return store.tariffs.find((t) => t.customer_type_id === Number(customerTypeId) && t.status === 'active') || null;
+      const candidates = store.tariffs
+        .filter((t) => t.customer_type_id === Number(customerTypeId) && t.status === 'active' && isDateWithinTariff(t, dateParam))
+        .sort((a, b) => String(b.effective_from).localeCompare(String(a.effective_from)) || b.id - a.id);
+      return candidates[0] || null;
     }
     const pool = getPool();
-    const dateParam = targetDate || new Date().toISOString().slice(0, 10);
     const [rows] = await pool.query(
       `SELECT * FROM water_tariffs
        WHERE customer_type_id = ?
@@ -143,7 +144,7 @@ const tariffModel = {
       return created;
     }
     return withTransaction(async (conn) => {
-      if (data.status === 'active') {
+      if ((data.status || 'active') === 'active') {
         await conn.query(
           `UPDATE water_tariffs SET status = 'inactive' WHERE customer_type_id = ? AND status = 'active'`,
           [Number(data.customer_type_id)]
@@ -190,6 +191,19 @@ const tariffModel = {
   },
 
   async update(id, data) {
+    if (!isDbReady()) {
+      const idx = store.tariffs.findIndex((t) => t.id === Number(id));
+      if (idx === -1) return null;
+      const nextTypeId = data.customer_type_id ? Number(data.customer_type_id) : store.tariffs[idx].customer_type_id;
+      const typeName = store.customerTypes.find((c) => c.id === nextTypeId)?.name || store.tariffs[idx].customer_type_name;
+      store.tariffs[idx] = {
+        ...store.tariffs[idx],
+        ...data,
+        customer_type_id: nextTypeId,
+        customer_type_name: typeName,
+      };
+      return store.tariffs[idx];
+    }
     return withTransaction(async (conn) => {
       const fields = [];
       const params = [];

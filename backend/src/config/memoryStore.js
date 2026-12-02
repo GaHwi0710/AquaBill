@@ -1,6 +1,9 @@
+// Real bcrypt hash of '123456'
+const DEFAULT_PASSWORD_HASH = '$2b$10$kWYH.hSg7wXjbWzbbRCcbuZ/2wbr0f9cqc6jJDV20Dl.RFzmURc4O';
+
 /**
  * Unified in-memory store used automatically when MySQL is offline,
- * keeping Frontend and Backend 100% synchronized in local/demo mode.
+ * 100% synchronized with database/seed.sql.
  */
 const store = {
   customerTypes: [
@@ -9,12 +12,16 @@ const store = {
     { id: 3, code: 'SX', name: 'Sản xuất công nghiệp' },
     { id: 4, code: 'HC', name: 'Cơ quan hành chính' },
   ],
+  billingPeriods: [
+    { id: 1, period_code: '11/2026', period_name: 'Kỳ tháng 11/2026', start_date: '2026-11-01', end_date: '2026-11-30', status: 'closed' },
+    { id: 2, period_code: '12/2026', period_name: 'Kỳ tháng 12/2026', start_date: '2026-12-01', end_date: '2026-12-31', status: 'open' },
+  ],
   users: [
-    { id: 1, username: 'ngogiahuy', full_name: 'Ngô Gia Huy', email: 'huy.ngo@aquabill.vn', role: 'admin', role_label: 'Quản trị viên', status: 'active', last_login: '2026-12-02 07:45' },
-    { id: 2, username: 'kieugiahuy', full_name: 'Kiều Gia Huy', email: 'kieugiahuy0710@gmail.com', role: 'accountant', role_label: 'Nhân viên kế toán', status: 'active', last_login: '2026-12-02 08:00' },
-    { id: 3, username: 'nguyenduyan', full_name: 'Nguyễn Duy An', email: 'an.nguyen@aquabill.vn', role: 'manager', role_label: 'Người quản lý', status: 'active', last_login: '2026-12-01 17:20' },
-    { id: 4, username: 'nguyentrungduc', full_name: 'Nguyễn Trung Đức', email: 'duc.nguyen@aquabill.vn', role: 'staff', role_label: 'Nhân viên quản lý', status: 'active', last_login: '2026-12-01 16:05' },
-    { id: 5, username: 'dinhtiendat', full_name: 'Đinh Tiến Đạt', email: 'dat.dinh@aquabill.vn', role: 'reader', role_label: 'Nhân viên ghi chỉ số', status: 'active', last_login: '2026-12-02 06:55' },
+    { id: 1, username: 'ngogiahuy', password_hash: DEFAULT_PASSWORD_HASH, full_name: 'Ngô Gia Huy', email: 'huy.ngo@aquabill.vn', role: 'admin', role_id: 1, role_label: 'Quản trị viên', status: 'active', last_login: '2026-12-02 07:45' },
+    { id: 2, username: 'kieugiahuy', password_hash: DEFAULT_PASSWORD_HASH, full_name: 'Kiều Gia Huy', email: 'kieugiahuy0710@gmail.com', role: 'accountant', role_id: 4, role_label: 'Nhân viên kế toán', status: 'active', last_login: '2026-12-02 08:00' },
+    { id: 3, username: 'nguyenduyan', password_hash: DEFAULT_PASSWORD_HASH, full_name: 'Nguyễn Duy An', email: 'an.nguyen@aquabill.vn', role: 'manager', role_id: 5, role_label: 'Người quản lý', status: 'active', last_login: '2026-12-01 17:20' },
+    { id: 4, username: 'nguyentrungduc', password_hash: DEFAULT_PASSWORD_HASH, full_name: 'Nguyễn Trung Đức', email: 'duc.nguyen@aquabill.vn', role: 'staff', role_id: 2, role_label: 'Nhân viên quản lý', status: 'active', last_login: '2026-12-01 16:05' },
+    { id: 5, username: 'dinhtiendat', password_hash: DEFAULT_PASSWORD_HASH, full_name: 'Đinh Tiến Đạt', email: 'dat.dinh@aquabill.vn', role: 'reader', role_id: 3, role_label: 'Nhân viên ghi chỉ số', status: 'active', last_login: '2026-12-02 06:55' },
   ],
   customers: [
     { id: 1, code: 'KH-001', full_name: 'Nguyễn Văn An', phone: '0912345601', email: 'an.nguyen@gmail.com', address: 'Số 12 Phố Huế, Hai Bà Trưng, Hà Nội', customer_type_id: 1, customer_type_name: 'Hộ sinh hoạt', registered_at: '2024-03-15', status: 'active' },
@@ -36,13 +43,15 @@ const store = {
     { id: 7, code: 'DH-1007', serial_number: 'SN-VN-2025-007', customer_id: 7, customer_name: 'Lê Hoàng Nam', installed_at: '2025-02-15', initial_reading: 0, last_reading: 140, status: 'broken', note: 'Chờ thay mới đồng hồ' },
     { id: 8, code: 'DH-1008', serial_number: 'SN-VN-2024-008', customer_id: 8, customer_name: 'Khách sạn Thăng Long', installed_at: '2024-04-04', initial_reading: 0, last_reading: 6410, status: 'active', note: 'Đồng hồ DN32' },
   ],
+  meterReplacements: [],
   readings: [
-    { id: 12, period: '12/2026', billing_period_id: 2, meter_id: 1, meter_code: 'DH-1001', customer_id: 1, customer_name: 'Nguyễn Văn An', customer_type_id: 1, previous_reading: 1250, current_reading: 1275, consumption: 25, reading_date: '2026-12-01', staff_name: 'Lê Văn Hùng', invoiced: true, note: 'Bình thường' },
-    { id: 13, period: '12/2026', billing_period_id: 2, meter_id: 2, meter_code: 'DH-1002', customer_id: 2, customer_name: 'Trần Thị Bích Ngọc', customer_type_id: 1, previous_reading: 500, current_reading: 518, consumption: 18, reading_date: '2026-12-01', staff_name: 'Lê Văn Hùng', invoiced: true, note: '' },
-    { id: 14, period: '12/2026', billing_period_id: 2, meter_id: 3, meter_code: 'DH-1003', customer_id: 3, customer_name: 'Nhà hàng Sen Việt', customer_type_id: 2, previous_reading: 2395, current_reading: 2480, consumption: 85, reading_date: '2026-12-01', staff_name: 'Lê Văn Hùng', invoiced: true, note: '' },
-    { id: 15, period: '12/2026', billing_period_id: 2, meter_id: 4, meter_code: 'DH-1004', customer_id: 4, customer_name: 'Phạm Minh Tuấn', customer_type_id: 1, previous_reading: 410, current_reading: 432, consumption: 22, reading_date: '2026-12-02', staff_name: 'Đinh Tiến Đạt', invoiced: false, note: 'Chờ lập hóa đơn' },
-    { id: 16, period: '12/2026', billing_period_id: 2, meter_id: 5, meter_code: 'DH-1005', customer_id: 5, customer_name: 'Xưởng In Hoàn Kiếm', customer_type_id: 3, previous_reading: 4980, current_reading: 5120, consumption: 140, reading_date: '2026-12-02', staff_name: 'Đinh Tiến Đạt', invoiced: true, note: '' },
-    { id: 17, period: '12/2026', billing_period_id: 2, meter_id: 8, meter_code: 'DH-1008', customer_id: 8, customer_name: 'Khách sạn Thăng Long', customer_type_id: 2, previous_reading: 6250, current_reading: 6410, consumption: 160, reading_date: '2026-12-02', staff_name: 'Lê Văn Hùng', invoiced: false, note: 'Chờ lập hóa đơn' },
+    { id: 9, period: '11/2026', billing_period_id: 1, meter_id: 8, meter_code: 'DH-1008', customer_id: 8, customer_name: 'Khách sạn Thăng Long', customer_type_id: 2, previous_reading: 6100, current_reading: 6250, consumption: 150, reading_type: 'normal', meter_max_scale: null, reading_date: '2026-11-30', staff_name: 'Đinh Tiến Đạt', invoiced: true, note: 'Kỳ 11/2026' },
+    { id: 12, period: '12/2026', billing_period_id: 2, meter_id: 1, meter_code: 'DH-1001', customer_id: 1, customer_name: 'Nguyễn Văn An', customer_type_id: 1, previous_reading: 1250, current_reading: 1275, consumption: 25, reading_type: 'normal', meter_max_scale: null, reading_date: '2026-12-01', staff_name: 'Đinh Tiến Đạt', invoiced: true, note: 'Bình thường' },
+    { id: 13, period: '12/2026', billing_period_id: 2, meter_id: 2, meter_code: 'DH-1002', customer_id: 2, customer_name: 'Trần Thị Bích Ngọc', customer_type_id: 1, previous_reading: 500, current_reading: 518, consumption: 18, reading_type: 'normal', meter_max_scale: null, reading_date: '2026-12-01', staff_name: 'Đinh Tiến Đạt', invoiced: true, note: '' },
+    { id: 14, period: '12/2026', billing_period_id: 2, meter_id: 3, meter_code: 'DH-1003', customer_id: 3, customer_name: 'Nhà hàng Sen Việt', customer_type_id: 2, previous_reading: 2395, current_reading: 2480, consumption: 85, reading_type: 'normal', meter_max_scale: null, reading_date: '2026-12-01', staff_name: 'Đinh Tiến Đạt', invoiced: true, note: '' },
+    { id: 15, period: '12/2026', billing_period_id: 2, meter_id: 4, meter_code: 'DH-1004', customer_id: 4, customer_name: 'Phạm Minh Tuấn', customer_type_id: 1, previous_reading: 410, current_reading: 432, consumption: 22, reading_type: 'normal', meter_max_scale: null, reading_date: '2026-12-02', staff_name: 'Đinh Tiến Đạt', invoiced: false, note: 'Chờ lập hóa đơn' },
+    { id: 16, period: '12/2026', billing_period_id: 2, meter_id: 5, meter_code: 'DH-1005', customer_id: 5, customer_name: 'Xưởng In Hoàn Kiếm', customer_type_id: 3, previous_reading: 4980, current_reading: 5120, consumption: 140, reading_type: 'normal', meter_max_scale: null, reading_date: '2026-12-02', staff_name: 'Đinh Tiến Đạt', invoiced: true, note: '' },
+    { id: 17, period: '12/2026', billing_period_id: 2, meter_id: 8, meter_code: 'DH-1008', customer_id: 8, customer_name: 'Khách sạn Thăng Long', customer_type_id: 2, previous_reading: 6250, current_reading: 6410, consumption: 160, reading_type: 'normal', meter_max_scale: null, reading_date: '2026-12-02', staff_name: 'Đinh Tiến Đạt', invoiced: false, note: 'Chờ lập hóa đơn' },
   ],
   tariffs: [
     {
@@ -115,6 +124,8 @@ const store = {
       invoice_code: 'HD-202612-0101',
       customer_id: 1,
       customer_name: 'Nguyễn Văn An',
+      customer_type_id: 1,
+      customer_type_name: 'Hộ sinh hoạt',
       meter_reading_id: 12,
       billing_period_id: 2,
       period: '12/2026',
@@ -141,6 +152,8 @@ const store = {
       invoice_code: 'HD-202612-0102',
       customer_id: 2,
       customer_name: 'Trần Thị Bích Ngọc',
+      customer_type_id: 1,
+      customer_type_name: 'Hộ sinh hoạt',
       meter_reading_id: 13,
       billing_period_id: 2,
       period: '12/2026',
@@ -157,8 +170,8 @@ const store = {
       due_date: '2026-12-15',
       status: 'partial',
       details: [
-          { tier_order: 1, range_label: '0 - 10 m³', quantity: 10, unit_price: 5000, amount: 50000 },
-          { tier_order: 2, range_label: 'Trên 10 - 20 m³', quantity: 8, unit_price: 6000, amount: 48000 },
+        { tier_order: 1, range_label: '0 - 10 m³', quantity: 10, unit_price: 5000, amount: 50000 },
+        { tier_order: 2, range_label: 'Trên 10 - 20 m³', quantity: 8, unit_price: 6000, amount: 48000 },
       ],
     },
     {
@@ -166,6 +179,8 @@ const store = {
       invoice_code: 'HD-202612-0103',
       customer_id: 3,
       customer_name: 'Nhà hàng Sen Việt',
+      customer_type_id: 2,
+      customer_type_name: 'Kinh doanh dịch vụ',
       meter_reading_id: 14,
       billing_period_id: 2,
       period: '12/2026',
@@ -191,6 +206,8 @@ const store = {
       invoice_code: 'HD-202612-0104',
       customer_id: 5,
       customer_name: 'Xưởng In Hoàn Kiếm',
+      customer_type_id: 3,
+      customer_type_name: 'Sản xuất công nghiệp',
       meter_reading_id: 16,
       billing_period_id: 2,
       period: '12/2026',
@@ -216,6 +233,8 @@ const store = {
       invoice_code: 'HD-202611-0098',
       customer_id: 8,
       customer_name: 'Khách sạn Thăng Long',
+      customer_type_id: 2,
+      customer_type_name: 'Kinh doanh dịch vụ',
       meter_reading_id: 9,
       billing_period_id: 1,
       period: '11/2026',
@@ -241,6 +260,22 @@ const store = {
     { id: 1, transaction_code: 'GD-202612-001', invoice_id: 101, invoice_code: 'HD-202612-0101', customer_name: 'Nguyễn Văn An', amount: 166750, method: 'bank_transfer', paid_at: '2026-12-02 09:15', collector: 'Kiều Gia Huy', note: 'Chuyển khoản Vietcombank' },
     { id: 2, transaction_code: 'GD-202612-002', invoice_id: 102, invoice_code: 'HD-202612-0102', customer_name: 'Trần Thị Bích Ngọc', amount: 50000, method: 'cash', paid_at: '2026-12-02 10:30', collector: 'Kiều Gia Huy', note: 'Đặt cọc một phần tại quầy' },
     { id: 3, transaction_code: 'GD-202612-003', invoice_id: 104, invoice_code: 'HD-202612-0104', customer_name: 'Xưởng In Hoàn Kiếm', amount: 1621500, method: 'bank_transfer', paid_at: '2026-12-02 14:20', collector: 'Kiều Gia Huy', note: 'Thanh toán đủ qua UNC' },
+  ],
+  settings: {
+    companyName: 'Công ty Cấp nước Sạch AquaBill Hà Nội',
+    taxCode: '0109876543',
+    hotline: '1900 6868',
+    address: 'Số 10 Nguyễn Văn Huyên, Cầu Giấy, Hà Nội',
+    defaultVat: 5,
+    defaultEnvFee: 10,
+    dueDays: 15,
+    anomalyThresholdMultiplier: 2.5,
+  },
+  activityLogs: [
+    { id: 1, action: 'Lập hóa đơn HD-202612-0104 cho Xưởng In Hoàn Kiếm', actor: 'Kiều Gia Huy', time: '2026-12-02 14:25', type: 'invoice' },
+    { id: 2, action: 'Ghi nhận thanh toán 1.621.500 đ qua chuyển khoản', actor: 'Kiều Gia Huy', time: '2026-12-02 14:20', type: 'payment' },
+    { id: 3, action: 'Chốt chỉ số đồng hồ DH-1008 (160 m³)', actor: 'Đinh Tiến Đạt', time: '2026-12-02 11:10', type: 'reading' },
+    { id: 4, action: 'Cập nhật biểu giá nước sinh hoạt 2026 (BG-SH-2026)', actor: 'Kiều Gia Huy', time: '2026-12-02 09:30', type: 'tariff' },
   ],
 };
 
