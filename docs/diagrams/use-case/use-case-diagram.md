@@ -1,47 +1,54 @@
-# Sơ đồ Use Case – Hệ thống AquaBill
+# Sơ đồ Use Case – Hệ thống AquaBill (WinForms .NET 4.8)
 
-**Người thực hiện:** Kiều Gia Huy – Technical Deputy  
+**Người thực hiện:** Ngô Gia Huy – Phân tích & Thiết kế sơ đồ hệ thống
+
+![Sơ đồ Ca sử dụng AquaBill](aquabill-use-case.png)
 
 ---
 
-## 1. Sơ đồ Use Case Tổng quát
+## 1. Sơ đồ Use Case Tổng quát (Mermaid)
 
 ```mermaid
 flowchart LR
-    Admin["Quản trị viên"]
-    Staff["Nhân viên quản lý"]
-    Reader["Nhân viên ghi chỉ số"]
-    Accountant["Nhân viên kế toán"]
-    Manager["Người quản lý"]
+    Admin["Quản trị viên (Admin)"]
+    Staff["Nhân viên QL & Ghi chỉ số"]
+    Accountant["Nhân viên Kế toán"]
+    Manager["Người quản lý (Manager)"]
 
-    subgraph AquaBill ["Hệ thống AquaBill"]
-        UC1(["Đăng nhập / Quản lý tài khoản"])
-        UC2(["Quản lý khách hàng"])
-        UC3(["Quản lý đồng hồ nước"])
-        UC4(["Quản lý kỳ ghi chỉ số"])
-        UC5(["Ghi nhận chỉ số nước"])
-        UC6(["Quản lý biểu giá nước"])
-        UC7(["Tính tiền & Lập hóa đơn"])
-        UC8(["Ghi nhận thanh toán & Công nợ"])
-        UC9(["Xem thống kê & Báo cáo"])
+    subgraph AquaBill ["Hệ thống AquaBill (.NET 4.8 WinForms)"]
+        UC1(["Đăng nhập / Đăng xuất (DangNhap -> frmMain)"])
+        UC2(["Quản lý tài khoản & Phân quyền (5 vai trò)"])
+        UC3(["Cài đặt hệ thống (VAT, BVMT, Đơn vị)"])
+        UC4(["Quản lý khách hàng & Nhóm khách hàng"])
+        UC5(["Quản lý đồng hồ nước & Thay thế đồng hồ"])
+        UC6(["Ghi chỉ số nước theo kỳ (Thường / Quay vòng)"])
+        UC7(["Quản lý biểu giá bậc thang & Mô phỏng tính tiền"])
+        UC8(["Tính tiền, Lập & Phát hành hóa đơn (Transaction)"])
+        UC9(["Thanh toán (Đủ / Một phần) & Theo dõi công nợ"])
+        UC10(["Thống kê Dashboard & In Crystal Reports 2022"])
     end
 
     Admin --> UC1
-    Staff --> UC1
-    Staff --> UC2
-    Staff --> UC3
+    Admin --> UC2
+    Admin --> UC3
+    Admin --> UC4
+    Admin --> UC10
 
-    Reader --> UC1
-    Reader --> UC4
-    Reader --> UC5
+    Staff --> UC1
+    Staff --> UC4
+    Staff --> UC5
+    Staff --> UC6
 
     Accountant --> UC1
-    Accountant --> UC6
     Accountant --> UC7
     Accountant --> UC8
+    Accountant --> UC9
+    Accountant --> UC10
 
     Manager --> UC1
-    Manager --> UC9
+    Manager --> UC10
+
+    UC8 -.->|"<<uses>>"| UC6
 ```
 
 ---

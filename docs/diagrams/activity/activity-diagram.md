@@ -1,78 +1,68 @@
-# Sơ đồ Hoạt động (Activity Diagram) – Hệ thống AquaBill
+# Sơ đồ Hoạt động (Activity Diagram) – Hệ thống AquaBill (WinForms .NET 4.8)
 
-**Người thực hiện:** Kiều Gia Huy – Technical Deputy  
+**Người thực hiện:** Ngô Gia Huy – Phân tích & Thiết kế sơ đồ hệ thống
+
+![Sơ đồ Hoạt động Lập hóa đơn & Thanh toán](aquabill-activity-billing.png)
 
 ---
 
-## 1. Activity Diagram – Luồng nghiệp vụ tổng quát (Ghi chỉ số → Hóa đơn → Thanh toán)
+## 1. Activity Diagram – Luồng nghiệp vụ tổng quát (Ghi chỉ số → Tính tiền → Lập hóa đơn → Thanh toán)
 
 ```mermaid
 flowchart TD
-    Start([Bắt đầu]) --> A[Chọn kỳ ghi chỉ số & Đồng hồ]
-    A --> B[Nhập chỉ số cuối kỳ]
-    B --> C{Chỉ số hợp lệ?<br/>CS_cuối >= CS_đầu & không trùng}
-    C -- Không --> B_Err[Hiển thị lỗi & Yêu cầu nhập lại]
+    Start([Bắt đầu]) --> A[Chọn kỳ ghi chỉ số & Đồng hồ trên ReadingsControl]
+    A --> B[Nhập chỉ số đầu kỳ / cuối kỳ]
+    B --> C{Chỉ số hợp lệ & chưa ghi trùng kỳ?}
+    C -- Không --> B_Err[Hiển thị cảnh báo & Yêu cầu nhập lại]
     B_Err --> B
-    C -- Có --> D[Tính lượng tiêu thụ Q = CS_cuối - CS_đầu]
-    D --> E[Lưu chỉ số nước]
-    E --> F[Kế toán chọn lập hóa đơn]
-    F --> G{Đã có hóa đơn cho chỉ số này?}
-    G -- Có --> G_Err[Từ chối: Tránh lập trùng hóa đơn]
-    G_Err --> End1([Kết thúc])
-    G -- Không --> H[Lấy nhóm khách hàng & Biểu giá hiệu lực]
-    H --> I{Có biểu giá phù hợp?}
-    I -- Không --> I_Err[Báo lỗi thiếu cấu hình biểu giá]
-    I_Err --> End1
-    I -- Có --> J[Tính tiền nước theo bậc thang + Thuế + Phụ phí]
-    J --> K[Lưu Hóa đơn & Chi tiết bậc giá]
-    K --> L[Ghi nhận thanh toán từ khách hàng]
-    L --> M{Đã thanh toán đủ?}
-    M -- Một phần --> N[Cập nhật trạng thái: Thanh toán một phần]
-    M -- Đủ --> O[Cập nhật trạng thái: Đã thanh toán]
-    N --> P[Cập nhật công nợ & Thống kê]
-    O --> P
-    P --> End2([Kết thúc])
+    C -- Hợp lệ --> D[Tính lượng tiêu thụ Q & Lưu vào meter_readings]
+    D --> E[Cập nhật last_reading cho water_meters]
+    E --> F[Xác định Nhóm KH & Biểu giá hiệu lực]
+    F --> G[BillingCalculator.CalculateWaterBill: Bậc thang + VAT 5% + BVMT 10%]
+    G --> H[Mở SqlTransaction: Lưu invoices + invoice_details]
+    H --> I[Phát hành & In hóa đơn qua CrystalReportService]
+    I --> J[Khách hàng thanh toán Tiền mặt / Chuyển khoản]
+    J --> K[Gọi Stored Procedure dbo.sp_RecordPayment]
+    K --> M{Đã trả đủ 100% tổng tiền hóa đơn?}
+    M -- Một phần --> N[Trạng thái -> partial; Theo dõi nợ vw_DebtAging]
+    M -- Trả đủ --> O[Trạng thái -> paid; Cập nhật vw_MonthlyRevenue]
+    N --> End([Kết thúc])
+    O --> End
 ```
 
 ---
 
-## 2. Activity Diagram – Quản lý Biểu giá nước (`POST /api/tariffs`)
+## 2. Activity Diagram – Quản lý Biểu giá bậc thang (`TariffsControl`)
 
 ```mermaid
 flowchart TD
-    Start([Bắt đầu]) --> Input[Nhập thông tin biểu giá & danh sách bậc]
-    Input --> V1{Thông tin cơ bản hợp lệ?<br/>Tên, nhóm KH, ngày hiệu lực}
-    V1 -- Không --> Err1[Trả về lỗi 400 Bad Request]
+    Start([Bắt đầu]) --> Input[Nhập thông tin biểu giá & danh sách bậc tiêu thụ]
+    Input --> V1{Thông tin cơ bản hợp lệ?<br/>Mã, tên biểu giá, nhóm KH, ngày hiệu lực}
+    V1 -- Không --> Err1[Hiển thị MessageBox cảnh báo nhập thiếu]
     Err1 --> End([Kết thúc])
-    V1 -- Có --> V2{Các bậc tiêu thụ hợp lệ?<br/>Liên tục, không chồng chéo, giá >= 0}
-    V2 -- Không --> Err2[Trả về lỗi 400: Bậc giá không hợp lệ]
+    V1 -- Có --> V2{Các bậc liên tục, min_usage = max bậc trước, giá >= 0?}
+    V2 -- Không --> Err2[Từ chối lưu: Bậc giá hở khoảng hoặc chồng chéo]
     Err2 --> End
-    V2 -- Có --> CheckActive{Đặt làm biểu giá đang áp dụng?}
-    CheckActive -- Có --> Deactivate[Ngừng hiệu lực biểu giá cũ của cùng nhóm KH]
-    CheckActive -- Không --> Save
-    Deactivate --> Save[Lưu water_tariffs & tariff_tiers trong Transaction]
-    Save --> Success[Trả về 201 Created + Dữ liệu biểu giá]
-    Success --> End
+    V2 -- Có --> Save[Lưu water_tariffs & tariff_tiers trong SqlTransaction]
+    Save --> Sim[Mô phỏng thử 25 m³ = 166.750 đ ngay trên giao diện]
+    Sim --> End
 ```
 
 ---
 
-## 3. Activity Diagram – Tính tiền & Lập hóa đơn (`POST /api/invoices`)
+## 3. Activity Diagram – Lập Hóa đơn & Chống trùng (`InvoicesControl`)
 
 ```mermaid
 flowchart TD
-    Start([Bắt đầu]) --> Req[Nhận meter_reading_id & due_date]
-    Req --> FindReading{Tìm bản ghi chỉ số}
-    FindReading -- Không thấy --> E404[Trả về 404 Not Found]
-    E404 --> End([Kết thúc])
-    FindReading -- Có --> CheckDup{Đã tồn tại hóa đơn<br/>chưa hủy cho chỉ số này?}
-    CheckDup -- Có --> E409[Trả về 409 Conflict]
-    E409 --> End
-    CheckDup -- Không --> FindTariff{Tìm biểu giá hiệu lực<br/>theo loại khách hàng}
-    FindTariff -- Không có --> E422[Trả về 422: Chưa có biểu giá]
+    Start([Bắt đầu]) --> Req[Chọn bản ghi meter_readings chưa lập hóa đơn]
+    Req --> CheckDup{Kiểm tra UX_invoices_active_reading<br/>Đã tồn tại hóa đơn chưa hủy?}
+    CheckDup -- Đã có --> E409[Từ chối lập trùng hóa đơn trên cùng kỳ/chỉ số]
+    E409 --> End([Kết thúc])
+    CheckDup -- Chưa có --> FindTariff{Tìm biểu giá active theo customer_type_id}
+    FindTariff -- Không có --> E422[Cảnh báo chưa cấu hình biểu giá hiệu lực]
     E422 --> End
-    FindTariff -- Có --> Calc[Gọi thuật toán tính tiền bậc thang]
-    Calc --> Tx[Mở DB Transaction: Lưu invoices + invoice_details]
-    Tx --> Res[Trả về 201 Created + Chi tiết hóa đơn]
-    Res --> End
+    FindTariff -- Có --> Calc[Chạy BillingCalculator & Xem trước chi tiết bậc]
+    Calc --> Tx[Mở SqlTransaction: Insert invoices + invoice_details]
+    Tx --> Print[Mở CrystalReportService.PreviewInvoice]
+    Print --> End
 ```

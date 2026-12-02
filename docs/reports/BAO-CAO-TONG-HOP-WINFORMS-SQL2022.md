@@ -87,6 +87,13 @@ Với hộ sinh hoạt tiêu thụ **25 m³** (Biểu giá `BG-SH-2026`: Bậc 1
 - Phí BVMT (10%): `14.500 đ`
 - **Tổng thanh toán:** **`166.750 đ`** *(khớp hóa đơn mẫu `HD-202612-0101` trong SQL Server)*.
 
+### 2.4. Bộ 5 sơ đồ phân tích & thiết kế hệ thống
+1. **Use Case Diagram – Sơ đồ ca sử dụng:** [`aquabill-use-case.png`](../diagrams/use-case/aquabill-use-case.png) ([mô tả chi tiết](../diagrams/use-case/use-case-diagram.md))
+2. **Activity Diagram – Sơ đồ hoạt động:** [`aquabill-activity-billing.png`](../diagrams/activity/aquabill-activity-billing.png) ([mô tả chi tiết](../diagrams/activity/activity-diagram.md))
+3. **ERD – Sơ đồ thực thể liên kết (12 bảng):** [`aquabill-erd-12-tables.png`](../diagrams/erd/aquabill-erd-12-tables.png) ([mô tả chi tiết](../diagrams/erd/erd-12-tables.md))
+4. **System Architecture – Sơ đồ kiến trúc 3 lớp WinForms → SQL Server → Crystal Reports:** [`aquabill-architecture.png`](../diagrams/architecture/aquabill-architecture.png) ([mô tả chi tiết](../diagrams/architecture/architecture-diagram.md))
+5. **Flowchart – Lưu đồ thuật toán tính tiền nước (25 m³ = 166.750 đ):** [`aquabill-flowchart-billing.png`](../diagrams/flowchart/aquabill-flowchart-billing.png) ([mô tả chi tiết](../diagrams/flowchart/flowchart-billing.md))
+
 ---
 
 ## PHẦN 3: CÀI ĐẶT PHẦN MỀM (TRÌNH TỰ CÁC FORM & DANH SÁCH ẢNH CẦN CHỤP)
