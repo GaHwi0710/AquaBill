@@ -22,13 +22,13 @@
 
 ## TRANG 2 – BẢNG PHÂN CÔNG NHIỆM VỤ THÀNH VIÊN
 
-| STT | Thành viên (MSV) | Vai trò | Nhiệm vụ chính (Phần 1, 2, 3 & Phụ lục) | Sản phẩm bàn giao |
-|---|---|---|---|---|
-| 1 | **Kiều Gia Huy** (`2354800081`) | Technical Lead / C# Developer | **Phụ trách toàn bộ phần Code:** Hoàn thiện ứng dụng C# WinForms (`AquaBill.sln`, `DangNhap`, `frmMain`, 12 màn hình, `BillingCalculator`, `CrystalReportService`) và bộ script SQL Server 2022; hỗ trợ nhóm chạy app; làm **Phần Phụ lục** (Link GitHub + trích & giải thích code C#/SQL trọng tâm) | Toàn bộ Source code `AquaBill.sln` + **Phần Phụ lục Code** |
-| 2 | **Ngô Gia Huy** (`2354800106`) | Database & ERD (Phần 2 CSDL) | **Đã thiết kế sơ đồ ERD 12 bảng**; chạy `AquaBill_Full_SSMS2022.sql` trên SQL Server 2022 Express (`.\SQLEXPRESS`); viết **Phần 2 – Thiết kế Cơ sở dữ liệu** (đặc tả 12 bảng, khóa chính PK, khóa ngoại FK, 4 SQL Views và `sp_RecordPayment`) | **Sơ đồ ERD 12 bảng** + **Phần 2 (Thiết kế CSDL)** |
-| 3 | **Nguyễn Duy Anh** (`2354800063`) | Nghiệp vụ & Thuật toán (Phần 1–2) | Viết toàn bộ **Phần 1: Đặt bài toán** (lý do chọn đề tài, mục tiêu, phạm vi, công nghệ sử dụng, đối tượng sử dụng); viết **Phần 2 – Quy trình nghiệp vụ & Thuật toán** (kèm **Sơ đồ Use Case gọn** + **Flowchart tính tiền nước bậc thang `25 m³ = 166.750 đ`**, không cần vẽ Activity / Architecture / Sequence Diagram) | **Phần 1 (Đặt bài toán)** + **Phần 2 (Use Case, Flowchart & Thuật toán)** |
-| 4 | **Nguyễn Trung Đức** (`2354800027`) | Giao diện (Nửa đầu Phần 3) | Chạy `AquaBill.exe`, chụp ảnh & viết quy trình thao tác, kết quả thực hiện cho **nửa đầu Phần 3**: `DangNhap`, `frmMain` & `MenuStrip`, `Dashboard` (3 biểu đồ), `Khách hàng`, `Nhóm KH`, `Đồng hồ nước`, `Ghi chỉ số nước`, `Biểu giá bậc thang` | Bộ ảnh + Nội dung **8 màn hình đầu (Phần 3)** |
-| 5 | **Đinh Tiến Đạt** (`2354800079`) | Giao diện (Nửa sau Phần 3) & Ghép Word | Chạy `AquaBill.exe`, chụp ảnh & viết quy trình thao tác, kết quả thực hiện cho **nửa sau Phần 3**: `Hóa đơn & In Crystal Reports`, `Thanh toán`, `Công nợ`, `Báo cáo thống kê`, `Người dùng`, `Cài đặt`, `Đăng xuất & Thoát`; **làm Trang 1 (Bìa chuẩn FBU), Trang 2 (Phân công) và ghép toàn bộ file Báo cáo Word (`.docx`)** | Bộ ảnh + **6 màn hình sau (Phần 3)** + **File Báo cáo Word hoàn chỉnh** |
+| STT | Thành viên (MSV) | Nhiệm vụ chính | Phụ trách báo cáo |
+|---|---|---|---|
+| 1 | **Kiều Gia Huy** (`2354800081`) | **Làm toàn bộ code** ứng dụng C# WinForms & SQL Server | **Phần Phụ lục** (Link GitHub + giải thích code chính) |
+| 2 | **Ngô Gia Huy** (`2354800106`) | **Đã làm sơ đồ ERD 12 bảng** & chạy CSDL SQL Server | **Phần 2** (Mô tả 12 bảng CSDL, khóa chính/ngoại) |
+| 3 | **Nguyễn Duy Anh** (`2354800063`) | **Viết lý thuyết & thuật toán** tính tiền nước (`25 m³ = 166.750 đ`) | **Phần 1** (Đặt bài toán) + **Phần 2** (Use Case & Flowchart) |
+| 4 | **Nguyễn Trung Đức** (`2354800027`) | **Chụp ảnh & mô tả 8 màn hình đầu** (Đăng nhập → Biểu giá) | **Nửa đầu Phần 3** (Cài đặt phần mềm) |
+| 5 | **Đinh Tiến Đạt** (`2354800079`) | **Chụp ảnh & mô tả 6 màn hình cuối** (Hóa đơn → Thoát) | **Nửa sau Phần 3** + **Trang bìa, Phân công & Ghép Word** |
 
 ---
 
