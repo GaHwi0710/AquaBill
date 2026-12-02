@@ -11,13 +11,12 @@
 - **Đơn vị:** Trường Đại học Tài chính – Ngân hàng Hà Nội (Viện Công nghệ Thông tin)
 - **Lớp:** `D.12.48.02` • **Giảng viên hướng dẫn:** Vũ Minh Tâm *(chỉnh nếu khác)*
 - **Nhóm thực hiện:** Nhóm *(điền số nhóm)*
-- **Danh sách 6 thành viên:**
-  1. Ngô Gia Huy – MSV: `2354800106`
-  2. Nguyễn Trung Đức – MSV: `2354800027`
-  3. Kiều Gia Huy – MSV: `2354800081` *(Nhóm trưởng kỹ thuật)*
-  4. Đinh Tiến Đạt – MSV: `2354800079`
-  5. Nguyễn Duy Anh – MSV: `2354800063`
-  6. Nguyễn Đình Tiền Hải – MSV: `2354800071`
+- **Danh sách 5 thành viên:**
+  1. Kiều Gia Huy – MSV: `2354800081` *(Nhóm trưởng – Toàn bộ Code & Phụ lục)*
+  2. Ngô Gia Huy – MSV: `2354800106` *(Thiết kế ERD 12 bảng & CSDL Phần 2)*
+  3. Nguyễn Duy Anh – MSV: `2354800063` *(Đặt bài toán Phần 1 & Phân tích thuật toán Phần 2)*
+  4. Nguyễn Trung Đức – MSV: `2354800027` *(Giao diện nửa đầu Phần 3)*
+  5. Đinh Tiến Đạt – MSV: `2354800079` *(Giao diện nửa sau Phần 3 & Ghép Word)*
 
 ---
 
@@ -25,12 +24,11 @@
 
 | STT | Thành viên (MSV) | Vai trò | Nhiệm vụ chính (Phần 1, 2, 3 & Phụ lục) | Sản phẩm bàn giao |
 |---|---|---|---|---|
-| 1 | **Kiều Gia Huy** (`2354800081`) | Technical Lead / C# Developer | Hoàn thiện toàn bộ source code C# WinForms (`AquaBill.sln`, `DangNhap`, `frmMain`, 12 màn hình, `BillingCalculator`, `CrystalReportService`), script SQL Server 2022; hỗ trợ nhóm cài chạy app; thực hiện **Phần Phụ lục** (Link GitHub + trích & giải thích code C#/SQL trọng tâm) | Source code `AquaBill.sln` + **Phần Phụ lục Code** |
-| 2 | **Nguyễn Duy Anh** (`2354800063`) | Phân tích nghiệp vụ (Phần 1 & đầu Phần 2) | Viết toàn bộ **Phần 1: Đặt bài toán** (lý do chọn đề tài, mục tiêu, phạm vi, đối tượng sử dụng); vẽ **Sơ đồ Use Case** & **Sơ đồ Activity** cho **Phần 2** | **Phần 1 (Đặt bài toán)** + **Sơ đồ Use Case & Activity** |
-| 3 | **Ngô Gia Huy** (`2354800106`) | Database, ERD & Thuật toán (Phần 2) | Cài & chạy `AquaBill_Full_SSMS2022.sql` trên SQL Server 2022 Express (`.\SQLEXPRESS`); xuất **Sơ đồ ERD 12 bảng** từ SSMS; viết đặc tả **12 bảng, khóa chính/ngoại, 4 SQL Views, `sp_RecordPayment`**; vẽ **Sơ đồ kiến trúc 3 lớp** & **Lưu đồ thuật toán tính tiền bậc thang** (`25 m³ = 166.750 đ`) | Sơ đồ ERD 12 bảng + **Phần 2 (Thiết kế CSDL, Kiến trúc & Thuật toán)** |
+| 1 | **Kiều Gia Huy** (`2354800081`) | Technical Lead / C# Developer | **Phụ trách toàn bộ phần Code:** Hoàn thiện ứng dụng C# WinForms (`AquaBill.sln`, `DangNhap`, `frmMain`, 12 màn hình, `BillingCalculator`, `CrystalReportService`) và script SQL Server 2022; hỗ trợ nhóm chạy app; làm **Phần Phụ lục** (Link GitHub + trích & giải thích code C#/SQL trọng tâm) | Toàn bộ Source code `AquaBill.sln` + **Phần Phụ lục Code** |
+| 2 | **Ngô Gia Huy** (`2354800106`) | Database & ERD (Phần 2 CSDL) | **Đã thiết kế bộ sơ đồ ERD 12 bảng**; chạy `AquaBill_Full_SSMS2022.sql` trên SQL Server 2022 Express (`.\SQLEXPRESS`); viết **Phần 2 – Thiết kế CSDL & Kiến trúc 3 lớp** (đặc tả chi tiết 12 bảng, khóa chính/ngoại, 4 SQL Views và `sp_RecordPayment`) | Bộ **Sơ đồ ERD 12 bảng** + **Phần 2 (Thiết kế CSDL & Kiến trúc)** |
+| 3 | **Nguyễn Duy Anh** (`2354800063`) | Nghiệp vụ & Thuật toán (Phần 1–2) | Viết toàn bộ **Phần 1: Đặt bài toán** (lý do chọn đề tài, mục tiêu, phạm vi, đối tượng sử dụng); viết **Phần 2 – Phân tích nghiệp vụ & Thuật toán** (vẽ Sơ đồ Use Case, Sơ đồ Activity và Lưu đồ thuật toán tính tiền nước bậc thang `25 m³ = 166.750 đ`, VAT 5%, BVMT 10%) | **Phần 1 (Đặt bài toán)** + **Phần 2 (Sơ đồ Use Case, Activity & Thuật toán)** |
 | 4 | **Nguyễn Trung Đức** (`2354800027`) | Giao diện (Nửa đầu Phần 3) | Chạy `AquaBill.exe`, chụp ảnh & viết quy trình thao tác, kết quả thực hiện cho **nửa đầu Phần 3**: `DangNhap`, `frmMain` & `MenuStrip`, `Dashboard` (3 biểu đồ), `Khách hàng`, `Nhóm KH`, `Đồng hồ nước`, `Ghi chỉ số nước`, `Biểu giá bậc thang` | Bộ ảnh + Nội dung **8 màn hình đầu (Phần 3)** |
-| 5 | **Đinh Tiến Đạt** (`2354800079`) | Giao diện (Nửa sau Phần 3) & Video Demo | Chạy `AquaBill.exe`, chụp ảnh & viết quy trình thao tác, kết quả thực hiện cho **nửa sau Phần 3**: `Hóa đơn & In Crystal Reports`, `Thanh toán`, `Công nợ`, `Báo cáo thống kê`, `Người dùng`, `Cài đặt`, `Đăng xuất & Thoát`; quay **Video Demo** luồng chạy thực tế (đính kèm Phụ lục) | Bộ ảnh + **6 màn hình sau (Phần 3)** + **Video Demo** |
-| 6 | **Nguyễn Đình Tiền Hải** (`2354800071`) | Tổng hợp Báo cáo Word & Slide | Nhận bài của 5 thành viên để hoàn thiện **Trang 1 (Trang bìa chuẩn mẫu FBU), Trang 2 (Phân công)**, căn lề/đánh số hình, ghép thành **file Báo cáo Word hoàn chỉnh (`.docx`)**; thiết kế **Slide thuyết trình** (15–20 slide bám sát Phần 1–2–3) | **File Báo cáo Word hoàn chỉnh (`.docx`)** + **Slide thuyết trình** |
+| 5 | **Đinh Tiến Đạt** (`2354800079`) | Giao diện (Nửa sau Phần 3) & Ghép Word | Chạy `AquaBill.exe`, chụp ảnh & viết quy trình thao tác, kết quả thực hiện cho **nửa sau Phần 3**: `Hóa đơn & In Crystal Reports`, `Thanh toán`, `Công nợ`, `Báo cáo thống kê`, `Người dùng`, `Cài đặt`, `Đăng xuất & Thoát`; **làm Trang 1 (Bìa chuẩn FBU), Trang 2 (Phân công) và ghép toàn bộ file Báo cáo Word (`.docx`)** | Bộ ảnh + **6 màn hình sau (Phần 3)** + **File Báo cáo Word hoàn chỉnh** |
 
 ---
 
