@@ -24,7 +24,7 @@ namespace AquaBill.WinForms.Services
         // ======================== CUSTOMERS ========================
         public static List<CustomerType> GetCustomerTypes()
         {
-            DataTable dt = DbHelper.QueryTable("SELECT id, type_code, type_name FROM dbo.customer_types ORDER BY id ASC");
+            DataTable dt = DbHelper.QueryTable("SELECT id, type_code, type_name, description FROM dbo.customer_types ORDER BY id ASC");
             List<CustomerType> list = new List<CustomerType>();
             foreach (DataRow r in dt.Rows)
             {
@@ -32,10 +32,36 @@ namespace AquaBill.WinForms.Services
                 {
                     Id = DbHelper.SafeInt(r, "id"),
                     Code = DbHelper.SafeString(r, "type_code"),
-                    Name = DbHelper.SafeString(r, "type_name")
+                    Name = DbHelper.SafeString(r, "type_name"),
+                    Description = DbHelper.SafeString(r, "description")
                 });
             }
             return list;
+        }
+
+        public static void SaveCustomerType(CustomerType model, bool isNew)
+        {
+            if (isNew)
+            {
+                object dup = DbHelper.ExecuteScalar("SELECT COUNT(1) FROM dbo.customer_types WHERE type_code = @c",
+                    new SqlParameter("@c", model.Code.Trim()));
+                if (Convert.ToInt32(dup) > 0)
+                    throw new InvalidOperationException("Mã nhóm khách hàng đã tồn tại.");
+
+                DbHelper.ExecuteNonQuery(
+                    "INSERT INTO dbo.customer_types (type_code, type_name, description) VALUES (@c, @n, @d)",
+                    new SqlParameter("@c", model.Code.Trim().ToUpperInvariant()),
+                    new SqlParameter("@n", model.Name.Trim()),
+                    new SqlParameter("@d", string.IsNullOrWhiteSpace(model.Description) ? (object)DBNull.Value : model.Description.Trim()));
+            }
+            else
+            {
+                DbHelper.ExecuteNonQuery(
+                    "UPDATE dbo.customer_types SET type_name = @n, description = @d WHERE id = @id",
+                    new SqlParameter("@id", model.Id),
+                    new SqlParameter("@n", model.Name.Trim()),
+                    new SqlParameter("@d", string.IsNullOrWhiteSpace(model.Description) ? (object)DBNull.Value : model.Description.Trim()));
+            }
         }
 
         public static List<Customer> GetCustomers()
@@ -825,16 +851,27 @@ namespace AquaBill.WinForms.Services
         // ======================== REPORTS & DASHBOARD ========================
         public static DashboardSummary GetDashboardSummary()
         {
-            const string sql = @"
+            return GetDashboardSummary("all");
+        }
+
+        public static DashboardSummary GetDashboardSummary(string periodFilter)
+        {
+            bool filterPeriod = !string.IsNullOrEmpty(periodFilter) && !string.Equals(periodFilter, "all", StringComparison.OrdinalIgnoreCase);
+            string periodJoin = filterPeriod ? " INNER JOIN dbo.billing_periods bp ON bp.id = i.billing_period_id AND bp.period_code = @period " : " ";
+
+            string sql = string.Format(@"
                 SELECT
                     (SELECT COUNT(1) FROM dbo.customers WHERE status = 'active') AS TotalCustomers,
                     (SELECT COUNT(1) FROM dbo.water_meters WHERE status = 'active') AS TotalMeters,
-                    (SELECT ISNULL(SUM(paid_amount), 0) FROM dbo.invoices WHERE status <> 'cancelled') AS TotalRevenue,
-                    (SELECT ISNULL(SUM(total_amount - paid_amount), 0) FROM dbo.invoices WHERE status IN ('issued','unpaid','partial','overdue')) AS TotalDebt,
-                    (SELECT COUNT(1) FROM dbo.invoices WHERE status IN ('issued','unpaid','partial')) AS UnpaidInvoices,
-                    (SELECT COUNT(1) FROM dbo.invoices WHERE status = 'overdue' OR (status IN ('issued','unpaid','partial') AND due_date < CAST(GETDATE() AS DATE))) AS OverdueInvoices,
-                    (SELECT ISNULL(SUM(consumption), 0) FROM dbo.invoices WHERE status <> 'cancelled') AS TotalConsumption;";
-            DataTable dt = DbHelper.QueryTable(sql);
+                    (SELECT ISNULL(SUM(i.paid_amount), 0) FROM dbo.invoices i {0} WHERE i.status <> 'cancelled') AS TotalRevenue,
+                    (SELECT ISNULL(SUM(i.total_amount - i.paid_amount), 0) FROM dbo.invoices i {0} WHERE i.status IN ('issued','unpaid','partial','overdue')) AS TotalDebt,
+                    (SELECT COUNT(1) FROM dbo.invoices i {0} WHERE i.status IN ('issued','unpaid','partial')) AS UnpaidInvoices,
+                    (SELECT COUNT(1) FROM dbo.invoices i {0} WHERE i.status = 'overdue' OR (i.status IN ('issued','unpaid','partial') AND i.due_date < CAST(GETDATE() AS DATE))) AS OverdueInvoices,
+                    (SELECT ISNULL(SUM(i.consumption), 0) FROM dbo.invoices i {0} WHERE i.status <> 'cancelled') AS TotalConsumption;", periodJoin);
+
+            DataTable dt = filterPeriod
+                ? DbHelper.QueryTable(sql, new SqlParameter("@period", periodFilter.Trim()))
+                : DbHelper.QueryTable(sql);
             DataRow r = dt.Rows[0];
             return new DashboardSummary
             {
@@ -846,6 +883,54 @@ namespace AquaBill.WinForms.Services
                 OverdueInvoices = DbHelper.SafeInt(r, "OverdueInvoices"),
                 TotalConsumption = DbHelper.SafeDecimal(r, "TotalConsumption")
             };
+        }
+
+        public static List<PeriodMetricRow> GetPeriodMetricRows()
+        {
+            const string sql = @"
+                SELECT bp.period_code AS period,
+                       ISNULL(SUM(i.total_amount), 0) AS billed,
+                       ISNULL(SUM(i.paid_amount), 0) AS collected,
+                       ISNULL(SUM(i.consumption), 0) AS consumption
+                FROM dbo.billing_periods bp
+                LEFT JOIN dbo.invoices i ON i.billing_period_id = bp.id AND i.status <> 'cancelled'
+                GROUP BY bp.period_code, bp.start_date
+                ORDER BY bp.start_date ASC;";
+            DataTable dt = DbHelper.QueryTable(sql);
+            List<PeriodMetricRow> list = new List<PeriodMetricRow>();
+            foreach (DataRow r in dt.Rows)
+            {
+                list.Add(new PeriodMetricRow
+                {
+                    Period = DbHelper.SafeString(r, "period"),
+                    Billed = DbHelper.SafeDecimal(r, "billed"),
+                    Collected = DbHelper.SafeDecimal(r, "collected"),
+                    Consumption = DbHelper.SafeDecimal(r, "consumption")
+                });
+            }
+            return list;
+        }
+
+        public static List<CustomerGroupStat> GetCustomerGroupStats()
+        {
+            const string sql = @"
+                SELECT ct.type_code, ct.type_name, COUNT(c.id) AS cnt
+                FROM dbo.customer_types ct
+                LEFT JOIN dbo.customers c ON c.customer_type_id = ct.id AND c.status = 'active'
+                GROUP BY ct.id, ct.type_code, ct.type_name
+                ORDER BY ct.id ASC;";
+            DataTable dt = DbHelper.QueryTable(sql);
+            List<CustomerGroupStat> list = new List<CustomerGroupStat>();
+            foreach (DataRow r in dt.Rows)
+            {
+                list.Add(new CustomerGroupStat
+                {
+                    TypeCode = DbHelper.SafeString(r, "type_code"),
+                    TypeName = DbHelper.SafeString(r, "type_name"),
+                    CustomerCount = DbHelper.SafeInt(r, "cnt")
+                });
+            }
+            return list;
         }
 
         public static List<RevenueRow> GetMonthlyRevenue()

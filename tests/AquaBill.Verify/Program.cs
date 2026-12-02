@@ -162,6 +162,7 @@ namespace AquaBill.Verify
             {
                 new DashboardControl(),
                 new CustomersControl(),
+                new CustomerTypesControl(),
                 new MetersControl(),
                 new ReadingsControl(),
                 new TariffsControl(),
@@ -177,6 +178,10 @@ namespace AquaBill.Verify
                 Assert(allControls[c] != null, "Screen loads cleanly from SQL Server: " + allControls[c].GetType().Name);
                 allControls[c].Dispose();
             }
+
+            List<PeriodMetricRow> chartMetrics = AppRepositories.GetPeriodMetricRows();
+            List<CustomerGroupStat> groupStats = AppRepositories.GetCustomerGroupStats();
+            Assert(chartMetrics.Count >= 2 && groupStats.Count == 4, "Dashboard real SQL chart aggregations return live rows");
 
             AuthService.Logout();
             Assert(AuthService.CurrentUser == null, "Logout clears AuthService.CurrentUser");

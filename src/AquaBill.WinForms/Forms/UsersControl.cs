@@ -4,6 +4,7 @@ using System.Data;
 using System.Drawing;
 using System.Linq;
 using System.Windows.Forms;
+using AquaBill.WinForms.Components;
 using AquaBill.WinForms.Models;
 using AquaBill.WinForms.Services;
 
@@ -18,37 +19,45 @@ namespace AquaBill.WinForms.Forms
         public UsersControl()
         {
             BackColor = UiTheme.Background;
+            DoubleBuffered = true;
             BuildUi();
             LoadData();
         }
 
         private void BuildUi()
         {
-            Panel header = UiTheme.CreateHeaderBanner("Quản lý người dùng & Phân quyền", "Tạo tài khoản, phân công 5 vai trò nghiệp vụ, khóa/mở khóa và đặt lại mật khẩu (PBKDF2).");
+            ScreenHeader header = new ScreenHeader(
+                "AquaBill  /  Hệ thống  /  Người dùng và phân quyền",
+                "Quản lý người dùng & Phân quyền",
+                "Tạo tài khoản nhân sự, phân công 5 vai trò nghiệp vụ, khóa/mở khóa và đặt lại mật khẩu (PBKDF2).");
 
-            Panel toolbar = new Panel { Dock = DockStyle.Top, Height = 46 };
-            txtSearch = new TextBox { Width = 220, Location = new Point(0, 8) };
+            ErpCard toolbar = new ErpCard { Dock = DockStyle.Top, Height = 56, Padding = new Padding(12, 10, 12, 10) };
+            Panel spacer = new Panel { Dock = DockStyle.Top, Height = 10, BackColor = UiTheme.Background };
+
+            txtSearch = new TextBox { Width = 220, Location = new Point(12, 15), Font = UiTheme.FontBody, BorderStyle = BorderStyle.FixedSingle };
             UiTheme.SetPlaceholder(txtSearch, "Tìm tên đăng nhập, họ tên...");
             txtSearch.TextChanged += delegate { BindGrid(); };
 
-            Button btnAdd = new Button { Text = "+ Tạo tài khoản", Width = 140, Location = new Point(232, 5) };
-            UiTheme.StylePrimaryButton(btnAdd);
+            ErpButton btnAdd = new ErpButton { Text = "Tạo tài khoản", Kind = ErpButtonKind.Primary, Icon = ErpIcon.Plus, Location = new Point(242, 10), Width = 138 };
             btnAdd.Click += delegate { OpenCreateDialog(); };
 
-            Button btnToggle = new Button { Text = "Khóa / Mở khóa", Width = 130, Location = new Point(382, 5) };
-            UiTheme.StyleSecondaryButton(btnToggle);
+            ErpButton btnToggle = new ErpButton { Text = "Khóa / Mở khóa", Kind = ErpButtonKind.Secondary, Icon = ErpIcon.Shield, Location = new Point(388, 10), Width = 142 };
             btnToggle.Click += OnToggleStatusClick;
 
-            Button btnReset = new Button { Text = "Đặt lại mật khẩu", Width = 140, Location = new Point(522, 5) };
-            UiTheme.StyleSecondaryButton(btnReset);
+            ErpButton btnReset = new ErpButton { Text = "Đặt lại mật khẩu", Kind = ErpButtonKind.Secondary, Icon = ErpIcon.Edit, Location = new Point(538, 10), Width = 148 };
             btnReset.Click += OnResetPasswordClick;
 
-            toolbar.Controls.AddRange(new Control[] { txtSearch, btnAdd, btnToggle, btnReset });
+            ErpButton btnRefresh = new ErpButton { Text = "Làm mới", Kind = ErpButtonKind.Secondary, Icon = ErpIcon.Refresh, Location = new Point(694, 10), Width = 106 };
+            btnRefresh.Click += delegate { LoadData(); };
 
-            grid = new DataGridView { Dock = DockStyle.Fill };
+            toolbar.Controls.AddRange(new Control[] { txtSearch, btnAdd, btnToggle, btnReset, btnRefresh });
+
+            grid = new DataGridView();
             UiTheme.StyleGrid(grid);
+            ErpCard gridCard = UiTheme.WrapGridInCard(grid);
 
-            Controls.Add(grid);
+            Controls.Add(gridCard);
+            Controls.Add(spacer);
             Controls.Add(toolbar);
             Controls.Add(header);
         }
@@ -92,7 +101,7 @@ namespace AquaBill.WinForms.Forms
 
         private UserInfo GetSelected()
         {
-            if (grid.SelectedRows.Count == 0) return null;
+            if (grid.SelectedRows.Count == 0) { MessageBox.Show("Vui lòng chọn một tài khoản.", "AquaBill"); return null; }
             int id = Convert.ToInt32(grid.SelectedRows[0].Cells["Id"].Value);
             return users.FirstOrDefault(u => u.Id == id);
         }
@@ -113,22 +122,19 @@ namespace AquaBill.WinForms.Forms
                 MessageBox.Show("Đã cập nhật trạng thái tài khoản " + u.Username + " -> " + next + ".", "AquaBill", MessageBoxButtons.OK, MessageBoxIcon.Information);
                 LoadData();
             }
-            catch (Exception ex)
-            {
-                MessageBox.Show("Lỗi cập nhật tài khoản: " + ex.Message, "AquaBill", MessageBoxButtons.OK, MessageBoxIcon.Error);
-            }
+            catch (Exception ex) { MessageBox.Show("Lỗi cập nhật tài khoản: " + ex.Message, "AquaBill", MessageBoxButtons.OK, MessageBoxIcon.Error); }
         }
 
         private void OnResetPasswordClick(object sender, EventArgs e)
         {
             UserInfo u = GetSelected();
             if (u == null) return;
-            using (Form dlg = new Form { Text = "Đặt lại mật khẩu - " + u.Username, Width = 380, Height = 180, StartPosition = FormStartPosition.CenterParent, FormBorderStyle = FormBorderStyle.FixedDialog })
+            using (Form dlg = new Form { Text = "Đặt lại mật khẩu - " + u.Username, Width = 390, Height = 190 })
             {
-                Label l = new Label { Text = "Mật khẩu mới (>= 6 ký tự):", Location = new Point(20, 22), AutoSize = true };
-                TextBox txt = new TextBox { Location = new Point(20, 48), Width = 320, UseSystemPasswordChar = true };
-                Button btn = new Button { Text = "Cập nhật", Location = new Point(230, 88), Width = 110 };
-                UiTheme.StylePrimaryButton(btn);
+                UiTheme.StyleModalDialog(dlg);
+                Label l = new Label { Text = "Mật khẩu mới (>= 6 ký tự):", Location = new Point(20, 22), AutoSize = true, Font = UiTheme.FontBold };
+                TextBox txt = new TextBox { Location = new Point(20, 48), Width = 334, UseSystemPasswordChar = true, BorderStyle = BorderStyle.FixedSingle };
+                ErpButton btn = new ErpButton { Text = "Cập nhật", Kind = ErpButtonKind.Primary, Location = new Point(240, 96), Width = 114 };
                 btn.Click += delegate
                 {
                     if ((txt.Text ?? "").Length < 6) { MessageBox.Show("Mật khẩu tối thiểu 6 ký tự."); return; }
@@ -138,10 +144,7 @@ namespace AquaBill.WinForms.Forms
                         MessageBox.Show("Đặt lại mật khẩu thành công.", "AquaBill", MessageBoxButtons.OK, MessageBoxIcon.Information);
                         dlg.Close();
                     }
-                    catch (Exception ex)
-                    {
-                        MessageBox.Show("Lỗi đặt lại mật khẩu: " + ex.Message, "AquaBill", MessageBoxButtons.OK, MessageBoxIcon.Error);
-                    }
+                    catch (Exception ex) { MessageBox.Show("Lỗi đặt lại mật khẩu: " + ex.Message, "AquaBill", MessageBoxButtons.OK, MessageBoxIcon.Error); }
                 };
                 dlg.Controls.AddRange(new Control[] { l, txt, btn });
                 dlg.ShowDialog();
@@ -151,25 +154,25 @@ namespace AquaBill.WinForms.Forms
         private void OpenCreateDialog()
         {
             DataTable rolesDt = AppRepositories.GetRolesTable();
-            using (Form dlg = new Form { Text = "Tạo tài khoản nhân viên mới", Width = 440, Height = 330, StartPosition = FormStartPosition.CenterParent, FormBorderStyle = FormBorderStyle.FixedDialog })
+            using (Form dlg = new Form { Text = "Tạo tài khoản nhân viên mới", Width = 440, Height = 335 })
             {
-                Label l1 = new Label { Text = "Tên đăng nhập *", Location = new Point(20, 24), AutoSize = true };
-                TextBox tUser = new TextBox { Location = new Point(150, 20), Width = 240 };
+                UiTheme.StyleModalDialog(dlg);
+                Label l1 = new Label { Text = "Tên đăng nhập *", Location = new Point(20, 24), AutoSize = true, Font = UiTheme.FontBold };
+                TextBox tUser = new TextBox { Location = new Point(150, 20), Width = 250, BorderStyle = BorderStyle.FixedSingle };
 
-                Label l2 = new Label { Text = "Mật khẩu *", Location = new Point(20, 64), AutoSize = true };
-                TextBox tPass = new TextBox { Location = new Point(150, 60), Width = 240, UseSystemPasswordChar = true, Text = "123456" };
+                Label l2 = new Label { Text = "Mật khẩu *", Location = new Point(20, 64), AutoSize = true, Font = UiTheme.FontBold };
+                TextBox tPass = new TextBox { Location = new Point(150, 60), Width = 250, UseSystemPasswordChar = true, Text = "123456", BorderStyle = BorderStyle.FixedSingle };
 
-                Label l3 = new Label { Text = "Họ và tên *", Location = new Point(20, 104), AutoSize = true };
-                TextBox tName = new TextBox { Location = new Point(150, 100), Width = 240 };
+                Label l3 = new Label { Text = "Họ và tên *", Location = new Point(20, 104), AutoSize = true, Font = UiTheme.FontBold };
+                TextBox tName = new TextBox { Location = new Point(150, 100), Width = 250, BorderStyle = BorderStyle.FixedSingle };
 
-                Label l4 = new Label { Text = "Email", Location = new Point(20, 144), AutoSize = true };
-                TextBox tEmail = new TextBox { Location = new Point(150, 140), Width = 240 };
+                Label l4 = new Label { Text = "Email", Location = new Point(20, 144), AutoSize = true, Font = UiTheme.FontBold };
+                TextBox tEmail = new TextBox { Location = new Point(150, 140), Width = 250, BorderStyle = BorderStyle.FixedSingle };
 
-                Label l5 = new Label { Text = "Vai trò", Location = new Point(20, 184), AutoSize = true };
-                ComboBox cboRole = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Location = new Point(150, 180), Width = 240, DataSource = rolesDt, DisplayMember = "role_name", ValueMember = "id" };
+                Label l5 = new Label { Text = "Vai trò", Location = new Point(20, 184), AutoSize = true, Font = UiTheme.FontBold };
+                ComboBox cboRole = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Location = new Point(150, 180), Width = 250, DataSource = rolesDt, DisplayMember = "role_name", ValueMember = "id" };
 
-                Button btnSave = new Button { Text = "Tạo tài khoản", Location = new Point(260, 232), Width = 130 };
-                UiTheme.StylePrimaryButton(btnSave);
+                ErpButton btnSave = new ErpButton { Text = "Tạo tài khoản", Kind = ErpButtonKind.Primary, Location = new Point(260, 236), Width = 140 };
                 btnSave.Click += delegate
                 {
                     if (string.IsNullOrWhiteSpace(tUser.Text) || string.IsNullOrWhiteSpace(tName.Text) || (tPass.Text ?? "").Length < 6)
@@ -187,7 +190,11 @@ namespace AquaBill.WinForms.Forms
                 };
 
                 dlg.Controls.AddRange(new Control[] { l1, tUser, l2, tPass, l3, tName, l4, tEmail, l5, cboRole, btnSave });
-                if (dlg.ShowDialog() == DialogResult.OK) LoadData();
+                if (dlg.ShowDialog() == DialogResult.OK)
+                {
+                    MessageBox.Show("Đã tạo tài khoản thành công.", "AquaBill", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    LoadData();
+                }
             }
         }
     }

@@ -21,6 +21,7 @@ namespace AquaBill.WinForms.Models
         public int Id { get; set; }
         public string Code { get; set; }
         public string Name { get; set; }
+        public string Description { get; set; }
     }
 
     public class Customer
@@ -242,5 +243,20 @@ namespace AquaBill.WinForms.Models
         public string Action { get; set; }
         public string EntityType { get; set; }
         public DateTime CreatedAt { get; set; }
+    }
+
+    public class PeriodMetricRow
+    {
+        public string Period { get; set; }
+        public decimal Billed { get; set; }
+        public decimal Collected { get; set; }
+        public decimal Consumption { get; set; }
+    }
+
+    public class CustomerGroupStat
+    {
+        public string TypeCode { get; set; }
+        public string TypeName { get; set; }
+        public int CustomerCount { get; set; }
     }
 }

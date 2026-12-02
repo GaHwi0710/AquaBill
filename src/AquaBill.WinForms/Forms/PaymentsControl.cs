@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Drawing;
 using System.Linq;
 using System.Windows.Forms;
+using AquaBill.WinForms.Components;
 using AquaBill.WinForms.Models;
 using AquaBill.WinForms.Services;
 
@@ -12,35 +13,51 @@ namespace AquaBill.WinForms.Forms
     {
         private DataGridView grid;
         private TextBox txtSearch;
+        private ComboBox cboMethod;
         private List<Payment> allPayments = new List<Payment>();
 
         public PaymentsControl()
         {
             BackColor = UiTheme.Background;
+            DoubleBuffered = true;
             BuildUi();
             LoadData();
         }
 
         private void BuildUi()
         {
-            Panel header = UiTheme.CreateHeaderBanner("Quản lý thanh toán", "Ghi nhận thu đủ hoặc một phần qua Stored Procedure sp_RecordPayment, chống thu vượt nợ.");
+            ScreenHeader header = new ScreenHeader(
+                "AquaBill  /  Nghiệp vụ  /  Thanh toán",
+                "Quản lý thanh toán",
+                "Ghi nhận thu đủ hoặc một phần qua Stored Procedure sp_RecordPayment, tự động cập nhật trạng thái hóa đơn.");
 
-            Panel toolbar = new Panel { Dock = DockStyle.Top, Height = 46 };
-            txtSearch = new TextBox { Width = 260, Location = new Point(0, 8) };
-            UiTheme.SetPlaceholder(txtSearch, "Tìm mã giao dịch, mã HĐ, khách hàng...");
+            ErpCard toolbar = new ErpCard { Dock = DockStyle.Top, Height = 56, Padding = new Padding(12, 10, 12, 10) };
+            Panel spacer = new Panel { Dock = DockStyle.Top, Height = 10, BackColor = UiTheme.Background };
+
+            txtSearch = new TextBox { Width = 230, Location = new Point(12, 15), Font = UiTheme.FontBody, BorderStyle = BorderStyle.FixedSingle };
+            UiTheme.SetPlaceholder(txtSearch, "Tìm mã GD, mã HĐ, khách hàng...");
             txtSearch.TextChanged += delegate { BindGrid(); };
 
-            Button btnAdd = new Button { Text = "+ Ghi nhận thanh toán", Width = 168, Location = new Point(272, 5) };
-            UiTheme.StylePrimaryButton(btnAdd);
+            cboMethod = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Location = new Point(252, 14), Width = 140, Font = UiTheme.FontBody };
+            cboMethod.Items.AddRange(new object[] { "Mọi phương thức", "bank_transfer", "cash", "e_wallet" });
+            cboMethod.SelectedIndex = 0;
+            cboMethod.SelectedIndexChanged += delegate { BindGrid(); };
+
+            ErpButton btnAdd = new ErpButton { Text = "Ghi nhận thanh toán", Kind = ErpButtonKind.Primary, Icon = ErpIcon.Plus, Location = new Point(404, 10), Width = 172 };
             btnAdd.Enabled = AuthService.HasRole("admin", "accountant");
             btnAdd.Click += delegate { OpenPayDialog(); };
 
-            toolbar.Controls.AddRange(new Control[] { txtSearch, btnAdd });
+            ErpButton btnRefresh = new ErpButton { Text = "Làm mới", Kind = ErpButtonKind.Secondary, Icon = ErpIcon.Refresh, Location = new Point(584, 10), Width = 106 };
+            btnRefresh.Click += delegate { LoadData(); };
 
-            grid = new DataGridView { Dock = DockStyle.Fill };
+            toolbar.Controls.AddRange(new Control[] { txtSearch, cboMethod, btnAdd, btnRefresh });
+
+            grid = new DataGridView();
             UiTheme.StyleGrid(grid);
+            ErpCard gridCard = UiTheme.WrapGridInCard(grid);
 
-            Controls.Add(grid);
+            Controls.Add(gridCard);
+            Controls.Add(spacer);
             Controls.Add(toolbar);
             Controls.Add(header);
         }
@@ -61,9 +78,11 @@ namespace AquaBill.WinForms.Forms
         private void BindGrid()
         {
             string q = (txtSearch.Text ?? string.Empty).Trim().ToLowerInvariant();
+            string m = cboMethod.SelectedIndex <= 0 ? "all" : Convert.ToString(cboMethod.SelectedItem);
             List<Payment> filtered = allPayments.Where(p =>
-                string.IsNullOrEmpty(q) || p.TransactionCode.ToLowerInvariant().Contains(q) ||
-                p.InvoiceCode.ToLowerInvariant().Contains(q) || p.CustomerName.ToLowerInvariant().Contains(q)
+                (string.IsNullOrEmpty(q) || p.TransactionCode.ToLowerInvariant().Contains(q) ||
+                p.InvoiceCode.ToLowerInvariant().Contains(q) || p.CustomerName.ToLowerInvariant().Contains(q)) &&
+                (m == "all" || p.PaymentMethod == m)
             ).ToList();
 
             grid.Rows.Clear();
@@ -75,6 +94,7 @@ namespace AquaBill.WinForms.Forms
             grid.Columns.Add("Method", "Phương thức");
             grid.Columns.Add("Time", "Thời gian");
             grid.Columns.Add("Collector", "Người thu");
+            grid.Columns["Amount"].DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleRight;
 
             foreach (Payment p in filtered)
             {
@@ -85,22 +105,17 @@ namespace AquaBill.WinForms.Forms
         private void OpenPayDialog()
         {
             List<DebtRow> payable = AppRepositories.GetDebtRows();
-            if (payable.Count == 0)
-            {
-                MessageBox.Show("Tất cả hóa đơn đã phát hành đều đã được thanh toán.", "AquaBill");
-                return;
-            }
+            if (payable.Count == 0) { MessageBox.Show("Tất cả hóa đơn đã phát hành đều đã được thanh toán.", "AquaBill"); return; }
 
             using (Form dlg = new Form())
             {
                 dlg.Text = "Ghi nhận thanh toán hóa đơn";
                 dlg.Width = 480;
-                dlg.Height = 310;
-                dlg.StartPosition = FormStartPosition.CenterParent;
-                dlg.FormBorderStyle = FormBorderStyle.FixedDialog;
+                dlg.Height = 300;
+                UiTheme.StyleModalDialog(dlg);
 
-                Label l1 = new Label { Text = "Hóa đơn còn nợ *", Location = new Point(20, 24), AutoSize = true };
-                ComboBox cboInv = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Location = new Point(160, 20), Width = 280 };
+                Label l1 = new Label { Text = "Hóa đơn còn nợ *", Location = new Point(20, 24), AutoSize = true, Font = UiTheme.FontBold };
+                ComboBox cboInv = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Location = new Point(160, 20), Width = 284 };
                 foreach (DebtRow d in payable)
                 {
                     cboInv.Items.Add(new InvOption { Id = d.InvoiceId, Remaining = d.RemainingAmount, Label = string.Format("{0} - {1} (Nợ {2:N0}đ)", d.InvoiceCode, d.CustomerName, d.RemainingAmount) });
@@ -108,16 +123,16 @@ namespace AquaBill.WinForms.Forms
                 cboInv.DisplayMember = "Label";
                 cboInv.SelectedIndex = 0;
 
-                Label l2 = new Label { Text = "Số tiền thu (đ) *", Location = new Point(20, 64), AutoSize = true };
-                NumericUpDown numAmt = new NumericUpDown { Location = new Point(160, 60), Width = 280, Maximum = 999999999, ThousandsSeparator = true };
+                Label l2 = new Label { Text = "Số tiền thu (đ) *", Location = new Point(20, 64), AutoSize = true, Font = UiTheme.FontBold };
+                NumericUpDown numAmt = new NumericUpDown { Location = new Point(160, 60), Width = 284, Maximum = 999999999, ThousandsSeparator = true };
 
-                Label l3 = new Label { Text = "Phương thức", Location = new Point(20, 104), AutoSize = true };
-                ComboBox cboMethod = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Location = new Point(160, 100), Width = 280 };
-                cboMethod.Items.AddRange(new object[] { "bank_transfer", "cash", "e_wallet" });
-                cboMethod.SelectedIndex = 0;
+                Label l3 = new Label { Text = "Phương thức", Location = new Point(20, 104), AutoSize = true, Font = UiTheme.FontBold };
+                ComboBox cboMethodDlg = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Location = new Point(160, 100), Width = 284 };
+                cboMethodDlg.Items.AddRange(new object[] { "bank_transfer", "cash", "e_wallet" });
+                cboMethodDlg.SelectedIndex = 0;
 
-                Label l4 = new Label { Text = "Ghi chú", Location = new Point(20, 144), AutoSize = true };
-                TextBox tNote = new TextBox { Location = new Point(160, 140), Width = 280 };
+                Label l4 = new Label { Text = "Ghi chú", Location = new Point(20, 144), AutoSize = true, Font = UiTheme.FontBold };
+                TextBox tNote = new TextBox { Location = new Point(160, 140), Width = 284, BorderStyle = BorderStyle.FixedSingle };
 
                 cboInv.SelectedIndexChanged += delegate
                 {
@@ -126,23 +141,23 @@ namespace AquaBill.WinForms.Forms
                 };
                 numAmt.Value = ((InvOption)cboInv.SelectedItem).Remaining;
 
-                Button btnSave = new Button { Text = "Xác nhận thu tiền", Location = new Point(290, 204), Width = 150 };
-                UiTheme.StylePrimaryButton(btnSave);
+                ErpButton btnSave = new ErpButton { Text = "Xác nhận thu tiền", Kind = ErpButtonKind.Primary, Location = new Point(290, 200), Width = 154 };
                 btnSave.Click += delegate
                 {
                     InvOption opt = cboInv.SelectedItem as InvOption;
                     if (opt == null) return;
                     try
                     {
-                        string txCode = AppRepositories.RecordPayment(opt.Id, numAmt.Value, Convert.ToString(cboMethod.SelectedItem), AuthService.CurrentUser.Id, tNote.Text);
-                        MessageBox.Show("Đã ghi nhận thanh toán thành công! Mã GD: " + txCode, "AquaBill");
+                        int? uid = AuthService.CurrentUser != null ? (int?)AuthService.CurrentUser.Id : null;
+                        string txCode = AppRepositories.RecordPayment(opt.Id, numAmt.Value, Convert.ToString(cboMethodDlg.SelectedItem), uid, tNote.Text);
+                        MessageBox.Show("Đã ghi nhận thanh toán thành công! Mã GD: " + txCode, "AquaBill", MessageBoxButtons.OK, MessageBoxIcon.Information);
                         dlg.DialogResult = DialogResult.OK;
                         dlg.Close();
                     }
                     catch (Exception ex) { MessageBox.Show(ex.Message, "Lỗi thanh toán"); }
                 };
 
-                dlg.Controls.AddRange(new Control[] { l1, cboInv, l2, numAmt, l3, cboMethod, l4, tNote, btnSave });
+                dlg.Controls.AddRange(new Control[] { l1, cboInv, l2, numAmt, l3, cboMethodDlg, l4, tNote, btnSave });
                 if (dlg.ShowDialog() == DialogResult.OK) LoadData();
             }
         }

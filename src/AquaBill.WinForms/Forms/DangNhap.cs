@@ -1,6 +1,8 @@
 using System;
 using System.Drawing;
+using System.Drawing.Drawing2D;
 using System.Windows.Forms;
+using AquaBill.WinForms.Components;
 using AquaBill.WinForms.Data;
 using AquaBill.WinForms.Models;
 using AquaBill.WinForms.Services;
@@ -11,17 +13,18 @@ namespace AquaBill.WinForms.Forms
     {
         private TextBox txtUsername;
         private TextBox txtPassword;
-        private Button btnLogin;
-        private Button btnExit;
+        private CheckBox chkShowPass;
+        private ErpButton btnLogin;
+        private ErpButton btnExit;
         private Label lblError;
         private Label lblDbStatus;
 
         public DangNhap()
         {
             Name = "DangNhap";
-            Text = "AquaBill - Đăng nhập hệ thống";
-            Width = 480;
-            Height = 470;
+            Text = "AquaBill ERP - Đăng nhập hệ thống";
+            Width = 860;
+            Height = 540;
             FormBorderStyle = FormBorderStyle.FixedDialog;
             MaximizeBox = false;
             StartPosition = FormStartPosition.CenterScreen;
@@ -33,106 +36,218 @@ namespace AquaBill.WinForms.Forms
 
         private void BuildUi()
         {
-            Panel topBar = new Panel();
-            topBar.Dock = DockStyle.Top;
-            topBar.Height = 90;
-            topBar.BackColor = UiTheme.PrimaryDark;
+            // Left Enterprise Brand Panel (#164E63)
+            Panel leftPanel = new Panel();
+            leftPanel.Dock = DockStyle.Left;
+            leftPanel.Width = 340;
+            leftPanel.BackColor = UiTheme.Secondary;
+            leftPanel.Paint += delegate(object s, PaintEventArgs e)
+            {
+                Graphics g = e.Graphics;
+                g.SmoothingMode = SmoothingMode.AntiAlias;
+                RectangleF badge = new RectangleF(32f, 38f, 44f, 44f);
+                using (GraphicsPath gp = VectorIcons.CreateRoundRect(badge, 10f))
+                using (SolidBrush bb = new SolidBrush(UiTheme.Primary))
+                {
+                    g.FillPath(bb, gp);
+                }
+                VectorIcons.Draw(g, ErpIcon.Drop, new RectangleF(42f, 48f, 24f, 24f), Color.White, 2f);
+            };
 
-            Label lblBrand = new Label();
-            lblBrand.Text = "AQUABILL";
-            lblBrand.Font = new Font("Segoe UI", 20f, FontStyle.Bold);
-            lblBrand.ForeColor = Color.White;
-            lblBrand.Location = new Point(28, 18);
-            lblBrand.AutoSize = true;
+            Label lblBrand = new Label
+            {
+                Text = "AQUABILL",
+                Font = new Font("Segoe UI", 21f, FontStyle.Bold),
+                ForeColor = Color.White,
+                Location = new Point(88, 38),
+                AutoSize = true
+            };
+            Label lblSubBrand = new Label
+            {
+                Text = "Water Billing & ERP Suite",
+                Font = new Font("Segoe UI", 9.5f),
+                ForeColor = Color.FromArgb(153, 246, 228),
+                Location = new Point(90, 72),
+                AutoSize = true
+            };
 
-            Label lblTag = new Label();
-            lblTag.Text = "Hệ thống quản lý cấp nước & tính tiền bậc thang";
-            lblTag.Font = UiTheme.FontSubtitle;
-            lblTag.ForeColor = Color.FromArgb(186, 230, 253);
-            lblTag.Location = new Point(30, 54);
-            lblTag.AutoSize = true;
+            Label lblPitch = new Label
+            {
+                Text = "Giải pháp quản lý cấp nước sạch, chỉ số tiêu thụ, biểu giá lũy tiến và thu hồi công nợ tập trung.",
+                Font = new Font("Segoe UI", 10.5f),
+                ForeColor = Color.FromArgb(226, 232, 240),
+                Location = new Point(32, 130),
+                Size = new Size(276, 80)
+            };
 
-            topBar.Controls.Add(lblBrand);
-            topBar.Controls.Add(lblTag);
-            Controls.Add(topBar);
+            Label lblBullets = new Label
+            {
+                Text = "•  Kiến trúc .NET Framework 4.8 WinForms\n" +
+                       "•  CSDL SQL Server 2022 Express (15 bảng)\n" +
+                       "•  Tích hợp Crystal Reports 2022 Adapter\n" +
+                       "•  Phân quyền 5 vai trò & Transaction an toàn",
+                Font = new Font("Segoe UI", 9.2f),
+                ForeColor = Color.FromArgb(203, 213, 225),
+                Location = new Point(32, 226),
+                Size = new Size(284, 110)
+            };
 
-            Panel card = new Panel();
-            card.BackColor = Color.White;
-            card.BorderStyle = BorderStyle.FixedSingle;
-            card.Location = new Point(28, 108);
-            card.Size = new Size(406, 304);
+            lblDbStatus = new Label
+            {
+                Font = new Font("Segoe UI", 8.5f, FontStyle.Bold),
+                ForeColor = Color.White,
+                Location = new Point(32, 444),
+                Size = new Size(284, 34)
+            };
 
-            Label lblUser = new Label();
-            lblUser.Text = "Tên đăng nhập";
-            lblUser.Font = UiTheme.FontBold;
-            lblUser.Location = new Point(24, 18);
-            lblUser.AutoSize = true;
+            leftPanel.Controls.AddRange(new Control[] { lblBrand, lblSubBrand, lblPitch, lblBullets, lblDbStatus });
 
-            txtUsername = new TextBox();
-            txtUsername.Font = new Font("Segoe UI", 10.5f);
-            txtUsername.Location = new Point(24, 42);
-            txtUsername.Width = 356;
-            txtUsername.Text = "ngogiahuy";
+            // Right Login Surface (#F8FAFC + White ErpCard)
+            Panel rightArea = new Panel
+            {
+                Dock = DockStyle.Fill,
+                BackColor = UiTheme.Background
+            };
 
-            Label lblPass = new Label();
-            lblPass.Text = "Mật khẩu";
-            lblPass.Font = UiTheme.FontBold;
-            lblPass.Location = new Point(24, 80);
-            lblPass.AutoSize = true;
+            ErpCard card = new ErpCard
+            {
+                Location = new Point(44, 46),
+                Size = new Size(416, 412),
+                CornerRadius = 12
+            };
 
-            txtPassword = new TextBox();
-            txtPassword.Font = new Font("Segoe UI", 10.5f);
-            txtPassword.Location = new Point(24, 104);
-            txtPassword.Width = 356;
-            txtPassword.UseSystemPasswordChar = true;
-            txtPassword.Text = "123456";
+            Label lblWelcome = new Label
+            {
+                Text = "Đăng nhập hệ thống",
+                Font = new Font("Segoe UI", 16f, FontStyle.Bold),
+                ForeColor = UiTheme.TextPrimary,
+                Location = new Point(28, 28),
+                AutoSize = true
+            };
+            Label lblDesc = new Label
+            {
+                Text = "Sử dụng tài khoản nhân sự AquaBill được cấp để tiếp tục.",
+                Font = UiTheme.FontSubtitle,
+                ForeColor = UiTheme.TextSecondary,
+                Location = new Point(28, 60),
+                AutoSize = true
+            };
 
-            lblError = new Label();
-            lblError.ForeColor = UiTheme.Danger;
-            lblError.Font = UiTheme.FontSubtitle;
-            lblError.Location = new Point(24, 138);
-            lblError.Size = new Size(356, 22);
+            Label lblUser = new Label
+            {
+                Text = "Tên đăng nhập",
+                Font = UiTheme.FontBold,
+                ForeColor = UiTheme.TextPrimary,
+                Location = new Point(28, 102),
+                AutoSize = true
+            };
+            txtUsername = new TextBox
+            {
+                Font = new Font("Segoe UI", 10.5f),
+                Location = new Point(28, 126),
+                Width = 360,
+                Text = "ngogiahuy",
+                BorderStyle = BorderStyle.FixedSingle
+            };
+            UiTheme.SetPlaceholder(txtUsername, "Nhập tên đăng nhập...");
 
-            btnLogin = new Button();
-            btnLogin.Text = "Đăng nhập";
-            btnLogin.Location = new Point(24, 168);
-            btnLogin.Width = 246;
-            UiTheme.StylePrimaryButton(btnLogin);
-            btnLogin.Height = 38;
+            Label lblPass = new Label
+            {
+                Text = "Mật khẩu",
+                Font = UiTheme.FontBold,
+                ForeColor = UiTheme.TextPrimary,
+                Location = new Point(28, 168),
+                AutoSize = true
+            };
+            txtPassword = new TextBox
+            {
+                Font = new Font("Segoe UI", 10.5f),
+                Location = new Point(28, 192),
+                Width = 360,
+                UseSystemPasswordChar = true,
+                Text = "123456",
+                BorderStyle = BorderStyle.FixedSingle
+            };
+            UiTheme.SetPlaceholder(txtPassword, "Nhập mật khẩu...");
+
+            chkShowPass = new CheckBox
+            {
+                Text = "Hiển thị mật khẩu",
+                Font = new Font("Segoe UI", 8.5f),
+                ForeColor = UiTheme.TextSecondary,
+                Location = new Point(28, 224),
+                AutoSize = true
+            };
+            chkShowPass.CheckedChanged += delegate
+            {
+                txtPassword.UseSystemPasswordChar = !chkShowPass.Checked;
+            };
+
+            lblError = new Label
+            {
+                ForeColor = UiTheme.Danger,
+                Font = UiTheme.FontSubtitle,
+                Location = new Point(28, 250),
+                Size = new Size(360, 22)
+            };
+
+            btnLogin = new ErpButton
+            {
+                Text = "Đăng nhập",
+                Kind = ErpButtonKind.Primary,
+                Icon = ErpIcon.Shield,
+                Location = new Point(28, 282),
+                Width = 248,
+                Height = 40
+            };
             btnLogin.Click += OnLoginClick;
 
-            btnExit = new Button();
-            btnExit.Text = "Thoát";
-            btnExit.Location = new Point(280, 168);
-            btnExit.Width = 100;
-            UiTheme.StyleSecondaryButton(btnExit);
-            btnExit.Height = 38;
+            btnExit = new ErpButton
+            {
+                Text = "Thoát",
+                Kind = ErpButtonKind.Secondary,
+                Icon = ErpIcon.Exit,
+                Location = new Point(286, 282),
+                Width = 102,
+                Height = 40
+            };
             btnExit.Click += delegate { this.Close(); };
 
-            Label lblHint = new Label();
-            lblHint.Text = "Tài khoản mẫu (MK: 123456): ngogiahuy (Admin) | kieugiahuy (Kế toán)\nnguyentrungduc (NV) | dinhtiendat (Ghi số) | nguyenduyan (Quản lý)";
-            lblHint.Font = new Font("Segoe UI", 8f);
-            lblHint.ForeColor = UiTheme.TextSecondary;
-            lblHint.Location = new Point(24, 218);
-            lblHint.Size = new Size(358, 36);
+            Panel hintBox = new Panel
+            {
+                Location = new Point(28, 336),
+                Size = new Size(360, 54),
+                BackColor = UiTheme.Background
+            };
+            Label lblHint = new Label
+            {
+                Text = "Tài khoản mẫu (MK: 123456): ngogiahuy (Admin) | kieugiahuy (Kế toán)\nnguyentrungduc (NV) | dinhtiendat (Ghi số) | nguyenduyan (Quản lý)",
+                Font = new Font("Segoe UI", 7.8f),
+                ForeColor = UiTheme.TextSecondary,
+                Location = new Point(8, 8),
+                Size = new Size(344, 38)
+            };
+            hintBox.Controls.Add(lblHint);
 
-            lblDbStatus = new Label();
-            lblDbStatus.Font = new Font("Segoe UI", 8f, FontStyle.Bold);
-            lblDbStatus.Location = new Point(24, 264);
-            lblDbStatus.Size = new Size(358, 22);
+            card.Controls.AddRange(new Control[]
+            {
+                lblWelcome, lblDesc, lblUser, txtUsername, lblPass, txtPassword,
+                chkShowPass, lblError, btnLogin, btnExit, hintBox
+            });
 
-            card.Controls.Add(lblUser);
-            card.Controls.Add(txtUsername);
-            card.Controls.Add(lblPass);
-            card.Controls.Add(txtPassword);
-            card.Controls.Add(lblError);
-            card.Controls.Add(btnLogin);
-            card.Controls.Add(btnExit);
-            card.Controls.Add(lblHint);
-            card.Controls.Add(lblDbStatus);
+            rightArea.Controls.Add(card);
+            Controls.Add(rightArea);
+            Controls.Add(leftPanel);
 
-            Controls.Add(card);
-            AcceptButton = btnLogin;
+            KeyPreview = true;
+            KeyDown += delegate(object s, KeyEventArgs e)
+            {
+                if (e.KeyCode == Keys.Enter)
+                {
+                    e.SuppressKeyPress = true;
+                    OnLoginClick(btnLogin, EventArgs.Empty);
+                }
+            };
         }
 
         private void CheckDbStatus()
@@ -140,13 +255,13 @@ namespace AquaBill.WinForms.Forms
             string err;
             if (DbHelper.TestConnection(out err))
             {
-                lblDbStatus.ForeColor = UiTheme.Success;
-                lblDbStatus.Text = "SQL Server 2022 Express: Đã kết nối (AquaBill)";
+                lblDbStatus.ForeColor = Color.FromArgb(134, 239, 172);
+                lblDbStatus.Text = "SQL Server 2022 Express: Sẵn sàng (AquaBill)";
             }
             else
             {
-                lblDbStatus.ForeColor = UiTheme.Danger;
-                lblDbStatus.Text = "Lỗi SQL Server: " + err;
+                lblDbStatus.ForeColor = Color.FromArgb(252, 165, 165);
+                lblDbStatus.Text = "SQL Server lỗi: " + err;
             }
         }
 

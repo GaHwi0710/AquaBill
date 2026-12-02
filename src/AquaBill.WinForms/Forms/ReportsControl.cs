@@ -4,6 +4,7 @@ using System.Drawing;
 using System.IO;
 using System.Text;
 using System.Windows.Forms;
+using AquaBill.WinForms.Components;
 using AquaBill.WinForms.Models;
 using AquaBill.WinForms.Reports;
 using AquaBill.WinForms.Services;
@@ -18,42 +19,49 @@ namespace AquaBill.WinForms.Forms
         public ReportsControl()
         {
             BackColor = UiTheme.Background;
+            DoubleBuffered = true;
             BuildUi();
             LoadData();
         }
 
         private void BuildUi()
         {
-            Panel header = UiTheme.CreateHeaderBanner("Báo cáo thống kê & Crystal Reports 2022", "Tổng hợp doanh thu, sản lượng, công nợ từ SQL Server Views và xuất/in qua Crystal Report.");
+            ScreenHeader header = new ScreenHeader(
+                "AquaBill  /  Báo cáo  /  Thống kê & Crystal Reports 2022",
+                "Báo cáo thống kê & Crystal Reports 2022",
+                "Tổng hợp doanh thu, sản lượng, công nợ từ SQL Server Views và xem trước / in ấn qua Crystal Reports Adapter.");
 
-            Panel toolbar = new Panel { Dock = DockStyle.Top, Height = 48 };
+            ErpCard toolbar = new ErpCard { Dock = DockStyle.Top, Height = 56, Padding = new Padding(12, 10, 12, 10) };
+            Panel spacer = new Panel { Dock = DockStyle.Top, Height = 10, BackColor = UiTheme.Background };
 
-            Button btnCrystalRev = new Button { Text = "In Báo cáo Doanh thu (Crystal)", Width = 215, Location = new Point(0, 6) };
-            UiTheme.StylePrimaryButton(btnCrystalRev);
+            ErpButton btnCrystalRev = new ErpButton { Text = "In Báo cáo Doanh thu (Crystal)", Kind = ErpButtonKind.Primary, Icon = ErpIcon.Printer, Location = new Point(12, 10), Width = 224 };
             btnCrystalRev.Click += delegate
             {
                 try { CrystalReportService.PreviewRevenueReport(); }
                 catch (Exception ex) { MessageBox.Show("Lỗi mở báo cáo doanh thu: " + ex.Message, "AquaBill", MessageBoxButtons.OK, MessageBoxIcon.Error); }
             };
 
-            Button btnCrystalDebt = new Button { Text = "In Báo cáo Công nợ (Crystal)", Width = 205, Location = new Point(225, 6) };
-            UiTheme.StyleSecondaryButton(btnCrystalDebt);
+            ErpButton btnCrystalDebt = new ErpButton { Text = "In Báo cáo Công nợ (Crystal)", Kind = ErpButtonKind.Secondary, Icon = ErpIcon.Printer, Location = new Point(246, 10), Width = 216 };
             btnCrystalDebt.Click += delegate
             {
                 try { CrystalReportService.PreviewDebtReport(); }
                 catch (Exception ex) { MessageBox.Show("Lỗi mở báo cáo công nợ: " + ex.Message, "AquaBill", MessageBoxButtons.OK, MessageBoxIcon.Error); }
             };
 
-            Button btnExportCsv = new Button { Text = "Xuất Excel/CSV", Width = 130, Location = new Point(440, 6) };
-            UiTheme.StyleSecondaryButton(btnExportCsv);
+            ErpButton btnExportCsv = new ErpButton { Text = "Xuất CSV", Kind = ErpButtonKind.Secondary, Icon = ErpIcon.BarChart, Location = new Point(472, 10), Width = 112 };
             btnExportCsv.Click += OnExportCsvClick;
 
-            toolbar.Controls.AddRange(new Control[] { btnCrystalRev, btnCrystalDebt, btnExportCsv });
+            ErpButton btnRefresh = new ErpButton { Text = "Làm mới", Kind = ErpButtonKind.Secondary, Icon = ErpIcon.Refresh, Location = new Point(594, 10), Width = 106 };
+            btnRefresh.Click += delegate { LoadData(); };
 
-            grid = new DataGridView { Dock = DockStyle.Fill };
+            toolbar.Controls.AddRange(new Control[] { btnCrystalRev, btnCrystalDebt, btnExportCsv, btnRefresh });
+
+            grid = new DataGridView();
             UiTheme.StyleGrid(grid);
+            ErpCard gridCard = UiTheme.WrapGridInCard(grid);
 
-            Controls.Add(grid);
+            Controls.Add(gridCard);
+            Controls.Add(spacer);
             Controls.Add(toolbar);
             Controls.Add(header);
         }
@@ -75,6 +83,11 @@ namespace AquaBill.WinForms.Forms
                 grid.Columns.Add("Billed", "Phải thu");
                 grid.Columns.Add("Collected", "Đã thu");
                 grid.Columns.Add("Outstanding", "Còn nợ");
+
+                for (int i = 2; i < grid.Columns.Count; i++)
+                {
+                    grid.Columns[i].DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleRight;
+                }
 
                 foreach (RevenueRow r in rows)
                 {

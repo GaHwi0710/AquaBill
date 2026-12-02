@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Drawing;
 using System.Linq;
 using System.Windows.Forms;
+using AquaBill.WinForms.Components;
 using AquaBill.WinForms.Models;
 using AquaBill.WinForms.Services;
 
@@ -19,42 +20,54 @@ namespace AquaBill.WinForms.Forms
         public TariffsControl()
         {
             BackColor = UiTheme.Background;
+            DoubleBuffered = true;
             BuildUi();
             LoadData();
         }
 
         private void BuildUi()
         {
-            Panel header = UiTheme.CreateHeaderBanner("Quản lý biểu giá bậc thang", "Cấu hình đơn giá lũy tiến theo nhóm khách hàng, thuế VAT và phí bảo vệ môi trường.");
+            ScreenHeader header = new ScreenHeader(
+                "AquaBill  /  Nghiệp vụ  /  Biểu giá bậc thang",
+                "Quản lý biểu giá bậc thang",
+                "Cấu hình đơn giá lũy tiến theo nhóm khách hàng, thuế VAT (5%) và phí bảo vệ môi trường (10%).");
 
-            Panel simPanel = new Panel { Dock = DockStyle.Top, Height = 64, BackColor = Color.White, BorderStyle = BorderStyle.FixedSingle, Padding = new Padding(12) };
-            Label lSim = new Label { Text = "Mô phỏng tính tiền (m³):", Location = new Point(12, 20), AutoSize = true, Font = UiTheme.FontBold };
-            cboSimType = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Location = new Point(178, 17), Width = 170 };
-            numSimUsage = new NumericUpDown { Location = new Point(358, 17), Width = 90, Maximum = 9999, Value = 25 };
-            Button btnSim = new Button { Text = "Tính thử", Location = new Point(458, 14), Width = 90 };
-            UiTheme.StyleSecondaryButton(btnSim);
+            ErpCard simCard = new ErpCard { Dock = DockStyle.Top, Height = 64, Padding = new Padding(14, 12, 14, 12) };
+            Panel spacer1 = new Panel { Dock = DockStyle.Top, Height = 10, BackColor = UiTheme.Background };
+
+            Label lSim = new Label { Text = "Mô phỏng tính tiền (m³):", Location = new Point(14, 21), AutoSize = true, Font = UiTheme.FontBold, ForeColor = UiTheme.TextPrimary };
+            cboSimType = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Location = new Point(182, 18), Width = 175, Font = UiTheme.FontBody };
+            numSimUsage = new NumericUpDown { Location = new Point(368, 18), Width = 90, Maximum = 9999, Value = 25, Font = UiTheme.FontBody };
+            ErpButton btnSim = new ErpButton { Text = "Tính thử", Kind = ErpButtonKind.Primary, Location = new Point(468, 14), Width = 96, Height = 34 };
             btnSim.Click += OnSimulateClick;
-            lblSimResult = new Label { Location = new Point(560, 20), AutoSize = true, Font = UiTheme.FontBold, ForeColor = UiTheme.Primary };
-            simPanel.Controls.AddRange(new Control[] { lSim, cboSimType, numSimUsage, btnSim, lblSimResult });
+            lblSimResult = new Label { Location = new Point(576, 21), AutoSize = true, Font = UiTheme.FontBold, ForeColor = UiTheme.Primary };
+            simCard.Controls.AddRange(new Control[] { lSim, cboSimType, numSimUsage, btnSim, lblSimResult });
 
-            Panel toolbar = new Panel { Dock = DockStyle.Top, Height = 46 };
-            Button btnAdd = new Button { Text = "+ Tạo biểu giá mới", Width = 155, Location = new Point(0, 6) };
-            UiTheme.StylePrimaryButton(btnAdd);
+            ErpCard toolbar = new ErpCard { Dock = DockStyle.Top, Height = 56, Padding = new Padding(12, 10, 12, 10) };
+            Panel spacer2 = new Panel { Dock = DockStyle.Top, Height = 10, BackColor = UiTheme.Background };
+
+            ErpButton btnAdd = new ErpButton { Text = "Tạo biểu giá mới", Kind = ErpButtonKind.Primary, Icon = ErpIcon.Plus, Location = new Point(12, 10), Width = 154 };
             btnAdd.Enabled = AuthService.HasRole("admin", "accountant");
             btnAdd.Click += delegate { OpenCreateDialog(); };
 
-            Button btnToggle = new Button { Text = "Bật / Ngưng áp dụng", Width = 155, Location = new Point(165, 6) };
-            UiTheme.StyleSecondaryButton(btnToggle);
+            ErpButton btnToggle = new ErpButton { Text = "Bật / Ngưng áp dụng", Kind = ErpButtonKind.Secondary, Icon = ErpIcon.Shield, Location = new Point(176, 10), Width = 164 };
             btnToggle.Enabled = AuthService.HasRole("admin", "accountant");
             btnToggle.Click += OnToggleClick;
-            toolbar.Controls.AddRange(new Control[] { btnAdd, btnToggle });
 
-            grid = new DataGridView { Dock = DockStyle.Fill };
+            ErpButton btnRefresh = new ErpButton { Text = "Làm mới", Kind = ErpButtonKind.Secondary, Icon = ErpIcon.Refresh, Location = new Point(350, 10), Width = 106 };
+            btnRefresh.Click += delegate { LoadData(); };
+
+            toolbar.Controls.AddRange(new Control[] { btnAdd, btnToggle, btnRefresh });
+
+            grid = new DataGridView();
             UiTheme.StyleGrid(grid);
+            ErpCard gridCard = UiTheme.WrapGridInCard(grid);
 
-            Controls.Add(grid);
+            Controls.Add(gridCard);
+            Controls.Add(spacer2);
             Controls.Add(toolbar);
-            Controls.Add(simPanel);
+            Controls.Add(spacer1);
+            Controls.Add(simCard);
             Controls.Add(header);
         }
 
@@ -104,19 +117,12 @@ namespace AquaBill.WinForms.Forms
                 lblSimResult.Text = string.Format("Tổng: {0:N0} đ (Nước {1:N0} + VAT {2:N0} + BVMT {3:N0})",
                     res.TotalAmount, res.WaterAmount, res.TaxAmount, res.EnvFeeAmount);
             }
-            catch (Exception ex)
-            {
-                lblSimResult.Text = ex.Message;
-            }
+            catch (Exception ex) { lblSimResult.Text = ex.Message; }
         }
 
         private void OnToggleClick(object sender, EventArgs e)
         {
-            if (grid.SelectedRows.Count == 0)
-            {
-                MessageBox.Show("Vui lòng chọn biểu giá cần thay đổi trạng thái.", "AquaBill");
-                return;
-            }
+            if (grid.SelectedRows.Count == 0) { MessageBox.Show("Vui lòng chọn biểu giá cần thay đổi trạng thái.", "AquaBill"); return; }
             int id = Convert.ToInt32(grid.SelectedRows[0].Cells["Id"].Value);
             WaterTariff t = allTariffs.FirstOrDefault(x => x.Id == id);
             if (t == null) return;
@@ -127,10 +133,7 @@ namespace AquaBill.WinForms.Forms
                 MessageBox.Show("Đã chuyển biểu giá " + t.TariffCode + " sang trạng thái " + next + ".", "AquaBill", MessageBoxButtons.OK, MessageBoxIcon.Information);
                 LoadData();
             }
-            catch (Exception ex)
-            {
-                MessageBox.Show("Lỗi cập nhật biểu giá: " + ex.Message, "AquaBill", MessageBoxButtons.OK, MessageBoxIcon.Error);
-            }
+            catch (Exception ex) { MessageBox.Show("Lỗi cập nhật biểu giá: " + ex.Message, "AquaBill", MessageBoxButtons.OK, MessageBoxIcon.Error); }
         }
 
         private void OpenCreateDialog()
@@ -140,30 +143,28 @@ namespace AquaBill.WinForms.Forms
             {
                 dlg.Text = "Tạo biểu giá 3 bậc chuẩn";
                 dlg.Width = 480;
-                dlg.Height = 360;
-                dlg.StartPosition = FormStartPosition.CenterParent;
-                dlg.FormBorderStyle = FormBorderStyle.FixedDialog;
+                dlg.Height = 350;
+                UiTheme.StyleModalDialog(dlg);
 
-                Label l1 = new Label { Text = "Mã biểu giá *", Location = new Point(20, 24), AutoSize = true };
-                TextBox tCode = new TextBox { Location = new Point(160, 20), Width = 280, Text = "BG-NEW-" + new Random().Next(100, 999) };
+                Label l1 = new Label { Text = "Mã biểu giá *", Location = new Point(20, 24), AutoSize = true, Font = UiTheme.FontBold };
+                TextBox tCode = new TextBox { Location = new Point(165, 20), Width = 275, Text = "BG-NEW-" + new Random().Next(100, 999), BorderStyle = BorderStyle.FixedSingle };
 
-                Label l2 = new Label { Text = "Tên biểu giá *", Location = new Point(20, 64), AutoSize = true };
-                TextBox tName = new TextBox { Location = new Point(160, 60), Width = 280, Text = "Biểu giá mới 2027" };
+                Label l2 = new Label { Text = "Tên biểu giá *", Location = new Point(20, 64), AutoSize = true, Font = UiTheme.FontBold };
+                TextBox tName = new TextBox { Location = new Point(165, 60), Width = 275, Text = "Biểu giá mới 2027", BorderStyle = BorderStyle.FixedSingle };
 
-                Label l3 = new Label { Text = "Nhóm KH *", Location = new Point(20, 104), AutoSize = true };
-                ComboBox cboType = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Location = new Point(160, 100), Width = 280, DataSource = types, DisplayMember = "Name", ValueMember = "Id" };
+                Label l3 = new Label { Text = "Nhóm KH *", Location = new Point(20, 104), AutoSize = true, Font = UiTheme.FontBold };
+                ComboBox cboType = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Location = new Point(165, 100), Width = 275, DataSource = types, DisplayMember = "Name", ValueMember = "Id" };
 
-                Label l4 = new Label { Text = "Đơn giá B1 (0-10m³)", Location = new Point(20, 144), AutoSize = true };
-                NumericUpDown nP1 = new NumericUpDown { Location = new Point(160, 140), Width = 280, Maximum = 100000, Value = 5500, Increment = 500 };
+                Label l4 = new Label { Text = "Đơn giá B1 (0-10m³)", Location = new Point(20, 144), AutoSize = true, Font = UiTheme.FontBold };
+                NumericUpDown nP1 = new NumericUpDown { Location = new Point(165, 140), Width = 275, Maximum = 100000, Value = 5500, Increment = 500 };
 
-                Label l5 = new Label { Text = "Đơn giá B2 (10-20m³)", Location = new Point(20, 184), AutoSize = true };
-                NumericUpDown nP2 = new NumericUpDown { Location = new Point(160, 180), Width = 280, Maximum = 100000, Value = 6800, Increment = 500 };
+                Label l5 = new Label { Text = "Đơn giá B2 (10-20m³)", Location = new Point(20, 184), AutoSize = true, Font = UiTheme.FontBold };
+                NumericUpDown nP2 = new NumericUpDown { Location = new Point(165, 180), Width = 275, Maximum = 100000, Value = 6800, Increment = 500 };
 
-                Label l6 = new Label { Text = "Đơn giá B3 (>20m³)", Location = new Point(20, 224), AutoSize = true };
-                NumericUpDown nP3 = new NumericUpDown { Location = new Point(160, 220), Width = 280, Maximum = 100000, Value = 8200, Increment = 500 };
+                Label l6 = new Label { Text = "Đơn giá B3 (>20m³)", Location = new Point(20, 224), AutoSize = true, Font = UiTheme.FontBold };
+                NumericUpDown nP3 = new NumericUpDown { Location = new Point(165, 220), Width = 275, Maximum = 100000, Value = 8200, Increment = 500 };
 
-                Button btnSave = new Button { Text = "Lưu biểu giá", Location = new Point(310, 272), Width = 130 };
-                UiTheme.StylePrimaryButton(btnSave);
+                ErpButton btnSave = new ErpButton { Text = "Lưu biểu giá", Kind = ErpButtonKind.Primary, Location = new Point(310, 268), Width = 130 };
                 btnSave.Click += delegate
                 {
                     try
@@ -191,7 +192,11 @@ namespace AquaBill.WinForms.Forms
                 };
 
                 dlg.Controls.AddRange(new Control[] { l1, tCode, l2, tName, l3, cboType, l4, nP1, l5, nP2, l6, nP3, btnSave });
-                if (dlg.ShowDialog() == DialogResult.OK) LoadData();
+                if (dlg.ShowDialog() == DialogResult.OK)
+                {
+                    MessageBox.Show("Đã tạo biểu giá mới thành công.", "AquaBill", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    LoadData();
+                }
             }
         }
     }

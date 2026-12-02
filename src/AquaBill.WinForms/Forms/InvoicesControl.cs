@@ -4,6 +4,7 @@ using System.Drawing;
 using System.Linq;
 using System.Text;
 using System.Windows.Forms;
+using AquaBill.WinForms.Components;
 using AquaBill.WinForms.Models;
 using AquaBill.WinForms.Reports;
 using AquaBill.WinForms.Services;
@@ -20,49 +21,56 @@ namespace AquaBill.WinForms.Forms
         public InvoicesControl()
         {
             BackColor = UiTheme.Background;
+            DoubleBuffered = true;
             BuildUi();
             LoadData();
         }
 
         private void BuildUi()
         {
-            Panel header = UiTheme.CreateHeaderBanner("Quản lý hóa đơn tiền nước", "Lập hóa đơn từ chỉ số chờ xử lý, phát hành, hủy và in hóa đơn qua Crystal Report / PrintPreview.");
+            ScreenHeader header = new ScreenHeader(
+                "AquaBill  /  Nghiệp vụ  /  Hóa đơn tiền nước",
+                "Quản lý hóa đơn tiền nước",
+                "Lập hóa đơn từ chỉ số chờ xử lý, phát hành, hủy và in hóa đơn qua Crystal Reports 2022.");
 
-            Panel toolbar = new Panel { Dock = DockStyle.Top, Height = 46 };
-            txtSearch = new TextBox { Width = 220, Location = new Point(0, 8) };
+            ErpCard toolbar = new ErpCard { Dock = DockStyle.Top, Height = 56, Padding = new Padding(12, 10, 12, 10) };
+            Panel spacer = new Panel { Dock = DockStyle.Top, Height = 10, BackColor = UiTheme.Background };
+
+            txtSearch = new TextBox { Width = 200, Location = new Point(12, 15), Font = UiTheme.FontBody, BorderStyle = BorderStyle.FixedSingle };
             UiTheme.SetPlaceholder(txtSearch, "Tìm mã hóa đơn, khách hàng...");
             txtSearch.TextChanged += delegate { BindGrid(); };
 
-            cboStatus = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Location = new Point(230, 8), Width = 145 };
+            cboStatus = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Location = new Point(220, 14), Width = 130, Font = UiTheme.FontBody };
             cboStatus.Items.AddRange(new object[] { "Tất cả", "draft", "issued", "unpaid", "partial", "paid", "overdue", "cancelled" });
             cboStatus.SelectedIndex = 0;
             cboStatus.SelectedIndexChanged += delegate { BindGrid(); };
 
-            Button btnCreate = new Button { Text = "+ Lập hóa đơn", Width = 130, Location = new Point(386, 5) };
-            UiTheme.StylePrimaryButton(btnCreate);
+            ErpButton btnCreate = new ErpButton { Text = "Lập hóa đơn", Kind = ErpButtonKind.Primary, Icon = ErpIcon.Plus, Location = new Point(360, 10), Width = 128 };
             btnCreate.Enabled = AuthService.HasRole("admin", "accountant");
             btnCreate.Click += delegate { OpenCreateDialog(); };
 
-            Button btnPrint = new Button { Text = "Xem & In HĐ", Width = 115, Location = new Point(524, 5) };
-            UiTheme.StyleSecondaryButton(btnPrint);
+            ErpButton btnPrint = new ErpButton { Text = "Xem & In HĐ", Kind = ErpButtonKind.Secondary, Icon = ErpIcon.Printer, Location = new Point(496, 10), Width = 122 };
             btnPrint.Click += OnPrintClick;
 
-            Button btnIssue = new Button { Text = "Phát hành", Width = 96, Location = new Point(647, 5) };
-            UiTheme.StyleSecondaryButton(btnIssue);
+            ErpButton btnIssue = new ErpButton { Text = "Phát hành", Kind = ErpButtonKind.Secondary, Icon = ErpIcon.Invoice, Location = new Point(626, 10), Width = 112 };
             btnIssue.Enabled = AuthService.HasRole("admin", "accountant");
             btnIssue.Click += OnIssueClick;
 
-            Button btnCancel = new Button { Text = "Hủy HĐ", Width = 86, Location = new Point(751, 5) };
-            UiTheme.StyleDangerButton(btnCancel);
+            ErpButton btnCancel = new ErpButton { Text = "Hủy HĐ", Kind = ErpButtonKind.Danger, Icon = ErpIcon.Trash, Location = new Point(746, 10), Width = 96 };
             btnCancel.Enabled = AuthService.HasRole("admin", "accountant");
             btnCancel.Click += OnCancelClick;
 
-            toolbar.Controls.AddRange(new Control[] { txtSearch, cboStatus, btnCreate, btnPrint, btnIssue, btnCancel });
+            ErpButton btnRefresh = new ErpButton { Text = "Làm mới", Kind = ErpButtonKind.Secondary, Icon = ErpIcon.Refresh, Location = new Point(850, 10), Width = 104 };
+            btnRefresh.Click += delegate { LoadData(); };
 
-            grid = new DataGridView { Dock = DockStyle.Fill };
+            toolbar.Controls.AddRange(new Control[] { txtSearch, cboStatus, btnCreate, btnPrint, btnIssue, btnCancel, btnRefresh });
+
+            grid = new DataGridView();
             UiTheme.StyleGrid(grid);
+            ErpCard gridCard = UiTheme.WrapGridInCard(grid);
 
-            Controls.Add(grid);
+            Controls.Add(gridCard);
+            Controls.Add(spacer);
             Controls.Add(toolbar);
             Controls.Add(header);
         }
@@ -103,10 +111,14 @@ namespace AquaBill.WinForms.Forms
             grid.Columns.Add("Remain", "Còn nợ (đ)");
             grid.Columns.Add("Status", "Trạng thái");
 
+            grid.Columns["Cons"].DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleRight;
+            grid.Columns["Total"].DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleRight;
+            grid.Columns["Paid"].DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleRight;
+            grid.Columns["Remain"].DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleRight;
+
             foreach (Invoice i in filtered)
             {
-                grid.Rows.Add(i.Id, i.InvoiceCode, i.CustomerName, i.Period,
-                    i.Consumption,
+                grid.Rows.Add(i.Id, i.InvoiceCode, i.CustomerName, i.Period, i.Consumption,
                     string.Format("{0:N0}", i.TotalAmount),
                     string.Format("{0:N0}", i.PaidAmount),
                     string.Format("{0:N0}", i.RemainingAmount),
@@ -116,11 +128,7 @@ namespace AquaBill.WinForms.Forms
 
         private Invoice GetSelected()
         {
-            if (grid.SelectedRows.Count == 0)
-            {
-                MessageBox.Show("Vui lòng chọn một hóa đơn.", "AquaBill");
-                return null;
-            }
+            if (grid.SelectedRows.Count == 0) { MessageBox.Show("Vui lòng chọn một hóa đơn.", "AquaBill"); return null; }
             int id = Convert.ToInt32(grid.SelectedRows[0].Cells["Id"].Value);
             return allInvoices.FirstOrDefault(x => x.Id == id);
         }
@@ -129,74 +137,51 @@ namespace AquaBill.WinForms.Forms
         {
             Invoice sel = GetSelected();
             if (sel == null) return;
-            try
-            {
-                CrystalReportService.PreviewInvoice(sel.Id);
-            }
-            catch (Exception ex)
-            {
-                MessageBox.Show("Lỗi mở bản in hóa đơn: " + ex.Message, "AquaBill", MessageBoxButtons.OK, MessageBoxIcon.Error);
-            }
+            try { CrystalReportService.PreviewInvoice(sel.Id); }
+            catch (Exception ex) { MessageBox.Show("Lỗi mở bản in hóa đơn: " + ex.Message, "AquaBill", MessageBoxButtons.OK, MessageBoxIcon.Error); }
         }
 
         private void OnIssueClick(object sender, EventArgs e)
         {
             Invoice sel = GetSelected();
             if (sel == null) return;
-            if (sel.Status != "draft")
-            {
-                MessageBox.Show("Chỉ phát hành được hóa đơn ở trạng thái draft.", "AquaBill");
-                return;
-            }
+            if (sel.Status != "draft") { MessageBox.Show("Chỉ phát hành được hóa đơn ở trạng thái draft.", "AquaBill"); return; }
             try
             {
                 AppRepositories.UpdateInvoiceStatus(sel.Id, "issued");
                 MessageBox.Show("Đã phát hành hóa đơn " + sel.InvoiceCode + " thành công.", "AquaBill", MessageBoxButtons.OK, MessageBoxIcon.Information);
                 LoadData();
             }
-            catch (Exception ex)
-            {
-                MessageBox.Show("Không thể phát hành hóa đơn: " + ex.Message, "AquaBill", MessageBoxButtons.OK, MessageBoxIcon.Error);
-            }
+            catch (Exception ex) { MessageBox.Show("Không thể phát hành hóa đơn: " + ex.Message, "AquaBill", MessageBoxButtons.OK, MessageBoxIcon.Error); }
         }
 
         private void OnCancelClick(object sender, EventArgs e)
         {
             Invoice sel = GetSelected();
             if (sel == null) return;
-            if (MessageBox.Show("Xác nhận hủy hóa đơn " + sel.InvoiceCode + "?", "Xác nhận", MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes)
-                return;
-
+            if (MessageBox.Show("Xác nhận hủy hóa đơn " + sel.InvoiceCode + "?", "Xác nhận", MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes) return;
             try
             {
                 AppRepositories.UpdateInvoiceStatus(sel.Id, "cancelled");
                 MessageBox.Show("Đã hủy hóa đơn " + sel.InvoiceCode + ".", "AquaBill", MessageBoxButtons.OK, MessageBoxIcon.Information);
                 LoadData();
             }
-            catch (Exception ex)
-            {
-                MessageBox.Show(ex.Message, "Không thể hủy");
-            }
+            catch (Exception ex) { MessageBox.Show(ex.Message, "Không thể hủy"); }
         }
 
         private void OpenCreateDialog()
         {
             List<MeterReading> pending = AppRepositories.GetReadings().Where(r => !r.Invoiced).ToList();
-            if (pending.Count == 0)
-            {
-                MessageBox.Show("Hiện không có bản ghi chỉ số nào chờ lập hóa đơn.", "AquaBill");
-                return;
-            }
+            if (pending.Count == 0) { MessageBox.Show("Hiện không có bản ghi chỉ số nào chờ lập hóa đơn.", "AquaBill"); return; }
 
             using (Form dlg = new Form())
             {
                 dlg.Text = "Lập hóa đơn tiền nước mới";
                 dlg.Width = 540;
                 dlg.Height = 440;
-                dlg.StartPosition = FormStartPosition.CenterParent;
-                dlg.FormBorderStyle = FormBorderStyle.FixedDialog;
+                UiTheme.StyleModalDialog(dlg);
 
-                Label l1 = new Label { Text = "Bản ghi chỉ số *", Location = new Point(20, 22), AutoSize = true };
+                Label l1 = new Label { Text = "Bản ghi chỉ số *", Location = new Point(20, 22), AutoSize = true, Font = UiTheme.FontBold };
                 ComboBox cboRead = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Location = new Point(160, 18), Width = 340 };
                 foreach (MeterReading r in pending)
                 {
@@ -205,15 +190,15 @@ namespace AquaBill.WinForms.Forms
                 cboRead.DisplayMember = "Label";
                 cboRead.SelectedIndex = 0;
 
-                Label l2 = new Label { Text = "Trạng thái khởi tạo", Location = new Point(20, 62), AutoSize = true };
+                Label l2 = new Label { Text = "Trạng thái khởi tạo", Location = new Point(20, 62), AutoSize = true, Font = UiTheme.FontBold };
                 ComboBox cboInit = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Location = new Point(160, 58), Width = 160 };
                 cboInit.Items.AddRange(new object[] { "issued", "draft" });
                 cboInit.SelectedIndex = 0;
 
-                Label l3 = new Label { Text = "Hạn thanh toán", Location = new Point(20, 102), AutoSize = true };
+                Label l3 = new Label { Text = "Hạn thanh toán", Location = new Point(20, 102), AutoSize = true, Font = UiTheme.FontBold };
                 DateTimePicker dtDue = new DateTimePicker { Location = new Point(160, 98), Width = 160, Value = DateTime.Today.AddDays(15), Format = DateTimePickerFormat.Short };
 
-                TextBox txtPreview = new TextBox { Location = new Point(20, 140), Size = new Size(480, 195), Multiline = true, ReadOnly = true, BackColor = Color.FromArgb(248, 250, 252), Font = new Font("Consolas", 9.5f) };
+                TextBox txtPreview = new TextBox { Location = new Point(20, 140), Size = new Size(480, 195), Multiline = true, ReadOnly = true, BackColor = Color.White, Font = new Font("Consolas", 9.5f), BorderStyle = BorderStyle.FixedSingle };
 
                 Action updatePreview = delegate
                 {
@@ -243,8 +228,7 @@ namespace AquaBill.WinForms.Forms
                 cboRead.SelectedIndexChanged += delegate { updatePreview(); };
                 updatePreview();
 
-                Button btnConfirm = new Button { Text = "Xác nhận lập hóa đơn", Location = new Point(320, 352), Width = 180 };
-                UiTheme.StylePrimaryButton(btnConfirm);
+                ErpButton btnConfirm = new ErpButton { Text = "Xác nhận lập hóa đơn", Kind = ErpButtonKind.Primary, Location = new Point(320, 350), Width = 180 };
                 btnConfirm.Click += delegate
                 {
                     ReadingOption opt = cboRead.SelectedItem as ReadingOption;
@@ -259,7 +243,11 @@ namespace AquaBill.WinForms.Forms
                 };
 
                 dlg.Controls.AddRange(new Control[] { l1, cboRead, l2, cboInit, l3, dtDue, txtPreview, btnConfirm });
-                if (dlg.ShowDialog() == DialogResult.OK) LoadData();
+                if (dlg.ShowDialog() == DialogResult.OK)
+                {
+                    MessageBox.Show("Đã lập hóa đơn thành công.", "AquaBill", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    LoadData();
+                }
             }
         }
 
