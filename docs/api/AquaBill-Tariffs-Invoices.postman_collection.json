@@ -1,0 +1,94 @@
+{
+  "info": {
+    "name": "AquaBill - Business APIs (Tariffs & Invoices)",
+    "_postman_id": "a1b2c3d4-e5f6-4789-abcd-1234567890ab",
+    "description": "Postman Collection kiểm thử API Biểu giá nước (/api/tariffs) và Hóa đơn (/api/invoices) - Kiều Gia Huy",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:5000/api" }
+  ],
+  "item": [
+    {
+      "name": "Health Check",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/health"
+      }
+    },
+    {
+      "name": "Tariffs",
+      "item": [
+        {
+          "name": "List Tariffs",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/tariffs?page=1&limit=10"
+          }
+        },
+        {
+          "name": "Create Tariff (4 Tiers)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"code\": \"BG-SH-2026\",\n  \"name\": \"Biểu giá nước sinh hoạt 2026\",\n  \"customer_type_id\": 1,\n  \"tax_rate\": 0.05,\n  \"env_fee_rate\": 0.10,\n  \"effective_from\": \"2026-01-01\",\n  \"status\": \"active\",\n  \"tiers\": [\n    { \"tier_order\": 1, \"min_usage\": 0, \"max_usage\": 10, \"unit_price\": 5000 },\n    { \"tier_order\": 2, \"min_usage\": 10, \"max_usage\": 20, \"unit_price\": 6000 },\n    { \"tier_order\": 3, \"min_usage\": 20, \"max_usage\": 30, \"unit_price\": 7000 },\n    { \"tier_order\": 4, \"min_usage\": 30, \"max_usage\": null, \"unit_price\": 8000 }\n  ]\n}"
+            },
+            "url": "{{baseUrl}}/tariffs"
+          }
+        },
+        {
+          "name": "Deactivate Tariff",
+          "request": {
+            "method": "DELETE",
+            "url": "{{baseUrl}}/tariffs/1"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Invoices",
+      "item": [
+        {
+          "name": "Preview Water Bill (25 m3)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"consumption\": 25,\n  \"customer_type_id\": 1\n}"
+            },
+            "url": "{{baseUrl}}/invoices/preview"
+          }
+        },
+        {
+          "name": "Create Invoice from Reading",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"meter_reading_id\": 12,\n  \"due_date\": \"2026-12-20\",\n  \"note\": \"Hóa đơn tiền nước tháng 12/2026\"\n}"
+            },
+            "url": "{{baseUrl}}/invoices"
+          }
+        },
+        {
+          "name": "List Invoices",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/invoices?page=1&limit=10"
+          }
+        },
+        {
+          "name": "Get Invoice Detail",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/invoices/1"
+          }
+        }
+      ]
+    }
+  ]
+}
