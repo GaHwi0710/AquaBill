@@ -9,13 +9,15 @@ import { Modal, ConfirmDialog } from '../components/ui/Modal';
 import { INITIAL_INVOICES, INITIAL_READINGS, INITIAL_TARIFFS } from '../data/mockData';
 import { useDataTable } from '../hooks/useDataTable';
 import { useToast } from '../context/ToastContext';
-import { invoiceApi } from '../services/api';
+import { invoiceApi, readingApi, tariffApi } from '../services/api';
 import { formatCurrency, formatVolume, formatDate, calculateTieredWaterBill } from '../utils/format';
 
 export function InvoicesPage() {
   const { showToast } = useToast();
   const [invoices, setInvoices] = useState(INITIAL_INVOICES);
   const [readings, setReadings] = useState(INITIAL_READINGS);
+  const [tariffs, setTariffs] = useState(INITIAL_TARIFFS);
+  const [loading, setLoading] = useState(false);
   const [statusFilter, setStatusFilter] = useState('all');
   const [detailTarget, setDetailTarget] = useState(null);
   const [createOpen, setCreateOpen] = useState(false);
@@ -27,14 +29,25 @@ export function InvoicesPage() {
   const [note, setNote] = useState('');
 
   useEffect(() => {
-    invoiceApi
-      .list()
-      .then((res) => {
-        if (Array.isArray(res.data) && res.data.length > 0) {
-          setInvoices(res.data);
-        }
+    let active = true;
+    setLoading(true);
+    Promise.all([
+      invoiceApi.list().catch(() => null),
+      readingApi.list().catch(() => null),
+      tariffApi.list().catch(() => null),
+    ])
+      .then(([invRes, readRes, tarRes]) => {
+        if (!active) return;
+        if (Array.isArray(invRes?.data)) setInvoices(invRes.data);
+        if (Array.isArray(readRes?.data)) setReadings(readRes.data);
+        if (Array.isArray(tarRes?.data)) setTariffs(tarRes.data);
       })
-      .catch(() => {});
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
   }, []);
 
   const filterFn = useCallback(
@@ -65,17 +78,17 @@ export function InvoicesPage() {
   const previewCalculation = useMemo(() => {
     if (!selectedReading) return null;
     const tariff =
-      INITIAL_TARIFFS.find((t) => t.customer_type_id === selectedReading.customer_type_id && t.status === 'active') ||
-      INITIAL_TARIFFS[0];
+      tariffs.find((t) => t.customer_type_id === selectedReading.customer_type_id && t.status === 'active') ||
+      tariffs[0];
     return calculateTieredWaterBill(selectedReading.consumption, tariff);
-  }, [selectedReading]);
+  }, [selectedReading, tariffs]);
 
   const handleCreateInvoice = async (e) => {
     e.preventDefault();
     if (!selectedReading || !previewCalculation) return;
 
     const code = `HD-202612-${String(100 + invoices.length + 1).padStart(4, '0')}`;
-    const newInvoice = {
+    let newInvoice = {
       id: Date.now(),
       invoice_code: code,
       customer_id: selectedReading.customer_id,
@@ -105,19 +118,25 @@ export function InvoicesPage() {
         note,
       });
       if (res?.data) {
-        setInvoices((prev) => [{ ...newInvoice, ...res.data }, ...prev]);
+        newInvoice = { ...newInvoice, ...res.data };
       }
     } catch {
-      setInvoices((prev) => [newInvoice, ...prev]);
+      // fallback local
     }
 
+    setInvoices((prev) => [newInvoice, ...prev]);
     setReadings((prev) => prev.map((r) => (r.id === selectedReading.id ? { ...r, invoiced: true } : r)));
-    showToast({ title: 'Lập hóa đơn thành công', message: `Đã xuất hóa đơn ${code} cho ${selectedReading.customer_name}` });
+    showToast({ title: 'Lập hóa đơn thành công', message: `Đã xuất hóa đơn ${newInvoice.invoice_code} cho ${selectedReading.customer_name}` });
     setCreateOpen(false);
   };
 
-  const handleCancelInvoice = () => {
+  const handleCancelInvoice = async () => {
     if (!cancelTarget) return;
+    try {
+      await invoiceApi.update(cancelTarget.id, { status: 'cancelled' });
+    } catch {
+      // fallback
+    }
     setInvoices((prev) => prev.map((i) => (i.id === cancelTarget.id ? { ...i, status: 'cancelled' } : i)));
     showToast({ title: 'Đã hủy hóa đơn', message: `Hóa đơn ${cancelTarget.invoice_code} đã chuyển sang Đã hủy` });
     setCancelTarget(null);
@@ -161,7 +180,7 @@ export function InvoicesPage() {
         description="Lập hóa đơn tiền nước theo biểu giá bậc thang, tra cứu chi tiết từng bậc và theo dõi trạng thái thanh toán."
         breadcrumbs={[{ label: 'AquaBill', to: '/' }, { label: 'Hóa đơn' }]}
         actions={
-          <Button onClick={openCreateModal} disabled={uninvoicedReadings.length === 0}>
+          <Button onClick={openCreate} disabled={uninvoicedReadings.length === 0}>
             <Plus className="w-4 h-4" />
             Lập hóa đơn ({uninvoicedReadings.length} chờ)
           </Button>
@@ -171,6 +190,7 @@ export function InvoicesPage() {
       <DataTable
         columns={columns}
         data={table.pagedData}
+        loading={loading}
         searchValue={table.search}
         onSearchChange={table.setSearch}
         searchPlaceholder="Tìm theo mã hóa đơn hoặc khách hàng..."
@@ -190,7 +210,6 @@ export function InvoicesPage() {
         }
       />
 
-      {/* Invoice Detail Modal */}
       <Modal
         open={Boolean(detailTarget)}
         onClose={() => setDetailTarget(null)}
@@ -269,7 +288,6 @@ export function InvoicesPage() {
         )}
       </Modal>
 
-      {/* Create Invoice Modal */}
       <Modal
         open={createOpen}
         onClose={() => setCreateOpen(false)}

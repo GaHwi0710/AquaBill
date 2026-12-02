@@ -1,4 +1,4 @@
-import React, { useState, useCallback } from 'react';
+import React, { useState, useCallback, useEffect } from 'react';
 import { Plus, Pencil, Power } from 'lucide-react';
 import { PageHeader } from '../components/shared/PageHeader';
 import { DataTable } from '../components/shared/DataTable';
@@ -10,6 +10,7 @@ import { Modal, ConfirmDialog } from '../components/ui/Modal';
 import { INITIAL_USERS } from '../data/mockData';
 import { useDataTable } from '../hooks/useDataTable';
 import { useToast } from '../context/ToastContext';
+import { userApi } from '../services/api';
 
 const ROLES = [
   { value: 'admin', label: 'Quản trị viên' },
@@ -22,12 +23,30 @@ const ROLES = [
 export function UsersPage() {
   const { showToast } = useToast();
   const [users, setUsers] = useState(INITIAL_USERS);
+  const [loading, setLoading] = useState(false);
   const [roleFilter, setRoleFilter] = useState('all');
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState(null);
   const [confirmTarget, setConfirmTarget] = useState(null);
   const [errors, setErrors] = useState({});
   const [form, setForm] = useState({ username: '', full_name: '', email: '', role: 'staff', status: 'active' });
+
+  useEffect(() => {
+    let active = true;
+    setLoading(true);
+    userApi
+      .list()
+      .then((res) => {
+        if (active && Array.isArray(res.data)) setUsers(res.data);
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const filterFn = useCallback(
     (item, q) => {
@@ -58,7 +77,7 @@ export function UsersPage() {
     setModalOpen(true);
   };
 
-  const handleSave = (e) => {
+  const handleSave = async (e) => {
     e.preventDefault();
     const next = {};
     if (!form.username.trim()) next.username = 'Tên đăng nhập bắt buộc';
@@ -69,18 +88,37 @@ export function UsersPage() {
 
     const roleLabel = ROLES.find((r) => r.value === form.role)?.label || '';
     if (editing) {
-      setUsers((prev) => prev.map((u) => (u.id === editing.id ? { ...u, ...form, role_label: roleLabel } : u)));
+      let updated = { ...editing, ...form, role_label: roleLabel };
+      try {
+        const res = await userApi.update(editing.id, form);
+        if (res?.data) updated = res.data;
+      } catch {
+        // fallback
+      }
+      setUsers((prev) => prev.map((u) => (u.id === editing.id ? updated : u)));
       showToast({ title: 'Cập nhật tài khoản thành công', message: form.full_name });
     } else {
-      setUsers((prev) => [{ id: Date.now(), ...form, role_label: roleLabel, last_login: 'Chưa đăng nhập' }, ...prev]);
+      let created = { id: Date.now(), ...form, role_label: roleLabel, last_login: 'Chưa đăng nhập' };
+      try {
+        const res = await userApi.create(form);
+        if (res?.data) created = res.data;
+      } catch {
+        // fallback
+      }
+      setUsers((prev) => [created, ...prev]);
       showToast({ title: 'Tạo tài khoản thành công', message: `Đã tạo tài khoản ${form.username}` });
     }
     setModalOpen(false);
   };
 
-  const handleToggle = () => {
+  const handleToggle = async () => {
     if (!confirmTarget) return;
     const nextStatus = confirmTarget.status === 'active' ? 'inactive' : 'active';
+    try {
+      await userApi.update(confirmTarget.id, { status: nextStatus });
+    } catch {
+      // fallback
+    }
     setUsers((prev) => prev.map((u) => (u.id === confirmTarget.id ? { ...u, status: nextStatus } : u)));
     showToast({ title: 'Đã cập nhật trạng thái tài khoản', message: confirmTarget.full_name });
     setConfirmTarget(null);
@@ -127,6 +165,7 @@ export function UsersPage() {
       <DataTable
         columns={columns}
         data={table.pagedData}
+        loading={loading}
         searchValue={table.search}
         onSearchChange={table.setSearch}
         searchPlaceholder="Tìm theo tài khoản, họ tên, email..."

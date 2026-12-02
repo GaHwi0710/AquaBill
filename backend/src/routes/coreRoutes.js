@@ -5,6 +5,14 @@ const { sendSuccess, AppError } = require('../utils/apiResponse');
 
 const router = express.Router();
 
+const ROLE_LABELS = {
+  admin: 'Quản trị viên',
+  staff: 'Nhân viên quản lý',
+  reader: 'Nhân viên ghi chỉ số',
+  accountant: 'Nhân viên kế toán',
+  manager: 'Người quản lý',
+};
+
 // --- AUTH ---
 router.post('/auth/login', async (req, res, next) => {
   try {
@@ -127,6 +135,7 @@ router.put('/customers/:id', async (req, res, next) => {
     store.customers[idx] = {
       ...store.customers[idx],
       ...req.body,
+      ...(customer_type_id ? { customer_type_id: Number(customer_type_id) } : {}),
       ...(typeName ? { customer_type_name: typeName } : {}),
     };
     return sendSuccess(res, { message: 'Cập nhật khách hàng thành công', data: store.customers[idx] });
@@ -183,6 +192,37 @@ router.post('/meters', async (req, res, next) => {
   }
 });
 
+router.put('/meters/:id', async (req, res, next) => {
+  try {
+    const id = Number(req.params.id);
+    const { code, serial_number, customer_id, installed_at, initial_reading, status, note } = req.body;
+    const customerName = store.customers.find((c) => c.id === Number(customer_id))?.full_name;
+
+    if (isDbReady()) {
+      await getPool().query(
+        `UPDATE water_meters SET meter_code = COALESCE(?, meter_code), serial_number = COALESCE(?, serial_number),
+         customer_id = COALESCE(?, customer_id), installed_at = COALESCE(?, installed_at),
+         initial_reading = COALESCE(?, initial_reading), status = COALESCE(?, status), note = COALESCE(?, note) WHERE id = ?`,
+        [code, serial_number, customer_id, installed_at, initial_reading, status, note, id]
+      );
+      const [rows] = await getPool().query(`SELECT *, meter_code AS code FROM water_meters WHERE id = ?`, [id]);
+      return sendSuccess(res, { message: 'Cập nhật đồng hồ thành công', data: rows[0] });
+    }
+
+    const idx = store.meters.findIndex((m) => m.id === id);
+    if (idx === -1) throw new AppError('Không tìm thấy đồng hồ nước', 404, 'NOT_FOUND');
+    store.meters[idx] = {
+      ...store.meters[idx],
+      ...req.body,
+      ...(customer_id ? { customer_id: Number(customer_id) } : {}),
+      ...(customerName ? { customer_name: customerName } : {}),
+    };
+    return sendSuccess(res, { message: 'Cập nhật đồng hồ thành công', data: store.meters[idx] });
+  } catch (err) {
+    return next(err);
+  }
+});
+
 // --- METER READINGS ---
 router.get('/readings', async (req, res, next) => {
   try {
@@ -226,6 +266,47 @@ router.post('/readings', async (req, res, next) => {
     store.readings.unshift(created);
     if (meter) meter.last_reading = curr;
     return sendSuccess(res, { statusCode: 201, message: 'Ghi chỉ số thành công', data: created });
+  } catch (err) {
+    return next(err);
+  }
+});
+
+router.put('/readings/:id', async (req, res, next) => {
+  try {
+    const id = Number(req.params.id);
+    const idx = store.readings.findIndex((r) => r.id === id);
+    if (idx === -1) throw new AppError('Không tìm thấy bản ghi chỉ số', 404, 'NOT_FOUND');
+    if (store.readings[idx].invoiced) {
+      throw new AppError('Không thể sửa bản ghi chỉ số đã lập hóa đơn', 400, 'READING_INVOICED');
+    }
+    const prev = Number(req.body.previous_reading ?? store.readings[idx].previous_reading);
+    const curr = Number(req.body.current_reading ?? store.readings[idx].current_reading);
+    if (prev < 0 || curr < prev) {
+      throw new AppError('Chỉ số cuối kỳ phải lớn hơn hoặc bằng chỉ số đầu kỳ', 400, 'VALIDATION_ERROR');
+    }
+    store.readings[idx] = {
+      ...store.readings[idx],
+      ...req.body,
+      previous_reading: prev,
+      current_reading: curr,
+      consumption: curr - prev,
+    };
+    return sendSuccess(res, { message: 'Cập nhật chỉ số thành công', data: store.readings[idx] });
+  } catch (err) {
+    return next(err);
+  }
+});
+
+router.delete('/readings/:id', async (req, res, next) => {
+  try {
+    const id = Number(req.params.id);
+    const idx = store.readings.findIndex((r) => r.id === id);
+    if (idx === -1) throw new AppError('Không tìm thấy bản ghi chỉ số', 404, 'NOT_FOUND');
+    if (store.readings[idx].invoiced) {
+      throw new AppError('Không thể xóa bản ghi chỉ số đã lập hóa đơn', 400, 'READING_INVOICED');
+    }
+    const [removed] = store.readings.splice(idx, 1);
+    return sendSuccess(res, { message: 'Đã xóa bản ghi chỉ số', data: removed });
   } catch (err) {
     return next(err);
   }
@@ -291,17 +372,76 @@ router.get('/users', async (req, res) => {
   return sendSuccess(res, { message: 'Lấy danh sách tài khoản thành công', data: store.users });
 });
 
+router.post('/users', async (req, res, next) => {
+  try {
+    const { username, full_name, email, role = 'staff', status = 'active' } = req.body;
+    if (!username || !full_name || !email) {
+      throw new AppError('Thiếu thông tin tài khoản bắt buộc', 400, 'VALIDATION_ERROR');
+    }
+    const created = {
+      id: Date.now(),
+      username: username.trim(),
+      full_name: full_name.trim(),
+      email: email.trim(),
+      role,
+      role_label: ROLE_LABELS[role] || 'Nhân viên',
+      status,
+      last_login: 'Chưa đăng nhập',
+    };
+    store.users.unshift(created);
+    return sendSuccess(res, { statusCode: 201, message: 'Tạo tài khoản thành công', data: created });
+  } catch (err) {
+    return next(err);
+  }
+});
+
+router.put('/users/:id', async (req, res, next) => {
+  try {
+    const id = Number(req.params.id);
+    const idx = store.users.findIndex((u) => u.id === id);
+    if (idx === -1) throw new AppError('Không tìm thấy tài khoản', 404, 'NOT_FOUND');
+    const nextRole = req.body.role || store.users[idx].role;
+    store.users[idx] = {
+      ...store.users[idx],
+      ...req.body,
+      role: nextRole,
+      role_label: ROLE_LABELS[nextRole] || store.users[idx].role_label,
+    };
+    return sendSuccess(res, { message: 'Cập nhật tài khoản thành công', data: store.users[idx] });
+  } catch (err) {
+    return next(err);
+  }
+});
+
 // --- REPORTS ---
 router.get('/reports/dashboard', async (req, res) => {
   const totalCustomers = store.customers.length;
+  const totalMeters = store.meters.length;
   const activeMeters = store.meters.filter((m) => m.status === 'active').length;
-  const totalRevenue = store.invoices.reduce((sum, i) => sum + Number(i.paid_amount), 0);
+  const totalCollected = store.invoices.reduce((sum, i) => sum + Number(i.paid_amount), 0);
   const totalDebt = store.invoices
     .filter((i) => i.status !== 'cancelled')
     .reduce((sum, i) => sum + Number(i.remaining_amount), 0);
+  const totalConsumption = store.readings.reduce((sum, r) => sum + Number(r.consumption), 0);
+  const paidInvoices = store.invoices.filter((i) => i.status === 'paid').length;
+  const partialInvoices = store.invoices.filter((i) => i.status === 'partial').length;
+  const unpaidInvoices = store.invoices.filter((i) => ['unpaid', 'overdue'].includes(i.status)).length;
+
   return sendSuccess(res, {
     message: 'Lấy dữ liệu Dashboard thành công',
-    data: { totalCustomers, activeMeters, totalRevenue, totalDebt },
+    data: {
+      totalCustomers,
+      totalMeters,
+      activeMeters,
+      totalCollected,
+      totalDebt,
+      totalConsumption,
+      paidInvoices,
+      partialInvoices,
+      unpaidInvoices,
+      totalInvoices: store.invoices.length,
+      recentInvoices: store.invoices.slice(0, 5),
+    },
   });
 });
 

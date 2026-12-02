@@ -1,4 +1,4 @@
-import React, { useState, useCallback } from 'react';
+import React, { useState, useCallback, useEffect } from 'react';
 import { Plus, Pencil, Trash2 } from 'lucide-react';
 import { PageHeader } from '../components/shared/PageHeader';
 import { DataTable } from '../components/shared/DataTable';
@@ -9,11 +9,14 @@ import { Modal, ConfirmDialog } from '../components/ui/Modal';
 import { INITIAL_METERS, INITIAL_CUSTOMERS } from '../data/mockData';
 import { useDataTable } from '../hooks/useDataTable';
 import { useToast } from '../context/ToastContext';
+import { meterApi, customerApi } from '../services/api';
 import { formatDate } from '../utils/format';
 
 export function WaterMetersPage() {
   const { showToast } = useToast();
   const [meters, setMeters] = useState(INITIAL_METERS);
+  const [customers, setCustomers] = useState(INITIAL_CUSTOMERS);
+  const [loading, setLoading] = useState(false);
   const [statusFilter, setStatusFilter] = useState('all');
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState(null);
@@ -29,13 +32,30 @@ export function WaterMetersPage() {
     note: '',
   });
 
+  useEffect(() => {
+    let active = true;
+    setLoading(true);
+    Promise.all([meterApi.list().catch(() => null), customerApi.list().catch(() => null)])
+      .then(([mRes, cRes]) => {
+        if (!active) return;
+        if (Array.isArray(mRes?.data)) setMeters(mRes.data);
+        if (Array.isArray(cRes?.data)) setCustomers(cRes.data);
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
   const filterFn = useCallback(
     (item, q) => {
       const matchQ =
         !q ||
         item.code.toLowerCase().includes(q) ||
         item.serial_number.toLowerCase().includes(q) ||
-        item.customer_name.toLowerCase().includes(q);
+        (item.customer_name || '').toLowerCase().includes(q);
       const matchS = statusFilter === 'all' || item.status === statusFilter;
       return matchQ && matchS;
     },
@@ -49,7 +69,7 @@ export function WaterMetersPage() {
     setForm({
       code: `DH-${1001 + meters.length}`,
       serial_number: `SN-VN-2026-00${meters.length + 1}`,
-      customer_id: INITIAL_CUSTOMERS[0].id,
+      customer_id: customers[0]?.id || 1,
       installed_at: new Date().toISOString().slice(0, 10),
       initial_reading: 0,
       status: 'active',
@@ -74,7 +94,7 @@ export function WaterMetersPage() {
     setModalOpen(true);
   };
 
-  const handleSave = (e) => {
+  const handleSave = async (e) => {
     e.preventDefault();
     const next = {};
     if (!form.code.trim()) next.code = 'Mã đồng hồ bắt buộc';
@@ -83,35 +103,45 @@ export function WaterMetersPage() {
     setErrors(next);
     if (Object.keys(next).length > 0) return;
 
-    const customerName = INITIAL_CUSTOMERS.find((c) => c.id === Number(form.customer_id))?.full_name || '';
+    const customerName = customers.find((c) => c.id === Number(form.customer_id))?.full_name || '';
 
     if (editing) {
-      setMeters((prev) =>
-        prev.map((m) =>
-          m.id === editing.id
-            ? { ...m, ...form, customer_id: Number(form.customer_id), customer_name: customerName }
-            : m
-        )
-      );
+      let updated = { ...editing, ...form, customer_id: Number(form.customer_id), customer_name: customerName };
+      try {
+        const res = await meterApi.update(editing.id, form);
+        if (res?.data) updated = res.data;
+      } catch {
+        // fallback
+      }
+      setMeters((prev) => prev.map((m) => (m.id === editing.id ? updated : m)));
       showToast({ title: 'Cập nhật đồng hồ thành công', message: `Đã lưu đồng hồ ${form.code}` });
     } else {
-      setMeters((prev) => [
-        {
-          id: Date.now(),
-          ...form,
-          customer_id: Number(form.customer_id),
-          customer_name: customerName,
-          last_reading: Number(form.initial_reading),
-        },
-        ...prev,
-      ]);
+      let created = {
+        id: Date.now(),
+        ...form,
+        customer_id: Number(form.customer_id),
+        customer_name: customerName,
+        last_reading: Number(form.initial_reading),
+      };
+      try {
+        const res = await meterApi.create(form);
+        if (res?.data) created = res.data;
+      } catch {
+        // fallback
+      }
+      setMeters((prev) => [created, ...prev]);
       showToast({ title: 'Thêm đồng hồ thành công', message: `Đã gắn đồng hồ ${form.code} cho ${customerName}` });
     }
     setModalOpen(false);
   };
 
-  const handleDeactivate = () => {
+  const handleDeactivate = async () => {
     if (!confirmTarget) return;
+    try {
+      await meterApi.update(confirmTarget.id, { status: 'inactive' });
+    } catch {
+      // fallback
+    }
     setMeters((prev) => prev.map((m) => (m.id === confirmTarget.id ? { ...m, status: 'inactive' } : m)));
     showToast({ title: 'Đã ngừng sử dụng đồng hồ', message: `Đồng hồ ${confirmTarget.code} đã chuyển trạng thái` });
     setConfirmTarget(null);
@@ -122,7 +152,7 @@ export function WaterMetersPage() {
     { key: 'serial_number', label: 'Số Serial' },
     { key: 'customer_name', label: 'Khách hàng sử dụng', render: (r) => <span className="font-medium">{r.customer_name}</span> },
     { key: 'installed_at', label: 'Ngày lắp đặt', render: (r) => formatDate(r.installed_at) },
-    { key: 'last_reading', label: 'Chỉ số hiện tại', align: 'right', render: (r) => `${r.last_reading} m³` },
+    { key: 'last_reading', label: 'Chỉ số hiện tại', align: 'right', render: (r) => `${r.last_reading ?? r.initial_reading} m³` },
     { key: 'status', label: 'Trạng thái', render: (r) => <StatusBadge status={r.status} /> },
     {
       key: 'actions',
@@ -164,6 +194,7 @@ export function WaterMetersPage() {
       <DataTable
         columns={columns}
         data={table.pagedData}
+        loading={loading}
         searchValue={table.search}
         onSearchChange={table.setSearch}
         searchPlaceholder="Tìm theo mã ĐH, serial hoặc khách hàng..."
@@ -211,7 +242,7 @@ export function WaterMetersPage() {
                 value={form.customer_id}
                 onChange={(e) => setForm({ ...form, customer_id: Number(e.target.value) })}
               >
-                {INITIAL_CUSTOMERS.map((c) => (
+                {customers.map((c) => (
                   <option key={c.id} value={c.id}>
                     {c.code} – {c.full_name}
                   </option>

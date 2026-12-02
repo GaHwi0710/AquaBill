@@ -10,6 +10,7 @@ import { Modal, ConfirmDialog } from '../components/ui/Modal';
 import { INITIAL_CUSTOMERS, CUSTOMER_TYPES } from '../data/mockData';
 import { useDataTable } from '../hooks/useDataTable';
 import { useToast } from '../context/ToastContext';
+import { customerApi } from '../services/api';
 import { formatDate } from '../utils/format';
 
 const EMPTY_FORM = {
@@ -26,6 +27,7 @@ export function CustomersPage() {
   const [searchParams] = useSearchParams();
   const { showToast } = useToast();
   const [customers, setCustomers] = useState(INITIAL_CUSTOMERS);
+  const [loading, setLoading] = useState(false);
   const [typeFilter, setTypeFilter] = useState('all');
   const [statusFilter, setStatusFilter] = useState('all');
   const [modalOpen, setModalOpen] = useState(false);
@@ -33,6 +35,23 @@ export function CustomersPage() {
   const [form, setForm] = useState(EMPTY_FORM);
   const [errors, setErrors] = useState({});
   const [confirmTarget, setConfirmTarget] = useState(null);
+
+  useEffect(() => {
+    let active = true;
+    setLoading(true);
+    customerApi
+      .list()
+      .then((res) => {
+        if (active && Array.isArray(res.data)) setCustomers(res.data);
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const filterFn = useCallback(
     (item, q) => {
@@ -90,37 +109,49 @@ export function CustomersPage() {
     return Object.keys(next).length === 0;
   };
 
-  const handleSave = (e) => {
+  const handleSave = async (e) => {
     e.preventDefault();
     if (!validate()) return;
     const typeName = CUSTOMER_TYPES.find((t) => t.id === Number(form.customer_type_id))?.name || '';
 
     if (editing) {
-      setCustomers((prev) =>
-        prev.map((c) =>
-          c.id === editing.id
-            ? { ...c, ...form, customer_type_id: Number(form.customer_type_id), customer_type_name: typeName }
-            : c
-        )
-      );
+      let updatedRow = { ...editing, ...form, customer_type_id: Number(form.customer_type_id), customer_type_name: typeName };
+      try {
+        const res = await customerApi.update(editing.id, form);
+        if (res?.data) updatedRow = res.data;
+      } catch {
+        // fallback local update
+      }
+      setCustomers((prev) => prev.map((c) => (c.id === editing.id ? updatedRow : c)));
       showToast({ title: 'Cập nhật thành công', message: `Đã lưu thông tin khách hàng ${form.full_name}` });
     } else {
-      const created = {
+      let created = {
         id: Date.now(),
         ...form,
         customer_type_id: Number(form.customer_type_id),
         customer_type_name: typeName,
         registered_at: new Date().toISOString().slice(0, 10),
       };
+      try {
+        const res = await customerApi.create(form);
+        if (res?.data) created = res.data;
+      } catch {
+        // fallback local create
+      }
       setCustomers((prev) => [created, ...prev]);
       showToast({ title: 'Thêm khách hàng thành công', message: `Đã tạo hồ sơ ${form.full_name}` });
     }
     setModalOpen(false);
   };
 
-  const handleToggleStatus = () => {
+  const handleToggleStatus = async () => {
     if (!confirmTarget) return;
     const nextStatus = confirmTarget.status === 'active' ? 'inactive' : 'active';
+    try {
+      await customerApi.update(confirmTarget.id, { status: nextStatus });
+    } catch {
+      // fallback
+    }
     setCustomers((prev) => prev.map((c) => (c.id === confirmTarget.id ? { ...c, status: nextStatus } : c)));
     showToast({
       title: 'Đã cập nhật trạng thái',
@@ -184,6 +215,7 @@ export function CustomersPage() {
       <DataTable
         columns={columns}
         data={table.pagedData}
+        loading={loading}
         searchValue={table.search}
         onSearchChange={table.setSearch}
         searchPlaceholder="Tìm theo mã KH, tên hoặc SĐT..."

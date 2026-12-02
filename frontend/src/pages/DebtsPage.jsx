@@ -1,4 +1,4 @@
-import React, { useState, useCallback, useMemo } from 'react';
+import React, { useState, useCallback, useMemo, useEffect } from 'react';
 import { CreditCard, AlertTriangle, Wallet, Clock } from 'lucide-react';
 import { PageHeader } from '../components/shared/PageHeader';
 import { StatCard } from '../components/shared/StatCard';
@@ -10,18 +10,37 @@ import { Modal } from '../components/ui/Modal';
 import { INITIAL_INVOICES } from '../data/mockData';
 import { useDataTable } from '../hooks/useDataTable';
 import { useToast } from '../context/ToastContext';
+import { invoiceApi, paymentApi } from '../services/api';
 import { formatCurrency, formatDate } from '../utils/format';
 
 export function DebtsPage() {
   const { showToast } = useToast();
   const [invoices, setInvoices] = useState(INITIAL_INVOICES);
+  const [loading, setLoading] = useState(false);
   const [statusFilter, setStatusFilter] = useState('all');
   const [payTarget, setPayTarget] = useState(null);
   const [payAmount, setPayAmount] = useState(0);
   const [payError, setPayError] = useState('');
 
+  useEffect(() => {
+    let active = true;
+    setLoading(true);
+    invoiceApi
+      .list()
+      .then((res) => {
+        if (active && Array.isArray(res.data)) setInvoices(res.data);
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
   const debtInvoices = useMemo(
-    () => invoices.filter((i) => i.remaining_amount > 0 && i.status !== 'cancelled'),
+    () => invoices.filter((i) => Number(i.remaining_amount) > 0 && i.status !== 'cancelled'),
     [invoices]
   );
 
@@ -34,7 +53,7 @@ export function DebtsPage() {
   const filterFn = useCallback(
     (item, q) => {
       const matchQ =
-        !q || item.invoice_code.toLowerCase().includes(q) || item.customer_name.toLowerCase().includes(q);
+        !q || item.invoice_code.toLowerCase().includes(q) || (item.customer_name || '').toLowerCase().includes(q);
       const matchS = statusFilter === 'all' || item.status === statusFilter;
       return matchQ && matchS;
     },
@@ -49,7 +68,7 @@ export function DebtsPage() {
     setPayError('');
   };
 
-  const handleConfirmPay = (e) => {
+  const handleConfirmPay = async (e) => {
     e.preventDefault();
     const val = Number(payAmount);
     if (Number.isNaN(val) || val <= 0 || val > payTarget.remaining_amount) {
@@ -57,11 +76,22 @@ export function DebtsPage() {
       return;
     }
 
+    try {
+      await paymentApi.create({
+        invoice_id: payTarget.id,
+        amount: val,
+        method: 'bank_transfer',
+        note: 'Thu công nợ nhanh',
+      });
+    } catch {
+      // fallback
+    }
+
     setInvoices((prev) =>
       prev.map((i) => {
         if (i.id !== payTarget.id) return i;
-        const paid = i.paid_amount + val;
-        const remaining = Math.max(0, i.total_amount - paid);
+        const paid = Number(i.paid_amount) + val;
+        const remaining = Math.max(0, Number(i.total_amount) - paid);
         return { ...i, paid_amount: paid, remaining_amount: remaining, status: remaining === 0 ? 'paid' : 'partial' };
       })
     );
@@ -113,6 +143,7 @@ export function DebtsPage() {
       <DataTable
         columns={columns}
         data={table.pagedData}
+        loading={loading}
         searchValue={table.search}
         onSearchChange={table.setSearch}
         searchPlaceholder="Tìm theo mã hóa đơn hoặc khách hàng..."

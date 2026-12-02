@@ -1,4 +1,4 @@
-import React, { useState, useCallback, useMemo } from 'react';
+import React, { useState, useCallback, useMemo, useEffect } from 'react';
 import { Plus } from 'lucide-react';
 import { PageHeader } from '../components/shared/PageHeader';
 import { DataTable } from '../components/shared/DataTable';
@@ -9,15 +9,34 @@ import { Modal } from '../components/ui/Modal';
 import { INITIAL_PAYMENTS, INITIAL_INVOICES } from '../data/mockData';
 import { useDataTable } from '../hooks/useDataTable';
 import { useToast } from '../context/ToastContext';
+import { paymentApi, invoiceApi } from '../services/api';
 import { formatCurrency } from '../utils/format';
 
 export function PaymentsPage() {
   const { showToast } = useToast();
   const [payments, setPayments] = useState(INITIAL_PAYMENTS);
   const [invoices, setInvoices] = useState(INITIAL_INVOICES);
+  const [loading, setLoading] = useState(false);
   const [methodFilter, setMethodFilter] = useState('all');
   const [modalOpen, setModalOpen] = useState(false);
   const [errors, setErrors] = useState({});
+
+  useEffect(() => {
+    let active = true;
+    setLoading(true);
+    Promise.all([paymentApi.list().catch(() => null), invoiceApi.list().catch(() => null)])
+      .then(([pRes, iRes]) => {
+        if (!active) return;
+        if (Array.isArray(pRes?.data)) setPayments(pRes.data);
+        if (Array.isArray(iRes?.data)) setInvoices(iRes.data);
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const payableInvoices = useMemo(
     () => invoices.filter((i) => ['unpaid', 'partial', 'overdue'].includes(i.status)),
@@ -25,8 +44,8 @@ export function PaymentsPage() {
   );
 
   const [form, setForm] = useState({
-    invoice_id: payableInvoices[0]?.id || '',
-    amount: payableInvoices[0]?.remaining_amount || 0,
+    invoice_id: '',
+    amount: 0,
     method: 'bank_transfer',
     note: '',
   });
@@ -67,7 +86,7 @@ export function PaymentsPage() {
     }));
   };
 
-  const handleSave = (e) => {
+  const handleSave = async (e) => {
     e.preventDefault();
     const inv = invoices.find((i) => String(i.id) === String(form.invoice_id));
     const payAmount = Number(form.amount);
@@ -83,7 +102,7 @@ export function PaymentsPage() {
     if (Object.keys(next).length > 0) return;
 
     const txCode = `GD-202612-${String(payments.length + 1).padStart(3, '0')}`;
-    const newPayment = {
+    let newPayment = {
       id: Date.now(),
       transaction_code: txCode,
       invoice_id: inv.id,
@@ -96,12 +115,24 @@ export function PaymentsPage() {
       note: form.note,
     };
 
+    try {
+      const res = await paymentApi.create({
+        invoice_id: inv.id,
+        amount: payAmount,
+        method: form.method,
+        note: form.note,
+      });
+      if (res?.data?.payment) newPayment = res.data.payment;
+    } catch {
+      // fallback
+    }
+
     setPayments((prev) => [newPayment, ...prev]);
     setInvoices((prev) =>
       prev.map((i) => {
         if (i.id !== inv.id) return i;
-        const paid = i.paid_amount + payAmount;
-        const remaining = Math.max(0, i.total_amount - paid);
+        const paid = Number(i.paid_amount) + payAmount;
+        const remaining = Math.max(0, Number(i.total_amount) - paid);
         return {
           ...i,
           paid_amount: paid,
@@ -111,7 +142,7 @@ export function PaymentsPage() {
       })
     );
 
-    showToast({ title: 'Ghi nhận thanh toán thành công', message: `${txCode}: ${formatCurrency(payAmount)}` });
+    showToast({ title: 'Ghi nhận thanh toán thành công', message: `${newPayment.transaction_code}: ${formatCurrency(payAmount)}` });
     setModalOpen(false);
   };
 
@@ -142,6 +173,7 @@ export function PaymentsPage() {
       <DataTable
         columns={columns}
         data={table.pagedData}
+        loading={loading}
         searchValue={table.search}
         onSearchChange={table.setSearch}
         searchPlaceholder="Tìm theo mã giao dịch, hóa đơn, khách hàng..."

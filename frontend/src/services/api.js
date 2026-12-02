@@ -38,11 +38,14 @@ export const customerApi = {
 export const meterApi = {
   list: () => request('/meters'),
   create: (payload) => request('/meters', { method: 'POST', body: JSON.stringify(payload) }),
+  update: (id, payload) => request(`/meters/${id}`, { method: 'PUT', body: JSON.stringify(payload) }),
 };
 
 export const readingApi = {
   list: () => request('/readings'),
   create: (payload) => request('/readings', { method: 'POST', body: JSON.stringify(payload) }),
+  update: (id, payload) => request(`/readings/${id}`, { method: 'PUT', body: JSON.stringify(payload) }),
+  remove: (id) => request(`/readings/${id}`, { method: 'DELETE' }),
 };
 
 export const tariffApi = {
@@ -65,6 +68,8 @@ export const paymentApi = {
 
 export const userApi = {
   list: () => request('/users'),
+  create: (payload) => request('/users', { method: 'POST', body: JSON.stringify(payload) }),
+  update: (id, payload) => request(`/users/${id}`, { method: 'PUT', body: JSON.stringify(payload) }),
 };
 
 export const reportApi = {

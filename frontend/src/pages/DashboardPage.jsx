@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   Users,
@@ -39,23 +39,40 @@ import {
   MONTHLY_STATS,
   RECENT_ACTIVITIES,
 } from '../data/mockData';
+import { reportApi } from '../services/api';
 import { formatCurrency, formatVolume } from '../utils/format';
 
 export function DashboardPage() {
-  const totalCustomers = INITIAL_CUSTOMERS.length;
-  const activeMeters = INITIAL_METERS.filter((m) => m.status === 'active').length;
+  const [summary, setSummary] = useState(null);
+
+  useEffect(() => {
+    reportApi
+      .dashboard()
+      .then((res) => {
+        if (res?.data) setSummary(res.data);
+      })
+      .catch(() => {});
+  }, []);
+
+  const totalCustomers = summary?.totalCustomers ?? INITIAL_CUSTOMERS.length;
+  const totalMeters = summary?.totalMeters ?? INITIAL_METERS.length;
+  const activeMeters = summary?.activeMeters ?? INITIAL_METERS.filter((m) => m.status === 'active').length;
   const monthRevenue = MONTHLY_STATS[MONTHLY_STATS.length - 1].revenue;
   const monthConsumption = MONTHLY_STATS[MONTHLY_STATS.length - 1].consumption;
-  const paidInvoices = INITIAL_INVOICES.filter((i) => i.status === 'paid').length;
-  const unpaidInvoices = INITIAL_INVOICES.filter((i) => ['unpaid', 'partial', 'overdue'].includes(i.status)).length;
+  const paidInvoices = summary?.paidInvoices ?? INITIAL_INVOICES.filter((i) => i.status === 'paid').length;
+  const partialInvoices = summary?.partialInvoices ?? INITIAL_INVOICES.filter((i) => i.status === 'partial').length;
+  const unpaidInvoices =
+    summary?.unpaidInvoices ?? INITIAL_INVOICES.filter((i) => ['unpaid', 'overdue'].includes(i.status)).length;
+  const totalInvoices = summary?.totalInvoices ?? INITIAL_INVOICES.length;
+  const recentInvoices = summary?.recentInvoices ?? INITIAL_INVOICES.slice(0, 5);
 
   const paymentRatioData = [
     { name: 'Đã thanh toán', value: paidInvoices, color: '#16A34A' },
-    { name: 'Thanh toán một phần', value: INITIAL_INVOICES.filter((i) => i.status === 'partial').length, color: '#0C4A6E' },
-    { name: 'Chưa thanh toán / Quá hạn', value: INITIAL_INVOICES.filter((i) => ['unpaid', 'overdue'].includes(i.status)).length, color: '#D97706' },
+    { name: 'Thanh toán một phần', value: partialInvoices, color: '#0C4A6E' },
+    { name: 'Chưa thanh toán / Quá hạn', value: unpaidInvoices, color: '#D97706' },
   ];
 
-  const paidPercent = Math.round((paidInvoices / Math.max(1, INITIAL_INVOICES.length)) * 100);
+  const paidPercent = Math.round((paidInvoices / Math.max(1, totalInvoices)) * 100);
 
   return (
     <div>
@@ -88,7 +105,6 @@ export function DashboardPage() {
         }
       />
 
-      {/* 6 KPI Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4 mb-6">
         <StatCard
           title="Tổng số khách hàng"
@@ -100,7 +116,7 @@ export function DashboardPage() {
         />
         <StatCard
           title="Đồng hồ đang hoạt động"
-          value={`${activeMeters} / ${INITIAL_METERS.length}`}
+          value={`${activeMeters} / ${totalMeters}`}
           subtitle="1 đồng hồ chờ thay thế"
           icon={Gauge}
           tone="secondary"
@@ -130,14 +146,13 @@ export function DashboardPage() {
         />
         <StatCard
           title="Hóa đơn chưa thanh toán"
-          value={unpaidInvoices}
+          value={partialInvoices + unpaidInvoices}
           subtitle="Gồm chưa thu, một phần & quá hạn"
           icon={Clock}
           tone="warning"
         />
       </div>
 
-      {/* Charts Row */}
       <div className="grid grid-cols-1 xl:grid-cols-3 gap-4 mb-6">
         <Card className="xl:col-span-2">
           <CardHeader
@@ -232,7 +247,6 @@ export function DashboardPage() {
         </Card>
       </div>
 
-      {/* Consumption Chart + Recent Invoices + Recent Activities */}
       <div className="grid grid-cols-1 xl:grid-cols-3 gap-4">
         <Card>
           <CardHeader title="Lượng nước tiêu thụ (m³)" subtitle="Sản lượng cấp nước qua các kỳ" />
@@ -268,7 +282,7 @@ export function DashboardPage() {
             }
           />
           <div className="divide-y divide-slate-100">
-            {INITIAL_INVOICES.slice(0, 5).map((inv) => (
+            {recentInvoices.map((inv) => (
               <div key={inv.id} className="px-5 py-3 flex items-center justify-between gap-3 hover:bg-slate-50/70 transition-colors">
                 <div className="min-w-0">
                   <p className="text-xs font-semibold text-[#172B3A] truncate">{inv.customer_name}</p>

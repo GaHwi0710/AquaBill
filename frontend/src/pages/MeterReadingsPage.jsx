@@ -1,4 +1,4 @@
-import React, { useState, useCallback } from 'react';
+import React, { useState, useCallback, useEffect } from 'react';
 import { Plus, Pencil, Trash2 } from 'lucide-react';
 import { PageHeader } from '../components/shared/PageHeader';
 import { DataTable } from '../components/shared/DataTable';
@@ -9,11 +9,14 @@ import { Modal, ConfirmDialog } from '../components/ui/Modal';
 import { INITIAL_READINGS, INITIAL_METERS } from '../data/mockData';
 import { useDataTable } from '../hooks/useDataTable';
 import { useToast } from '../context/ToastContext';
+import { readingApi, meterApi } from '../services/api';
 import { formatDate, formatVolume } from '../utils/format';
 
 export function MeterReadingsPage() {
   const { showToast } = useToast();
   const [readings, setReadings] = useState(INITIAL_READINGS);
+  const [meters, setMeters] = useState(INITIAL_METERS);
+  const [loading, setLoading] = useState(false);
   const [periodFilter, setPeriodFilter] = useState('all');
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState(null);
@@ -29,6 +32,23 @@ export function MeterReadingsPage() {
     staff_name: 'Đinh Tiến Đạt',
     note: '',
   });
+
+  useEffect(() => {
+    let active = true;
+    setLoading(true);
+    Promise.all([readingApi.list().catch(() => null), meterApi.list().catch(() => null)])
+      .then(([rRes, mRes]) => {
+        if (!active) return;
+        if (Array.isArray(rRes?.data)) setReadings(rRes.data);
+        if (Array.isArray(mRes?.data)) setMeters(mRes.data);
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const filterFn = useCallback(
     (item, q) => {
@@ -46,12 +66,12 @@ export function MeterReadingsPage() {
 
   const openCreate = () => {
     setEditing(null);
-    const firstMeter = INITIAL_METERS[0];
+    const firstMeter = meters.find((m) => m.status === 'active') || meters[0];
     setForm({
       period: '12/2026',
       meter_id: firstMeter.id,
-      previous_reading: firstMeter.last_reading,
-      current_reading: firstMeter.last_reading + 10,
+      previous_reading: firstMeter.last_reading ?? firstMeter.initial_reading ?? 0,
+      current_reading: (firstMeter.last_reading ?? firstMeter.initial_reading ?? 0) + 10,
       reading_date: new Date().toISOString().slice(0, 10),
       staff_name: 'Đinh Tiến Đạt',
       note: '',
@@ -76,16 +96,17 @@ export function MeterReadingsPage() {
   };
 
   const handleMeterChange = (meterId) => {
-    const m = INITIAL_METERS.find((x) => x.id === Number(meterId));
+    const m = meters.find((x) => x.id === Number(meterId));
+    const base = m ? m.last_reading ?? m.initial_reading ?? 0 : 0;
     setForm((prev) => ({
       ...prev,
       meter_id: Number(meterId),
-      previous_reading: m ? m.last_reading : 0,
-      current_reading: m ? m.last_reading + 10 : 10,
+      previous_reading: base,
+      current_reading: base + 10,
     }));
   };
 
-  const handleSave = (e) => {
+  const handleSave = async (e) => {
     e.preventDefault();
     const next = {};
     const prevVal = Number(form.previous_reading);
@@ -105,42 +126,61 @@ export function MeterReadingsPage() {
     setErrors(next);
     if (Object.keys(next).length > 0) return;
 
-    const meter = INITIAL_METERS.find((m) => m.id === Number(form.meter_id));
+    const meter = meters.find((m) => m.id === Number(form.meter_id));
     const consumption = currVal - prevVal;
 
     if (editing) {
-      setReadings((prev) =>
-        prev.map((r) =>
-          r.id === editing.id
-            ? { ...r, ...form, previous_reading: prevVal, current_reading: currVal, consumption }
-            : r
-        )
-      );
-      showToast({ title: 'Cập nhật chỉ số thành công', message: `Sản lượng tiêu thụ: ${consumption} m³` });
-    } else {
-      setReadings((prev) => [
-        {
-          id: Date.now(),
-          ...form,
-          meter_id: Number(form.meter_id),
-          meter_code: meter?.code || '',
-          customer_id: meter?.customer_id || 1,
-          customer_name: meter?.customer_name || '',
-          customer_type_id: 1,
+      let updated = { ...editing, ...form, previous_reading: prevVal, current_reading: currVal, consumption };
+      try {
+        const res = await readingApi.update(editing.id, {
           previous_reading: prevVal,
           current_reading: currVal,
-          consumption,
-          invoiced: false,
-        },
-        ...prev,
-      ]);
+          reading_date: form.reading_date,
+          staff_name: form.staff_name,
+          note: form.note,
+        });
+        if (res?.data) updated = res.data;
+      } catch {
+        // fallback
+      }
+      setReadings((prev) => prev.map((r) => (r.id === editing.id ? updated : r)));
+      showToast({ title: 'Cập nhật chỉ số thành công', message: `Sản lượng tiêu thụ: ${consumption} m³` });
+    } else {
+      let created = {
+        id: Date.now(),
+        ...form,
+        meter_id: Number(form.meter_id),
+        meter_code: meter?.code || '',
+        customer_id: meter?.customer_id || 1,
+        customer_name: meter?.customer_name || '',
+        customer_type_id: 1,
+        previous_reading: prevVal,
+        current_reading: currVal,
+        consumption,
+        invoiced: false,
+      };
+      try {
+        const res = await readingApi.create(form);
+        if (res?.data) created = res.data;
+      } catch (err) {
+        if (err.message?.includes('đã được ghi')) {
+          setErrors({ meter_id: err.message });
+          return;
+        }
+      }
+      setReadings((prev) => [created, ...prev]);
       showToast({ title: 'Ghi chỉ số thành công', message: `Đã lưu chỉ số ${meter?.code} (${consumption} m³)` });
     }
     setModalOpen(false);
   };
 
-  const handleDelete = () => {
+  const handleDelete = async () => {
     if (!confirmTarget) return;
+    try {
+      await readingApi.remove(confirmTarget.id);
+    } catch {
+      // fallback
+    }
     setReadings((prev) => prev.filter((r) => r.id !== confirmTarget.id));
     showToast({ title: 'Đã xóa bản ghi chỉ số', message: `Đã xóa bản ghi của ${confirmTarget.meter_code}` });
     setConfirmTarget(null);
@@ -201,6 +241,7 @@ export function MeterReadingsPage() {
       <DataTable
         columns={columns}
         data={table.pagedData}
+        loading={loading}
         searchValue={table.search}
         onSearchChange={table.setSearch}
         searchPlaceholder="Tìm theo mã đồng hồ hoặc khách hàng..."
@@ -248,11 +289,13 @@ export function MeterReadingsPage() {
                 disabled={Boolean(editing)}
                 error={errors.meter_id}
               >
-                {INITIAL_METERS.filter((m) => m.status === 'active').map((m) => (
-                  <option key={m.id} value={m.id}>
-                    {m.code} – {m.customer_name}
-                  </option>
-                ))}
+                {meters
+                  .filter((m) => m.status === 'active')
+                  .map((m) => (
+                    <option key={m.id} value={m.id}>
+                      {m.code} – {m.customer_name}
+                    </option>
+                  ))}
               </Select>
             </FormField>
           </div>
