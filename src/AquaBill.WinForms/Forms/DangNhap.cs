@@ -145,7 +145,7 @@ namespace AquaBill.WinForms.Forms
                 Font = new Font("Segoe UI", 10.5f),
                 Location = new Point(28, 126),
                 Width = 360,
-                Text = "ngogiahuy",
+                Text = "kieugiahuy",
                 BorderStyle = BorderStyle.FixedSingle
             };
             UiTheme.SetPlaceholder(txtUsername, "Nhập tên đăng nhập...");
@@ -220,7 +220,7 @@ namespace AquaBill.WinForms.Forms
             };
             Label lblHint = new Label
             {
-                Text = "Tài khoản mẫu (MK: 123456): ngogiahuy (Admin) | kieugiahuy (Kế toán)\nnguyentrungduc (NV) | dinhtiendat (Ghi số) | nguyenduyan (Quản lý)",
+                Text = "Tài khoản mẫu (MK: 123456): kieugiahuy (Admin) | ngogiahuy (Kế toán)\nnguyentrungduc (NV) | dinhtiendat (Ghi số) | nguyenduyan (Quản lý)",
                 Font = new Font("Segoe UI", 7.8f),
                 ForeColor = UiTheme.TextSecondary,
                 Location = new Point(8, 8),

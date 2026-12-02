@@ -241,8 +241,8 @@ DECLARE @SeedHash VARCHAR(255) = 'SHA256:' + LOWER(CONVERT(VARCHAR(64), HASHBYTE
 
 SET IDENTITY_INSERT dbo.users ON;
 INSERT INTO dbo.users (id, username, password_hash, full_name, email, role_id, status, last_login) VALUES
-(1, 'ngogiahuy',      @SeedHash, N'Ngô Gia Huy',      'huy.ngo@aquabill.vn',     1, 'active', '2026-12-02 07:45:00'),
-(2, 'kieugiahuy',     @SeedHash, N'Kiều Gia Huy',     'kieugiahuy0710@gmail.com', 4, 'active', '2026-12-02 08:00:00'),
+(1, 'ngogiahuy',      @SeedHash, N'Ngô Gia Huy',      'huy.ngo@aquabill.vn',     4, 'active', '2026-12-02 07:45:00'),
+(2, 'kieugiahuy',     @SeedHash, N'Kiều Gia Huy',     'kieugiahuy0710@gmail.com', 1, 'active', '2026-12-02 08:00:00'),
 (3, 'nguyenduyan',    @SeedHash, N'Nguyễn Duy An',    'an.nguyen@aquabill.vn',   5, 'active', '2026-12-01 17:20:00'),
 (4, 'nguyentrungduc', @SeedHash, N'Nguyễn Trung Đức', 'duc.nguyen@aquabill.vn',  2, 'active', '2026-12-01 16:05:00'),
 (5, 'dinhtiendat',    @SeedHash, N'Đinh Tiến Đạt',    'dat.dinh@aquabill.vn',    3, 'active', '2026-12-02 06:55:00');
@@ -350,9 +350,9 @@ GO
 
 SET IDENTITY_INSERT dbo.payments ON;
 INSERT INTO dbo.payments (id, transaction_code, invoice_id, amount, payment_method, paid_at, collected_by, note) VALUES
-(1, 'GD-202612-001', 101,  166750.00, 'bank_transfer', '2026-12-02 09:15:00', 2, N'Chuyển khoản Vietcombank'),
-(2, 'GD-202612-002', 102,   50000.00, 'cash',          '2026-12-02 10:30:00', 2, N'Đặt cọc một phần tại quầy'),
-(3, 'GD-202612-003', 104, 1621500.00, 'bank_transfer', '2026-12-02 14:20:00', 2, N'Thanh toán đủ qua UNC');
+(1, 'GD-202612-001', 101,  166750.00, 'bank_transfer', '2026-12-02 09:15:00', 1, N'Chuyển khoản Vietcombank'),
+(2, 'GD-202612-002', 102,   50000.00, 'cash',          '2026-12-02 10:30:00', 1, N'Đặt cọc một phần tại quầy'),
+(3, 'GD-202612-003', 104, 1621500.00, 'bank_transfer', '2026-12-02 14:20:00', 1, N'Thanh toán đủ qua UNC');
 SET IDENTITY_INSERT dbo.payments OFF;
 GO
 

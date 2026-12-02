@@ -230,8 +230,8 @@ Tất cả tài khoản dữ liệu mẫu đều dùng mật khẩu chung **`123
 
 | Tên đăng nhập | Họ và tên | Vai trò | Quyền thao tác chính |
 |---|---|---|---|
-| `ngogiahuy` | Ngô Gia Huy | `admin` (Quản trị viên) | Toàn quyền toàn bộ chức năng + Người dùng & Cài đặt hệ thống |
-| `kieugiahuy` | Kiều Gia Huy | `accountant` (Nhân viên kế toán) | Quản lý biểu giá, lập hóa đơn, thanh toán, công nợ và báo cáo |
+| `kieugiahuy` | Kiều Gia Huy | `admin` (Quản trị viên) | Toàn quyền toàn bộ chức năng + Người dùng & Cài đặt hệ thống |
+| `ngogiahuy` | Ngô Gia Huy | `accountant` (Nhân viên kế toán) | Quản lý biểu giá, lập hóa đơn, thanh toán, công nợ và báo cáo |
 | `nguyenduyan` | Nguyễn Duy An | `manager` (Người quản lý) | Xem Dashboard, thống kê doanh thu và báo cáo tổng hợp |
 | `nguyentrungduc` | Nguyễn Trung Đức | `staff` (Nhân viên quản lý) | Quản lý khách hàng, nhóm khách hàng, đồng hồ nước và chỉ số |
 | `dinhtiendat` | Đinh Tiến Đạt | `reader` (Nhân viên ghi chỉ số) | Xem danh sách đồng hồ và ghi chỉ số tiêu thụ hàng kỳ |
