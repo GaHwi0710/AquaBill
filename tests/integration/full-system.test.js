@@ -261,6 +261,34 @@ describe('AquaBill Full System Integration – Auth, RBAC, Meters, Readings, Bil
       body: { invoice_id: invId, amount: 1000, method: 'cash' },
     });
     assert.equal(dupPay.status, 409);
+
+    // Cancel an unpaid invoice unlocks its reading for re-issuance
+    const inv2Res = await api('/invoices', {
+      method: 'POST',
+      token: accountantToken,
+      body: { meter_reading_id: 17, due_date: '2026-12-20', status: 'draft' },
+    });
+    assert.equal(inv2Res.status, 201);
+    const inv2Id = inv2Res.json.data.id;
+
+    const cancelRes = await api(`/invoices/${inv2Id}`, {
+      method: 'PUT',
+      token: accountantToken,
+      body: { status: 'cancelled' },
+    });
+    assert.equal(cancelRes.status, 200);
+    assert.equal(cancelRes.json.data.status, 'cancelled');
+
+    const readingsAfterCancel = await api('/readings', { token: accountantToken });
+    const reading17 = readingsAfterCancel.json.data.find((r) => r.id === 17);
+    assert.equal(reading17.invoiced, false);
+
+    const reissueRes = await api('/invoices', {
+      method: 'POST',
+      token: accountantToken,
+      body: { meter_reading_id: 17, due_date: '2026-12-22', status: 'issued' },
+    });
+    assert.equal(reissueRes.status, 201);
   });
 
   it('Reports & Settings: returns live dashboard/analytics and admin updates settings', async () => {

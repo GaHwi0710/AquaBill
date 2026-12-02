@@ -30,8 +30,16 @@ export function InvoicesPage() {
   const [initialStatus, setInitialStatus] = useState('issued');
   const [note, setNote] = useState('');
   const [previewData, setPreviewData] = useState(null);
+  const [previewLoading, setPreviewLoading] = useState(false);
   const [previewError, setPreviewError] = useState('');
   const [submitting, setSubmitting] = useState(false);
+
+  const periodOptions = useMemo(() => {
+    const set = new Set(['12/2026', '11/2026']);
+    invoices.forEach((i) => i.period && set.add(i.period));
+    readings.forEach((r) => r.period && set.add(r.period));
+    return Array.from(set).sort().reverse();
+  }, [invoices, readings]);
 
   const loadAll = useCallback(() => {
     setLoading(true);
@@ -53,9 +61,11 @@ export function InvoicesPage() {
   useEffect(() => {
     if (!createOpen || !selectedReadingId) {
       setPreviewData(null);
+      setPreviewLoading(false);
       return undefined;
     }
     let active = true;
+    setPreviewLoading(true);
     setPreviewError('');
     invoiceApi
       .preview({ meter_reading_id: Number(selectedReadingId) })
@@ -67,6 +77,9 @@ export function InvoicesPage() {
           setPreviewData(null);
           setPreviewError(err.message);
         }
+      })
+      .finally(() => {
+        if (active) setPreviewLoading(false);
       });
     return () => {
       active = false;
@@ -88,10 +101,11 @@ export function InvoicesPage() {
 
   const table = useDataTable(invoices, { pageSize: 6, filterFn });
 
-  const openCreateModal = () => {
+  const openCreate = () => {
     setSelectedReadingId(uninvoicedReadings[0]?.id ? String(uninvoicedReadings[0].id) : '');
     setNote('');
     setInitialStatus('issued');
+    setPreviewError('');
     setCreateOpen(true);
   };
 
@@ -139,7 +153,8 @@ export function InvoicesPage() {
   };
 
   const handleCancelInvoice = async () => {
-    if (!cancelTarget) return;
+    if (!cancelTarget || submitting) return;
+    setSubmitting(true);
     try {
       await invoiceApi.update(cancelTarget.id, { status: 'cancelled' });
       showToast({ title: 'Đã hủy hóa đơn', message: `Hóa đơn ${cancelTarget.invoice_code} đã chuyển sang Đã hủy` });
@@ -147,6 +162,7 @@ export function InvoicesPage() {
     } catch (err) {
       showToast({ title: 'Không thể hủy hóa đơn', message: err.message, type: 'error' });
     } finally {
+      setSubmitting(false);
       setCancelTarget(null);
     }
   };
@@ -212,8 +228,9 @@ export function InvoicesPage() {
           <>
             <Select value={periodFilter} onChange={(e) => setPeriodFilter(e.target.value)} className="w-36">
               <option value="all">Tất cả kỳ</option>
-              <option value="12/2026">Kỳ 12/2026</option>
-              <option value="11/2026">Kỳ 11/2026</option>
+              {periodOptions.map((p) => (
+                <option key={p} value={p}>Kỳ {p}</option>
+              ))}
             </Select>
             <Select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className="w-48">
               <option value="all">Tất cả trạng thái</option>
@@ -338,6 +355,10 @@ export function InvoicesPage() {
             </div>
           </div>
 
+          {previewLoading && (
+            <p className="text-xs text-[#64748B]">Đang tính tiền nước từ Backend...</p>
+          )}
+
           {previewError && <p className="text-xs text-[#DC2626]">{previewError}</p>}
 
           {previewData && (
@@ -365,8 +386,9 @@ export function InvoicesPage() {
 
       <ConfirmDialog
         open={Boolean(cancelTarget)}
-        onClose={() => setCancelTarget(null)}
+        onClose={() => !submitting && setCancelTarget(null)}
         onConfirm={handleCancelInvoice}
+        loading={submitting}
         title="Hủy hóa đơn"
         message={`Xác nhận hủy hóa đơn ${cancelTarget?.invoice_code}? Thao tác này không thể hoàn tác.`}
         confirmText="Hủy hóa đơn"

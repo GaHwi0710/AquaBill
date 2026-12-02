@@ -56,9 +56,11 @@ const invoiceModel = {
     const [items] = await pool.query(
       `SELECT i.*,
               (i.total_amount - i.paid_amount) AS remaining_amount,
-              c.customer_code, c.full_name AS customer_name, c.phone AS customer_phone
+              c.customer_code, c.full_name AS customer_name, c.phone AS customer_phone,
+              bp.period_code AS period
        FROM invoices i
        LEFT JOIN customers c ON c.id = i.customer_id
+       LEFT JOIN billing_periods bp ON bp.id = i.billing_period_id
        ${whereClause}
        ORDER BY i.id DESC
        LIMIT ? OFFSET ?`,
@@ -76,9 +78,11 @@ const invoiceModel = {
     const [rows] = await pool.query(
       `SELECT i.*,
               (i.total_amount - i.paid_amount) AS remaining_amount,
-              c.customer_code, c.full_name AS customer_name, c.address AS customer_address, c.phone AS customer_phone
+              c.customer_code, c.full_name AS customer_name, c.address AS customer_address, c.phone AS customer_phone,
+              bp.period_code AS period
        FROM invoices i
        LEFT JOIN customers c ON c.id = i.customer_id
+       LEFT JOIN billing_periods bp ON bp.id = i.billing_period_id
        WHERE i.id = ?`,
       [Number(id)]
     );
@@ -97,8 +101,10 @@ const invoiceModel = {
     }
     const pool = getPool();
     const [rows] = await pool.query(
-      `SELECT i.*, (i.total_amount - i.paid_amount) AS remaining_amount
+      `SELECT i.*, (i.total_amount - i.paid_amount) AS remaining_amount,
+              bp.period_code AS period
        FROM invoices i
+       LEFT JOIN billing_periods bp ON bp.id = i.billing_period_id
        WHERE i.customer_id = ?
        ORDER BY i.id DESC`,
       [Number(customerId)]
@@ -197,7 +203,13 @@ const invoiceModel = {
       }
 
       const [createdRows] = await conn.query(
-        `SELECT *, (total_amount - paid_amount) AS remaining_amount FROM invoices WHERE id = ?`,
+        `SELECT i.*, (i.total_amount - i.paid_amount) AS remaining_amount,
+                c.customer_code, c.full_name AS customer_name, c.phone AS customer_phone,
+                bp.period_code AS period
+         FROM invoices i
+         LEFT JOIN customers c ON c.id = i.customer_id
+         LEFT JOIN billing_periods bp ON bp.id = i.billing_period_id
+         WHERE i.id = ?`,
         [invoiceId]
       );
       const [createdDetails] = await conn.query(
@@ -213,6 +225,13 @@ const invoiceModel = {
       const idx = store.invoices.findIndex((i) => i.id === Number(id));
       if (idx === -1) return null;
       store.invoices[idx] = { ...store.invoices[idx], ...data };
+      const readingId = store.invoices[idx].meter_reading_id;
+      const reading = store.readings.find((r) => r.id === Number(readingId));
+      if (reading) {
+        reading.invoiced = store.invoices.some(
+          (i) => i.meter_reading_id === Number(readingId) && i.status !== 'cancelled'
+        );
+      }
       return store.invoices[idx];
     }
     const pool = getPool();
