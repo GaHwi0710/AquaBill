@@ -4,7 +4,7 @@
 
 1. Mở **SQL Server Management Studio 2022 (SSMS 2022)**, đăng nhập bằng Server name: `.\SQLEXPRESS` (Windows Authentication).
 2. Mở file `database\AquaBill_Full_SSMS2022.sql` (hoặc chạy lần lượt `01_schema_sqlserver.sql` -> `02_seed_sqlserver.sql` -> `03_procedures_views.sql`).
-3. Nhấn **Execute (F5)** để tạo cơ sở dữ liệu `AquaBill` với 15 bảng, 4 SQL Views (`vw_InvoiceSummary`, `vw_InvoicePrint`, `vw_DebtAging`, `vw_MonthlyRevenue`) và Stored Procedure `sp_RecordPayment`.
+3. Nhấn **Execute (F5)** để tạo cơ sở dữ liệu `AquaBill` với 12 bảng, 4 SQL Views (`vw_InvoiceSummary`, `vw_InvoicePrint`, `vw_DebtAging`, `vw_MonthlyRevenue`) và Stored Procedure `sp_RecordPayment`.
 
 > Lưu ý: Nếu máy bạn dùng instance mặc định `MSSQLSERVER` thay vì `SQLEXPRESS`, sửa `Data Source=.\SQLEXPRESS` thành `Data Source=.` trong `src\AquaBill.WinForms\App.config`.
 

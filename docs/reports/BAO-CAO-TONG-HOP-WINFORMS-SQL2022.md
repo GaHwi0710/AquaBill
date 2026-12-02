@@ -24,7 +24,7 @@
 | STT | Thành viên | Vai trò | Nhiệm vụ chính (theo hệ thống WinForms + SQL Server 2022) | Sản phẩm bàn giao |
 |---|---|---|---|---|
 | 1 | **Kiều Gia Huy** | Technical Lead / C# Developer | Hoàn thiện toàn bộ source code (`AquaBill.sln`, `DangNhap`, `frmMain`, 12 màn hình, `BillingCalculator`, `CrystalReportService`), hướng dẫn nhóm chạy app; viết **Phần Phụ lục** (trích & giải thích các đoạn code C#/SQL trọng tâm) và rà soát kỹ thuật bản Word cuối | Source code `AquaBill.sln` + Phần Phụ lục Code |
-| 2 | **Ngô Gia Huy** | Database & ERD (SSMS 2022) | Cài & chạy `AquaBill_Full_SSMS2022.sql` trên SQL Server 2022 Express (`.\SQLEXPRESS`), vẽ/xuất **Sơ đồ ERD 15 bảng** trên SSMS (`Database Diagrams`), viết đầy đủ đặc tả 15 bảng, khóa chính/ngoại, 4 SQL Views và `sp_RecordPayment` cho **Phần 2 – Thiết kế CSDL** | Sơ đồ ERD 15 bảng + Phần Thiết kế CSDL (Phần 2) |
+| 2 | **Ngô Gia Huy** | Database & ERD (SSMS 2022) | Cài & chạy `AquaBill_Full_SSMS2022.sql` trên SQL Server 2022 Express (`.\SQLEXPRESS`), vẽ/xuất **Sơ đồ ERD 12 bảng** trên SSMS (`Database Diagrams`), viết đầy đủ đặc tả 12 bảng, khóa chính/ngoại, 4 SQL Views và `sp_RecordPayment` cho **Phần 2 – Thiết kế CSDL** | Sơ đồ ERD 12 bảng + Phần Thiết kế CSDL (Phần 2) |
 | 3 | **Nguyễn Duy An** | Nghiệp vụ & Thuật toán | Viết toàn bộ **Phần 1: Đặt bài toán** (lý do chọn đề tài, mục tiêu, phạm vi, đối tượng); vẽ **Sơ đồ Use Case**, **Sơ đồ Activity** và **Lưu đồ thuật toán tính tiền bậc thang** (ví dụ `25 m³ = 166.750 đ`, VAT 5%, BVMT 10%, xử lý quay vòng/thay ĐH) cho **Phần 2** | Phần 1 (Đặt bài toán) + Bộ sơ đồ Use Case, Activity, Lưu đồ thuật toán |
 | 4 | **Nguyễn Trung Đức** | Giao diện (nửa đầu) & **Tổng hợp Word** | Chạy `AquaBill.exe`, chụp ảnh & viết chi tiết **nửa đầu Phần 3** (`DangNhap`, `frmMain` & `MenuStrip`, `Dashboard`, `Khách hàng`, `Nhóm KH`, `Đồng hồ nước`, `Ghi chỉ số`, `Biểu giá`); **nhận bài các thành viên, làm Trang bìa/Mục lục, căn lề và ghép file Word tổng hợp cuối** | Ảnh + Nội dung 8 màn hình đầu + **File Báo cáo Word hoàn chỉnh (`.docx`)** |
 | 5 | **Đinh Tiến Đạt** | Giao diện (nửa sau), Kết luận & **Slide Demo** | Chạy `AquaBill.exe`, chụp ảnh & viết chi tiết **nửa sau Phần 3** (`Hóa đơn & In Crystal Reports`, `Thanh toán`, `Công nợ`, `Báo cáo thống kê`, `Người dùng`, `Cài đặt`, `Đăng xuất & Thoát`); viết **Phần Kết luận** (Ưu/nhược điểm & Hướng phát triển); làm **toàn bộ Slide PowerPoint & Kịch bản thuyết trình Demo** | Ảnh + Nội dung 6 màn hình sau + Phần Kết luận + **Slide PowerPoint & Kịch bản Demo** |
@@ -51,31 +51,27 @@ Tại các đơn vị cấp nước sạch quy mô vừa và nhỏ, việc ghi n
 
 ### 2.1. Quy trình nghiệp vụ tổng thể
 1. Thêm/quản lý **Khách hàng** theo 4 nhóm (`Hộ sinh hoạt`, `Kinh doanh dịch vụ`, `Sản xuất công nghiệp`, `Cơ quan hành chính`).
-2. Gắn **Đồng hồ nước** cho khách hàng; hỗ trợ thay thế đồng hồ định kỳ/hỏng hóc (`meter_replacements`) mà vẫn giữ nguyên lịch sử chỉ số cũ.
+2. Gắn **Đồng hồ nước** cho khách hàng; hỗ trợ thay thế đồng hồ định kỳ/hỏng hóc (`water_meters` trạng thái `replaced` + đồng hồ mới `active`) mà vẫn giữ nguyên lịch sử chỉ số cũ.
 3. Tạo **Kỳ ghi chỉ số** và **Ghi chỉ số nước** (`normal`, `rollover`, `replacement`, `broken_estimate`), kiểm tra chống ghi trùng kỳ và chống chỉ số âm.
 4. Cấu hình **Biểu giá bậc thang** liên tục (kiểm tra `min_usage` bậc sau = `max_usage` bậc trước).
 5. **Lập hóa đơn** từ chỉ số chờ xử lý trong `SqlTransaction`, lưu chi tiết từng bậc vào `invoice_details`, có unique index `UX_invoices_active_reading` ngăn lập trùng hóa đơn trên cùng bản ghi chỉ số.
 6. **Ghi nhận thanh toán** qua Stored Procedure `dbo.sp_RecordPayment` (hỗ trợ thanh toán đủ hoặc một phần, tự động đổi trạng thái `partial` / `paid`, chặn thu vượt số dư còn lại).
 7. **Theo dõi công nợ** quá hạn (`vw_DebtAging`), **Báo cáo doanh thu** (`vw_MonthlyRevenue`) và in hóa đơn/báo cáo (`vw_InvoicePrint`).
 
-### 2.2. Thiết kế Cơ sở dữ liệu (15 bảng trên SQL Server 2022)
-*(12 bảng lõi theo thiết kế ban đầu + 3 bảng nâng cấp thực tế để xử lý thay đồng hồ, lưu cấu hình và nhật ký)*:
+### 2.2. Thiết kế Cơ sở dữ liệu (12 bảng ERD chuẩn trên SQL Server 2022)
 
 1. `roles` – Danh mục 5 vai trò phân quyền
 2. `users` – Tài khoản nhân viên (mật khẩu mã hóa `SHA256` / `PBKDF2`)
 3. `customer_types` – 4 nhóm khách hàng
 4. `customers` – Hồ sơ khách hàng
 5. `water_meters` – Đồng hồ nước (`active`, `broken`, `replaced`)
-6. `meter_replacements` – Lịch sử thay thế đồng hồ nước *(bổ sung sau Audit)*
-7. `billing_periods` – Kỳ tính tiền (`open`, `closed`)
-8. `meter_readings` – Chỉ số tiêu thụ nước theo đồng hồ & kỳ (`UNIQUE (water_meter_id, billing_period_id)`)
-9. `water_tariffs` – Biểu giá áp dụng theo nhóm khách hàng
-10. `tariff_tiers` – Chi tiết từng bậc tiêu thụ lũy tiến
-11. `invoices` – Hóa đơn tiền nước (`draft`, `issued`, `unpaid`, `partial`, `paid`, `overdue`, `cancelled`)
-12. `invoice_details` – Chi tiết phân rã tiền nước từng bậc của hóa đơn
-13. `payments` – Lịch sử giao dịch thu tiền
-14. `system_settings` – Cấu hình đơn vị cấp nước, VAT%, BVMT%, hạn thanh toán *(bổ sung sau Audit)*
-15. `activity_logs` – Nhật ký hoạt động hệ thống *(bổ sung sau Audit)*
+6. `billing_periods` – Kỳ tính tiền (`open`, `closed`)
+7. `meter_readings` – Chỉ số tiêu thụ nước theo đồng hồ & kỳ (`UNIQUE (water_meter_id, billing_period_id)`)
+8. `water_tariffs` – Biểu giá áp dụng theo nhóm khách hàng
+9. `tariff_tiers` – Chi tiết từng bậc tiêu thụ lũy tiến
+10. `invoices` – Hóa đơn tiền nước (`draft`, `issued`, `unpaid`, `partial`, `paid`, `overdue`, `cancelled`)
+11. `invoice_details` – Chi tiết phân rã tiền nước từng bậc của hóa đơn
+12. `payments` – Lịch sử giao dịch thu tiền
 
 **4 SQL Views & Stored Procedure trọng tâm (`database/03_procedures_views.sql`):**
 - `vw_InvoiceSummary`, `vw_InvoicePrint` (nguồn cho `rptHoaDonNuoc.rpt`), `vw_DebtAging` (nguồn cho `rptCongNo.rpt`), `vw_MonthlyRevenue` (nguồn cho `rptDoanhThuThang.rpt`), và `dbo.sp_RecordPayment`.

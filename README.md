@@ -23,7 +23,7 @@ AquaBill/
 ├── AquaBill.sln                          # Solution .NET Framework 4.8
 ├── .vscode/                              # Tasks Build / Init SQL / Run / Test trong VS Code
 ├── database/
-│   ├── 01_schema_sqlserver.sql           # Khởi tạo Database AquaBill & 15 bảng T-SQL
+│   ├── 01_schema_sqlserver.sql           # Khởi tạo Database AquaBill & 12 bảng T-SQL
 │   ├── 02_seed_sqlserver.sql             # Dữ liệu mẫu (5 tài khoản, 8 KH, 8 ĐH, 4 biểu giá, 5 HĐ)
 │   ├── 03_procedures_views.sql           # Views (Crystal Report) & Stored Procedure sp_RecordPayment
 │   └── AquaBill_Full_SSMS2022.sql        # Script gộp chạy 1 lần trong SSMS 2022

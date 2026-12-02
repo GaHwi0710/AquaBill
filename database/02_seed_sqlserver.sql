@@ -151,23 +151,3 @@ INSERT INTO dbo.payments (id, transaction_code, invoice_id, amount, payment_meth
 (3, 'GD-202612-003', 104, 1621500.00, 'bank_transfer', '2026-12-02 14:20:00', 2, N'Thanh toán đủ qua UNC');
 SET IDENTITY_INSERT dbo.payments OFF;
 GO
-
--- 13. System Settings
-INSERT INTO dbo.system_settings (setting_key, setting_value, updated_by) VALUES
-('companyName',                N'Công ty Cấp nước Sạch AquaBill Hà Nội', 1),
-('taxCode',                    N'0109876543',                            1),
-('hotline',                    N'1900 6868',                             1),
-('address',                    N'Số 10 Nguyễn Văn Huyên, Cầu Giấy, Hà Nội', 1),
-('defaultVat',                 N'5',                                     1),
-('defaultEnvFee',              N'10',                                    1),
-('dueDays',                    N'15',                                    1),
-('anomalyThresholdMultiplier', N'2.5',                                   1);
-GO
-
--- 14. Activity Logs
-INSERT INTO dbo.activity_logs (actor_name, action, entity_type, entity_id, created_at) VALUES
-(N'Kiều Gia Huy',  N'Lập hóa đơn HD-202612-0104 cho Xưởng In Hoàn Kiếm',    'invoice', 104, '2026-12-02 14:25:00'),
-(N'Kiều Gia Huy',  N'Ghi nhận thanh toán 1.621.500 đ qua chuyển khoản',     'payment',   3, '2026-12-02 14:20:00'),
-(N'Đinh Tiến Đạt', N'Chốt chỉ số đồng hồ DH-1008 (160 m³)',                 'reading',  17, '2026-12-02 11:10:00'),
-(N'Kiều Gia Huy',  N'Cập nhật biểu giá nước sinh hoạt 2026 (BG-SH-2026)',   'tariff',    1, '2026-12-02 09:30:00');
-GO

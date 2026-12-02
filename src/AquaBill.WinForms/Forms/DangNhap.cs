@@ -83,7 +83,7 @@ namespace AquaBill.WinForms.Forms
             Label lblBullets = new Label
             {
                 Text = "•  Kiến trúc .NET Framework 4.8 WinForms\n" +
-                       "•  CSDL SQL Server 2022 Express (15 bảng)\n" +
+                       "•  CSDL SQL Server 2022 Express (12 bảng)\n" +
                        "•  Tích hợp Crystal Reports 2022 Adapter\n" +
                        "•  Phân quyền 5 vai trò & Transaction an toàn",
                 Font = new Font("Segoe UI", 9.2f),

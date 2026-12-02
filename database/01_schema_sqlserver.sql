@@ -16,7 +16,7 @@ SET ANSI_NULLS ON;
 SET QUOTED_IDENTIFIER ON;
 GO
 
--- Drop existing tables in dependency order for clean re-initialization
+-- Drop existing tables (including legacy optional tables if present) in dependency order
 IF OBJECT_ID(N'dbo.activity_logs', N'U') IS NOT NULL DROP TABLE dbo.activity_logs;
 IF OBJECT_ID(N'dbo.system_settings', N'U') IS NOT NULL DROP TABLE dbo.system_settings;
 IF OBJECT_ID(N'dbo.payments', N'U') IS NOT NULL DROP TABLE dbo.payments;
@@ -106,26 +106,7 @@ CREATE TABLE dbo.water_meters (
 CREATE INDEX IX_meters_customer ON dbo.water_meters(customer_id);
 GO
 
--- 6. Meter Replacements
-CREATE TABLE dbo.meter_replacements (
-    id                        INT IDENTITY(1,1) PRIMARY KEY,
-    customer_id               INT           NOT NULL,
-    old_meter_id              INT           NOT NULL,
-    new_meter_id              INT           NOT NULL,
-    old_meter_final_reading   DECIMAL(12,2) NOT NULL CONSTRAINT DF_rep_old DEFAULT (0.00),
-    new_meter_initial_reading DECIMAL(12,2) NOT NULL CONSTRAINT DF_rep_new DEFAULT (0.00),
-    replaced_at               DATE          NOT NULL,
-    reason                    NVARCHAR(255) NULL,
-    performed_by              INT           NULL,
-    created_at                DATETIME2     NOT NULL CONSTRAINT DF_rep_created DEFAULT (SYSDATETIME()),
-    CONSTRAINT FK_replace_customer FOREIGN KEY (customer_id) REFERENCES dbo.customers(id),
-    CONSTRAINT FK_replace_old FOREIGN KEY (old_meter_id) REFERENCES dbo.water_meters(id),
-    CONSTRAINT FK_replace_new FOREIGN KEY (new_meter_id) REFERENCES dbo.water_meters(id),
-    CONSTRAINT FK_replace_user FOREIGN KEY (performed_by) REFERENCES dbo.users(id)
-);
-GO
-
--- 7. Billing Periods
+-- 6. Billing Periods
 CREATE TABLE dbo.billing_periods (
     id          INT IDENTITY(1,1) PRIMARY KEY,
     period_code VARCHAR(15)   NOT NULL UNIQUE, -- VD: 12/2026
@@ -254,26 +235,4 @@ CREATE TABLE dbo.payments (
     CONSTRAINT CK_payments_amount CHECK (amount > 0)
 );
 CREATE INDEX IX_payments_invoice ON dbo.payments(invoice_id);
-GO
-
--- 14. System Settings
-CREATE TABLE dbo.system_settings (
-    id            INT IDENTITY(1,1) PRIMARY KEY,
-    setting_key   VARCHAR(80)    NOT NULL UNIQUE,
-    setting_value NVARCHAR(1000) NOT NULL,
-    updated_by    INT            NULL,
-    updated_at    DATETIME2      NOT NULL CONSTRAINT DF_settings_updated DEFAULT (SYSDATETIME()),
-    CONSTRAINT FK_settings_user FOREIGN KEY (updated_by) REFERENCES dbo.users(id)
-);
-GO
-
--- 15. Activity Logs
-CREATE TABLE dbo.activity_logs (
-    id          INT IDENTITY(1,1) PRIMARY KEY,
-    actor_name  NVARCHAR(120) NOT NULL,
-    action      NVARCHAR(255) NOT NULL,
-    entity_type VARCHAR(50)   NOT NULL,
-    entity_id   INT           NULL,
-    created_at  DATETIME2     NOT NULL CONSTRAINT DF_logs_created DEFAULT (SYSDATETIME())
-);
 GO

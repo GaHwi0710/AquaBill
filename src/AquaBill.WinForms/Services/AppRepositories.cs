@@ -11,14 +11,7 @@ namespace AquaBill.WinForms.Services
     {
         public static void LogActivity(string actorName, string action, string entityType, int? entityId)
         {
-            const string sql = @"
-                INSERT INTO dbo.activity_logs (actor_name, action, entity_type, entity_id)
-                VALUES (@actor, @action, @type, @eid);";
-            DbHelper.ExecuteNonQuery(sql,
-                new SqlParameter("@actor", actorName ?? "Hệ thống"),
-                new SqlParameter("@action", action),
-                new SqlParameter("@type", entityType),
-                new SqlParameter("@eid", entityId.HasValue ? (object)entityId.Value : DBNull.Value));
+            System.Diagnostics.Debug.WriteLine(string.Format("[AquaBill] {0}: {1}", actorName ?? "Hệ thống", action));
         }
 
         // ======================== CUSTOMERS ========================
@@ -247,24 +240,11 @@ namespace AquaBill.WinForms.Services
                     }
 
                     using (SqlCommand cmd = new SqlCommand(
-                        "UPDATE dbo.water_meters SET status = 'replaced', last_reading = @final WHERE id = @id", conn, tx))
+                        "UPDATE dbo.water_meters SET status = 'replaced', last_reading = @final, note = @note WHERE id = @id", conn, tx))
                     {
                         cmd.Parameters.AddWithValue("@final", oldFinalReading);
+                        cmd.Parameters.AddWithValue("@note", string.Format("Đã thay bằng {0} ({1})", newCode.Trim(), string.IsNullOrWhiteSpace(reason) ? "Thay mới định kỳ" : reason.Trim()));
                         cmd.Parameters.AddWithValue("@id", oldMeterId);
-                        cmd.ExecuteNonQuery();
-                    }
-
-                    using (SqlCommand cmd = new SqlCommand(@"
-                        INSERT INTO dbo.meter_replacements (customer_id, old_meter_id, new_meter_id, old_meter_final_reading, new_meter_initial_reading, replaced_at, reason, performed_by)
-                        VALUES (@cid, @oldId, @newId, @oldFinal, @newInit, CAST(GETDATE() AS DATE), @reason, @uid);", conn, tx))
-                    {
-                        cmd.Parameters.AddWithValue("@cid", customerId);
-                        cmd.Parameters.AddWithValue("@oldId", oldMeterId);
-                        cmd.Parameters.AddWithValue("@newId", newMeterId);
-                        cmd.Parameters.AddWithValue("@oldFinal", oldFinalReading);
-                        cmd.Parameters.AddWithValue("@newInit", newInitialReading);
-                        cmd.Parameters.AddWithValue("@reason", string.IsNullOrWhiteSpace(reason) ? "Thay mới định kỳ" : reason.Trim());
-                        cmd.Parameters.AddWithValue("@uid", userId.HasValue ? (object)userId.Value : DBNull.Value);
                         cmd.ExecuteNonQuery();
                     }
 
@@ -958,7 +938,30 @@ namespace AquaBill.WinForms.Services
 
         public static List<ActivityLog> GetRecentActivities()
         {
-            DataTable dt = DbHelper.QueryTable("SELECT TOP 8 id, actor_name, action, entity_type, created_at FROM dbo.activity_logs ORDER BY id DESC");
+            const string sql = @"
+                SELECT TOP 8 * FROM (
+                    SELECT p.id, ISNULL(u.full_name, N'Kế toán') AS actor_name,
+                           N'Thu tiền ' + i.invoice_code + N' (' + FORMAT(p.amount, 'N0') + N' đ)' AS action,
+                           'payment' AS entity_type, p.paid_at AS created_at
+                    FROM dbo.payments p
+                    INNER JOIN dbo.invoices i ON i.id = p.invoice_id
+                    LEFT JOIN dbo.users u ON u.id = p.collected_by
+                    UNION ALL
+                    SELECT i.id, N'Kế toán' AS actor_name,
+                           N'Lập hóa đơn ' + i.invoice_code + N' cho ' + c.full_name AS action,
+                           'invoice' AS entity_type, i.created_at
+                    FROM dbo.invoices i
+                    INNER JOIN dbo.customers c ON c.id = i.customer_id
+                    UNION ALL
+                    SELECT mr.id, ISNULL(u.full_name, N'Nhân viên ghi số') AS actor_name,
+                           N'Ghi chỉ số ' + wm.meter_code + N' (' + CAST(CAST(mr.consumption AS INT) AS NVARCHAR(20)) + N' m³)' AS action,
+                           'reading' AS entity_type, mr.created_at
+                    FROM dbo.meter_readings mr
+                    INNER JOIN dbo.water_meters wm ON wm.id = mr.water_meter_id
+                    LEFT JOIN dbo.users u ON u.id = mr.recorded_by
+                ) logs
+                ORDER BY logs.created_at DESC;";
+            DataTable dt = DbHelper.QueryTable(sql);
             List<ActivityLog> list = new List<ActivityLog>();
             foreach (DataRow r in dt.Rows)
             {
@@ -1049,51 +1052,49 @@ namespace AquaBill.WinForms.Services
 
         public static SystemSettingsModel GetSettings()
         {
-            DataTable dt = DbHelper.QueryTable("SELECT setting_key, setting_value FROM dbo.system_settings");
-            Dictionary<string, string> map = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-            foreach (DataRow r in dt.Rows)
-            {
-                map[DbHelper.SafeString(r, "setting_key")] = DbHelper.SafeString(r, "setting_value");
-            }
+            System.Collections.Specialized.NameValueCollection cfg = System.Configuration.ConfigurationManager.AppSettings;
+            string vatStr = cfg["defaultVat"] ?? "5";
+            string envStr = cfg["defaultEnvFee"] ?? "10";
+            string dueStr = cfg["dueDays"] ?? "15";
+            string anomStr = cfg["anomalyThresholdMultiplier"] ?? "2.5";
 
             return new SystemSettingsModel
             {
-                CompanyName = map.ContainsKey("companyName") ? map["companyName"] : "AquaBill",
-                TaxCode = map.ContainsKey("taxCode") ? map["taxCode"] : "",
-                Hotline = map.ContainsKey("hotline") ? map["hotline"] : "",
-                Address = map.ContainsKey("address") ? map["address"] : "",
-                DefaultVat = map.ContainsKey("defaultVat") ? decimal.Parse(map["defaultVat"], System.Globalization.CultureInfo.InvariantCulture) : 5m,
-                DefaultEnvFee = map.ContainsKey("defaultEnvFee") ? decimal.Parse(map["defaultEnvFee"], System.Globalization.CultureInfo.InvariantCulture) : 10m,
-                DueDays = map.ContainsKey("dueDays") ? int.Parse(map["dueDays"], System.Globalization.CultureInfo.InvariantCulture) : 15,
-                AnomalyThresholdMultiplier = map.ContainsKey("anomalyThresholdMultiplier") ? decimal.Parse(map["anomalyThresholdMultiplier"], System.Globalization.CultureInfo.InvariantCulture) : 2.5m
+                CompanyName = cfg["companyName"] ?? "Công ty Cấp nước Sạch AquaBill Hà Nội",
+                TaxCode = cfg["taxCode"] ?? "0109876543",
+                Hotline = cfg["hotline"] ?? "1900 6868",
+                Address = cfg["address"] ?? "Số 10 Nguyễn Văn Huyên, Cầu Giấy, Hà Nội",
+                DefaultVat = decimal.Parse(vatStr, System.Globalization.CultureInfo.InvariantCulture),
+                DefaultEnvFee = decimal.Parse(envStr, System.Globalization.CultureInfo.InvariantCulture),
+                DueDays = int.Parse(dueStr, System.Globalization.CultureInfo.InvariantCulture),
+                AnomalyThresholdMultiplier = decimal.Parse(anomStr, System.Globalization.CultureInfo.InvariantCulture)
             };
         }
 
         public static void SaveSettings(SystemSettingsModel s, int? userId)
         {
-            Dictionary<string, string> pairs = new Dictionary<string, string>
-            {
-                { "companyName", s.CompanyName },
-                { "taxCode", s.TaxCode },
-                { "hotline", s.Hotline },
-                { "address", s.Address },
-                { "defaultVat", s.DefaultVat.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture) },
-                { "defaultEnvFee", s.DefaultEnvFee.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture) },
-                { "dueDays", s.DueDays.ToString(System.Globalization.CultureInfo.InvariantCulture) },
-                { "anomalyThresholdMultiplier", s.AnomalyThresholdMultiplier.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture) }
-            };
+            System.Configuration.Configuration config = System.Configuration.ConfigurationManager.OpenExeConfiguration(System.Configuration.ConfigurationUserLevel.None);
+            SetConfigKey(config, "companyName", s.CompanyName ?? string.Empty);
+            SetConfigKey(config, "taxCode", s.TaxCode ?? string.Empty);
+            SetConfigKey(config, "hotline", s.Hotline ?? string.Empty);
+            SetConfigKey(config, "address", s.Address ?? string.Empty);
+            SetConfigKey(config, "defaultVat", s.DefaultVat.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture));
+            SetConfigKey(config, "defaultEnvFee", s.DefaultEnvFee.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture));
+            SetConfigKey(config, "dueDays", s.DueDays.ToString(System.Globalization.CultureInfo.InvariantCulture));
+            SetConfigKey(config, "anomalyThresholdMultiplier", s.AnomalyThresholdMultiplier.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture));
+            config.Save(System.Configuration.ConfigurationSaveMode.Modified);
+            System.Configuration.ConfigurationManager.RefreshSection("appSettings");
+        }
 
-            foreach (KeyValuePair<string, string> kv in pairs)
+        private static void SetConfigKey(System.Configuration.Configuration config, string key, string value)
+        {
+            if (config.AppSettings.Settings[key] != null)
             {
-                const string upsert = @"
-                    IF EXISTS (SELECT 1 FROM dbo.system_settings WHERE setting_key = @k)
-                        UPDATE dbo.system_settings SET setting_value = @v, updated_by = @u, updated_at = SYSDATETIME() WHERE setting_key = @k;
-                    ELSE
-                        INSERT INTO dbo.system_settings (setting_key, setting_value, updated_by) VALUES (@k, @v, @u);";
-                DbHelper.ExecuteNonQuery(upsert,
-                    new SqlParameter("@k", kv.Key),
-                    new SqlParameter("@v", kv.Value ?? string.Empty),
-                    new SqlParameter("@u", userId.HasValue ? (object)userId.Value : DBNull.Value));
+                config.AppSettings.Settings[key].Value = value;
+            }
+            else
+            {
+                config.AppSettings.Settings.Add(key, value);
             }
         }
     }

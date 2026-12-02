@@ -16,7 +16,7 @@ SET ANSI_NULLS ON;
 SET QUOTED_IDENTIFIER ON;
 GO
 
--- Drop existing tables in dependency order for clean re-initialization
+-- Drop existing tables (including legacy optional tables if present) in dependency order
 IF OBJECT_ID(N'dbo.activity_logs', N'U') IS NOT NULL DROP TABLE dbo.activity_logs;
 IF OBJECT_ID(N'dbo.system_settings', N'U') IS NOT NULL DROP TABLE dbo.system_settings;
 IF OBJECT_ID(N'dbo.payments', N'U') IS NOT NULL DROP TABLE dbo.payments;
@@ -106,26 +106,7 @@ CREATE TABLE dbo.water_meters (
 CREATE INDEX IX_meters_customer ON dbo.water_meters(customer_id);
 GO
 
--- 6. Meter Replacements
-CREATE TABLE dbo.meter_replacements (
-    id                        INT IDENTITY(1,1) PRIMARY KEY,
-    customer_id               INT           NOT NULL,
-    old_meter_id              INT           NOT NULL,
-    new_meter_id              INT           NOT NULL,
-    old_meter_final_reading   DECIMAL(12,2) NOT NULL CONSTRAINT DF_rep_old DEFAULT (0.00),
-    new_meter_initial_reading DECIMAL(12,2) NOT NULL CONSTRAINT DF_rep_new DEFAULT (0.00),
-    replaced_at               DATE          NOT NULL,
-    reason                    NVARCHAR(255) NULL,
-    performed_by              INT           NULL,
-    created_at                DATETIME2     NOT NULL CONSTRAINT DF_rep_created DEFAULT (SYSDATETIME()),
-    CONSTRAINT FK_replace_customer FOREIGN KEY (customer_id) REFERENCES dbo.customers(id),
-    CONSTRAINT FK_replace_old FOREIGN KEY (old_meter_id) REFERENCES dbo.water_meters(id),
-    CONSTRAINT FK_replace_new FOREIGN KEY (new_meter_id) REFERENCES dbo.water_meters(id),
-    CONSTRAINT FK_replace_user FOREIGN KEY (performed_by) REFERENCES dbo.users(id)
-);
-GO
-
--- 7. Billing Periods
+-- 6. Billing Periods
 CREATE TABLE dbo.billing_periods (
     id          INT IDENTITY(1,1) PRIMARY KEY,
     period_code VARCHAR(15)   NOT NULL UNIQUE, -- VD: 12/2026
@@ -254,28 +235,6 @@ CREATE TABLE dbo.payments (
     CONSTRAINT CK_payments_amount CHECK (amount > 0)
 );
 CREATE INDEX IX_payments_invoice ON dbo.payments(invoice_id);
-GO
-
--- 14. System Settings
-CREATE TABLE dbo.system_settings (
-    id            INT IDENTITY(1,1) PRIMARY KEY,
-    setting_key   VARCHAR(80)    NOT NULL UNIQUE,
-    setting_value NVARCHAR(1000) NOT NULL,
-    updated_by    INT            NULL,
-    updated_at    DATETIME2      NOT NULL CONSTRAINT DF_settings_updated DEFAULT (SYSDATETIME()),
-    CONSTRAINT FK_settings_user FOREIGN KEY (updated_by) REFERENCES dbo.users(id)
-);
-GO
-
--- 15. Activity Logs
-CREATE TABLE dbo.activity_logs (
-    id          INT IDENTITY(1,1) PRIMARY KEY,
-    actor_name  NVARCHAR(120) NOT NULL,
-    action      NVARCHAR(255) NOT NULL,
-    entity_type VARCHAR(50)   NOT NULL,
-    entity_id   INT           NULL,
-    created_at  DATETIME2     NOT NULL CONSTRAINT DF_logs_created DEFAULT (SYSDATETIME())
-);
 GO
 
 -- =============================================================================
@@ -430,26 +389,6 @@ INSERT INTO dbo.payments (id, transaction_code, invoice_id, amount, payment_meth
 (2, 'GD-202612-002', 102,   50000.00, 'cash',          '2026-12-02 10:30:00', 2, N'Đặt cọc một phần tại quầy'),
 (3, 'GD-202612-003', 104, 1621500.00, 'bank_transfer', '2026-12-02 14:20:00', 2, N'Thanh toán đủ qua UNC');
 SET IDENTITY_INSERT dbo.payments OFF;
-GO
-
--- 13. System Settings
-INSERT INTO dbo.system_settings (setting_key, setting_value, updated_by) VALUES
-('companyName',                N'Công ty Cấp nước Sạch AquaBill Hà Nội', 1),
-('taxCode',                    N'0109876543',                            1),
-('hotline',                    N'1900 6868',                             1),
-('address',                    N'Số 10 Nguyễn Văn Huyên, Cầu Giấy, Hà Nội', 1),
-('defaultVat',                 N'5',                                     1),
-('defaultEnvFee',              N'10',                                    1),
-('dueDays',                    N'15',                                    1),
-('anomalyThresholdMultiplier', N'2.5',                                   1);
-GO
-
--- 14. Activity Logs
-INSERT INTO dbo.activity_logs (actor_name, action, entity_type, entity_id, created_at) VALUES
-(N'Kiều Gia Huy',  N'Lập hóa đơn HD-202612-0104 cho Xưởng In Hoàn Kiếm',    'invoice', 104, '2026-12-02 14:25:00'),
-(N'Kiều Gia Huy',  N'Ghi nhận thanh toán 1.621.500 đ qua chuyển khoản',     'payment',   3, '2026-12-02 14:20:00'),
-(N'Đinh Tiến Đạt', N'Chốt chỉ số đồng hồ DH-1008 (160 m³)',                 'reading',  17, '2026-12-02 11:10:00'),
-(N'Kiều Gia Huy',  N'Cập nhật biểu giá nước sinh hoạt 2026 (BG-SH-2026)',   'tariff',    1, '2026-12-02 09:30:00');
 GO
 
 -- =============================================================================
