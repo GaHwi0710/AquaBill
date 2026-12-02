@@ -24,9 +24,9 @@
 
 | STT | Thành viên (MSV) | Vai trò | Nhiệm vụ chính (Phần 1, 2, 3 & Phụ lục) | Sản phẩm bàn giao |
 |---|---|---|---|---|
-| 1 | **Kiều Gia Huy** (`2354800081`) | Technical Lead / C# Developer | **Phụ trách toàn bộ phần Code:** Hoàn thiện ứng dụng C# WinForms (`AquaBill.sln`, `DangNhap`, `frmMain`, 12 màn hình, `BillingCalculator`, `CrystalReportService`) và script SQL Server 2022; hỗ trợ nhóm chạy app; làm **Phần Phụ lục** (Link GitHub + trích & giải thích code C#/SQL trọng tâm) | Toàn bộ Source code `AquaBill.sln` + **Phần Phụ lục Code** |
-| 2 | **Ngô Gia Huy** (`2354800106`) | Database & ERD (Phần 2 CSDL) | **Đã thiết kế bộ sơ đồ ERD 12 bảng**; chạy `AquaBill_Full_SSMS2022.sql` trên SQL Server 2022 Express (`.\SQLEXPRESS`); viết **Phần 2 – Thiết kế CSDL & Kiến trúc 3 lớp** (đặc tả chi tiết 12 bảng, khóa chính/ngoại, 4 SQL Views và `sp_RecordPayment`) | Bộ **Sơ đồ ERD 12 bảng** + **Phần 2 (Thiết kế CSDL & Kiến trúc)** |
-| 3 | **Nguyễn Duy Anh** (`2354800063`) | Nghiệp vụ & Thuật toán (Phần 1–2) | Viết toàn bộ **Phần 1: Đặt bài toán** (lý do chọn đề tài, mục tiêu, phạm vi, đối tượng sử dụng); viết **Phần 2 – Phân tích nghiệp vụ & Thuật toán** (vẽ Sơ đồ Use Case, Sơ đồ Activity và Lưu đồ thuật toán tính tiền nước bậc thang `25 m³ = 166.750 đ`, VAT 5%, BVMT 10%) | **Phần 1 (Đặt bài toán)** + **Phần 2 (Sơ đồ Use Case, Activity & Thuật toán)** |
+| 1 | **Kiều Gia Huy** (`2354800081`) | Technical Lead / C# Developer | **Phụ trách toàn bộ phần Code:** Hoàn thiện ứng dụng C# WinForms (`AquaBill.sln`, `DangNhap`, `frmMain`, 12 màn hình, `BillingCalculator`, `CrystalReportService`) và bộ script SQL Server 2022; hỗ trợ nhóm chạy app; làm **Phần Phụ lục** (Link GitHub + trích & giải thích code C#/SQL trọng tâm) | Toàn bộ Source code `AquaBill.sln` + **Phần Phụ lục Code** |
+| 2 | **Ngô Gia Huy** (`2354800106`) | Database & ERD (Phần 2 CSDL) | **Đã thiết kế sơ đồ ERD 12 bảng**; chạy `AquaBill_Full_SSMS2022.sql` trên SQL Server 2022 Express (`.\SQLEXPRESS`); viết **Phần 2 – Thiết kế Cơ sở dữ liệu** (đặc tả 12 bảng, khóa chính PK, khóa ngoại FK, 4 SQL Views và `sp_RecordPayment`) | **Sơ đồ ERD 12 bảng** + **Phần 2 (Thiết kế CSDL)** |
+| 3 | **Nguyễn Duy Anh** (`2354800063`) | Nghiệp vụ & Thuật toán (Phần 1–2) | Viết toàn bộ **Phần 1: Đặt bài toán** (lý do chọn đề tài, mục tiêu, phạm vi, công nghệ sử dụng, đối tượng sử dụng); viết **Phần 2 – Quy trình nghiệp vụ & Thuật toán** (kèm **Sơ đồ Use Case gọn** + **Flowchart tính tiền nước bậc thang `25 m³ = 166.750 đ`**, không cần vẽ Activity / Architecture / Sequence Diagram) | **Phần 1 (Đặt bài toán)** + **Phần 2 (Use Case, Flowchart & Thuật toán)** |
 | 4 | **Nguyễn Trung Đức** (`2354800027`) | Giao diện (Nửa đầu Phần 3) | Chạy `AquaBill.exe`, chụp ảnh & viết quy trình thao tác, kết quả thực hiện cho **nửa đầu Phần 3**: `DangNhap`, `frmMain` & `MenuStrip`, `Dashboard` (3 biểu đồ), `Khách hàng`, `Nhóm KH`, `Đồng hồ nước`, `Ghi chỉ số nước`, `Biểu giá bậc thang` | Bộ ảnh + Nội dung **8 màn hình đầu (Phần 3)** |
 | 5 | **Đinh Tiến Đạt** (`2354800079`) | Giao diện (Nửa sau Phần 3) & Ghép Word | Chạy `AquaBill.exe`, chụp ảnh & viết quy trình thao tác, kết quả thực hiện cho **nửa sau Phần 3**: `Hóa đơn & In Crystal Reports`, `Thanh toán`, `Công nợ`, `Báo cáo thống kê`, `Người dùng`, `Cài đặt`, `Đăng xuất & Thoát`; **làm Trang 1 (Bìa chuẩn FBU), Trang 2 (Phân công) và ghép toàn bộ file Báo cáo Word (`.docx`)** | Bộ ảnh + **6 màn hình sau (Phần 3)** + **File Báo cáo Word hoàn chỉnh** |
 
@@ -87,12 +87,12 @@ Với hộ sinh hoạt tiêu thụ **25 m³** (Biểu giá `BG-SH-2026`: Bậc 1
 - Phí BVMT (10%): `14.500 đ`
 - **Tổng thanh toán:** **`166.750 đ`** *(khớp hóa đơn mẫu `HD-202612-0101` trong SQL Server)*.
 
-### 2.4. Bộ 5 sơ đồ phân tích & thiết kế hệ thống
-1. **Use Case Diagram – Sơ đồ ca sử dụng:** [`aquabill-use-case.png`](../diagrams/use-case/aquabill-use-case.png) ([mô tả chi tiết](../diagrams/use-case/use-case-diagram.md))
-2. **Activity Diagram – Sơ đồ hoạt động:** [`aquabill-activity-billing.png`](../diagrams/activity/aquabill-activity-billing.png) ([mô tả chi tiết](../diagrams/activity/activity-diagram.md))
-3. **ERD – Sơ đồ thực thể liên kết (12 bảng):** [`aquabill-erd-12-tables.png`](../diagrams/erd/aquabill-erd-12-tables.png) ([mô tả chi tiết](../diagrams/erd/erd-12-tables.md))
-4. **System Architecture – Sơ đồ kiến trúc 3 lớp WinForms → SQL Server → Crystal Reports:** [`aquabill-architecture.png`](../diagrams/architecture/aquabill-architecture.png) ([mô tả chi tiết](../diagrams/architecture/architecture-diagram.md))
-5. **Flowchart – Lưu đồ thuật toán tính tiền nước (25 m³ = 166.750 đ):** [`aquabill-flowchart-billing.png`](../diagrams/flowchart/aquabill-flowchart-billing.png) ([mô tả chi tiết](../diagrams/flowchart/flowchart-billing.md))
+### 2.4. Bộ 3 sơ đồ cốt lõi đưa vào báo cáo Word (Tối ưu cho bài tập WinForms năm 4)
+1. **ERD – Sơ đồ thực thể liên kết (12 bảng SQL Server 2022) *(Bắt buộc)*:** [`aquabill-erd-12-tables.png`](../diagrams/erd/aquabill-erd-12-tables.png) ([mô tả chi tiết](../diagrams/erd/erd-12-tables.md))
+2. **Flowchart – Lưu đồ thuật toán tính tiền nước bậc thang (`25 m³ = 166.750 đ`) *(Rất nên có)*:** [`aquabill-flowchart-billing.png`](../diagrams/flowchart/aquabill-flowchart-billing.png) ([mô tả chi tiết](../diagrams/flowchart/flowchart-billing.md))
+3. **Use Case Diagram – Sơ đồ ca sử dụng *(Khuyến nghị đưa vào đầu Phần 2)*:** [`aquabill-use-case.png`](../diagrams/use-case/aquabill-use-case.png) ([mô tả chi tiết](../diagrams/use-case/use-case-diagram.md))
+
+> **Lưu ý tinh gọn:** Không đưa *Sequence Diagram*, *Activity Diagram* và *System Architecture Diagram* vào Word để tránh rườm rà (2 hình dự phòng [`aquabill-activity-billing.png`](../diagrams/activity/aquabill-activity-billing.png) và [`aquabill-architecture.png`](../diagrams/architecture/aquabill-architecture.png) vẫn lưu sẵn trong repo nếu nhóm muốn tham khảo thêm).
 
 ---
 

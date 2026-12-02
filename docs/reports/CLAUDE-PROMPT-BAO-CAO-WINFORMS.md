@@ -18,6 +18,6 @@ Hãy dựa vào tài liệu [BAO-CAO-TONG-HOP-WINFORMS-SQL2022.md](./BAO-CAO-TON
 - **Trang 1:** Tên đề tài, lớp `D.12.48.02`, nhóm thực hiện, danh sách 5 thành viên kèm MSV.
 - **Trang 2:** Bảng phân công nhiệm vụ 5 thành viên (`Kiều Gia Huy - 2354800081`, `Ngô Gia Huy - 2354800106`, `Nguyễn Duy Anh - 2354800063`, `Nguyễn Trung Đức - 2354800027`, `Đinh Tiến Đạt - 2354800079`).
 - **Phần 1:** Đặt bài toán.
-- **Phần 2:** Phân tích, thiết kế (chèn 5 sơ đồ PNG sẵn có trong `docs/diagrams/`: Use Case `aquabill-use-case.png`, Activity `aquabill-activity-billing.png`, ERD 12 bảng `aquabill-erd-12-tables.png`, System Architecture `aquabill-architecture.png`, Flowchart tính tiền `aquabill-flowchart-billing.png`; **không** vẽ Sequence Diagram; trình bày 12 bảng CSDL và thuật toán bậc thang `25 m³ = 166.750 đ`).
+- **Phần 2:** Phân tích, thiết kế (chỉ chèn tối đa **3 sơ đồ cốt lõi** phù hợp bài tập lớn WinForms: **ERD 12 bảng** `aquabill-erd-12-tables.png`, **Flowchart tính tiền nước** `aquabill-flowchart-billing.png`, và **Use Case gọn** `aquabill-use-case.png`; **KHÔNG** đưa Activity / Architecture / Sequence Diagram vào báo cáo Word; trình bày 12 bảng CSDL và ví dụ `25 m³ = 166.750 đ`).
 - **Phần 3:** Cài đặt phần mềm (mô tả quy trình thao tác từng Form, chèn vị trí `[Chèn ảnh chụp màn hình ...]` tương ứng).
 - **Phần Phụ lục:** Trích dẫn chính xác code C# (`Program.cs`, `DangNhap.cs`, `frmMain.cs`, `DbHelper.cs`, `BillingCalculator.cs`) và T-SQL (`sp_RecordPayment`).
