@@ -13,9 +13,9 @@
 - **Danh sách thành viên:**
   1. Kiều Gia Huy – Technical Lead & Tích hợp hệ thống
   2. Ngô Gia Huy – Thiết kế CSDL SQL Server 2022 & ERD
-  3. Nguyễn Duy An – Nghiệp vụ & Thuật toán tính tiền bậc thang
-  4. Nguyễn Trung Đức – Thiết kế & Chụp ảnh giao diện WinForms, Hướng dẫn sử dụng
-  5. Đinh Tiến Đạt – Kiểm thử chức năng, Slide & Kịch bản Demo
+  3. Nguyễn Duy An – Nghiệp vụ, Sơ đồ & Đặt bài toán
+  4. Nguyễn Trung Đức – Giao diện nửa đầu Phần 3 & Tổng hợp Word
+  5. Đinh Tiến Đạt – Giao diện nửa sau Phần 3, Kết luận & Slide Demo
 
 ---
 
@@ -23,11 +23,11 @@
 
 | STT | Thành viên | Vai trò | Nhiệm vụ chính (theo hệ thống WinForms + SQL Server 2022) | Sản phẩm bàn giao |
 |---|---|---|---|---|
-| 1 | **Kiều Gia Huy** | Technical Lead / C# Developer | Xây dựng toàn bộ ứng dụng WinForms (.NET Framework 4.8): `Program.cs`, `DangNhap`, `frmMain` (`MenuStrip`), 11 màn hình nghiệp vụ, `DbHelper` (`ADO.NET`), `CrystalReportService`, test tích hợp trên SQL Server 2022 và ghép báo cáo cuối | Source code `AquaBill.sln` + File Word tổng hợp |
-| 2 | **Ngô Gia Huy** | Database & ERD (SSMS 2022) | Chạy script `AquaBill_Full_SSMS2022.sql` trên SQL Server 2022 Express (`.\SQLEXPRESS`), vẽ/xuất sơ đồ ERD 15 bảng trên SSMS, mô tả khóa chính/khóa ngoại/View/Stored Procedure | Sơ đồ ERD 15 bảng + Phần thiết kế CSDL |
-| 3 | **Nguyễn Duy An** | Nghiệp vụ & Thuật toán | Vẽ lưu đồ thuật toán tính tiền nước bậc thang (`25 m³ = 166.750 đ`, VAT 5%, BVMT 10%), phân tích quy trình ghi chỉ số (bình thường, quay vòng, thay đồng hồ) | Lưu đồ thuật toán + Phần phân tích nghiệp vụ |
-| 4 | **Nguyễn Trung Đức** | Giao diện & Hướng dẫn | Chạy `AquaBill.exe`, chụp ảnh minh họa toàn bộ Form theo đúng trình tự sử dụng (`DangNhap` -> `frmMain` -> `MenuStrip` -> 11 màn hình -> `Thoát`), viết chú thích & hướng dẫn thao tác | Bộ ảnh màn hình + Phần 3 (Cài đặt phần mềm) |
-| 5 | **Đinh Tiến Đạt** | Kiểm thử & Slide | Thực hiện kiểm thử các ca đúng/sai trên phần mềm (`AquaBill.exe` + `AquaBill.Verify.exe`), chuẩn bị kịch bản demo trực tiếp & Slide thuyết trình | Bảng Test Case + Slide PowerPoint + Kịch bản demo |
+| 1 | **Kiều Gia Huy** | Technical Lead / C# Developer | Hoàn thiện toàn bộ source code (`AquaBill.sln`, `DangNhap`, `frmMain`, 12 màn hình, `BillingCalculator`, `CrystalReportService`), hướng dẫn nhóm chạy app; viết **Phần Phụ lục** (trích & giải thích các đoạn code C#/SQL trọng tâm) và rà soát kỹ thuật bản Word cuối | Source code `AquaBill.sln` + Phần Phụ lục Code |
+| 2 | **Ngô Gia Huy** | Database & ERD (SSMS 2022) | Cài & chạy `AquaBill_Full_SSMS2022.sql` trên SQL Server 2022 Express (`.\SQLEXPRESS`), vẽ/xuất **Sơ đồ ERD 15 bảng** trên SSMS (`Database Diagrams`), viết đầy đủ đặc tả 15 bảng, khóa chính/ngoại, 4 SQL Views và `sp_RecordPayment` cho **Phần 2 – Thiết kế CSDL** | Sơ đồ ERD 15 bảng + Phần Thiết kế CSDL (Phần 2) |
+| 3 | **Nguyễn Duy An** | Nghiệp vụ & Thuật toán | Viết toàn bộ **Phần 1: Đặt bài toán** (lý do chọn đề tài, mục tiêu, phạm vi, đối tượng); vẽ **Sơ đồ Use Case**, **Sơ đồ Activity** và **Lưu đồ thuật toán tính tiền bậc thang** (ví dụ `25 m³ = 166.750 đ`, VAT 5%, BVMT 10%, xử lý quay vòng/thay ĐH) cho **Phần 2** | Phần 1 (Đặt bài toán) + Bộ sơ đồ Use Case, Activity, Lưu đồ thuật toán |
+| 4 | **Nguyễn Trung Đức** | Giao diện (nửa đầu) & **Tổng hợp Word** | Chạy `AquaBill.exe`, chụp ảnh & viết chi tiết **nửa đầu Phần 3** (`DangNhap`, `frmMain` & `MenuStrip`, `Dashboard`, `Khách hàng`, `Nhóm KH`, `Đồng hồ nước`, `Ghi chỉ số`, `Biểu giá`); **nhận bài các thành viên, làm Trang bìa/Mục lục, căn lề và ghép file Word tổng hợp cuối** | Ảnh + Nội dung 8 màn hình đầu + **File Báo cáo Word hoàn chỉnh (`.docx`)** |
+| 5 | **Đinh Tiến Đạt** | Giao diện (nửa sau), Kết luận & **Slide Demo** | Chạy `AquaBill.exe`, chụp ảnh & viết chi tiết **nửa sau Phần 3** (`Hóa đơn & In Crystal Reports`, `Thanh toán`, `Công nợ`, `Báo cáo thống kê`, `Người dùng`, `Cài đặt`, `Đăng xuất & Thoát`); viết **Phần Kết luận** (Ưu/nhược điểm & Hướng phát triển); làm **toàn bộ Slide PowerPoint & Kịch bản thuyết trình Demo** | Ảnh + Nội dung 6 màn hình sau + Phần Kết luận + **Slide PowerPoint & Kịch bản Demo** |
 
 ---
 
