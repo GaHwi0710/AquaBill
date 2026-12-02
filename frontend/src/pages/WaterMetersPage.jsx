@@ -6,6 +6,7 @@ import { StatusBadge } from '../components/shared/StatusBadge';
 import { Button } from '../components/ui/Button';
 import { Select, Input, FormField } from '../components/ui/Input';
 import { Modal } from '../components/ui/Modal';
+import { ActionMenu } from '../components/ui/ActionMenu';
 import { useDataTable } from '../hooks/useDataTable';
 import { useToast } from '../context/ToastContext';
 import { meterApi, customerApi } from '../services/api';
@@ -30,6 +31,7 @@ export function WaterMetersPage() {
     reason: 'Thay thế đồng hồ hỏng / hết hạn kiểm định',
   });
   const [errors, setErrors] = useState({});
+  const [submitting, setSubmitting] = useState(false);
   const [form, setForm] = useState({
     code: '',
     serial_number: '',
@@ -130,6 +132,7 @@ export function WaterMetersPage() {
     setErrors(next);
     if (Object.keys(next).length > 0) return;
 
+    setSubmitting(true);
     try {
       if (editing) {
         const res = await meterApi.update(editing.id, form);
@@ -143,12 +146,15 @@ export function WaterMetersPage() {
       setModalOpen(false);
     } catch (err) {
       showToast({ title: 'Thao tác thất bại', message: err.message, type: 'error' });
+    } finally {
+      setSubmitting(false);
     }
   };
 
   const handleReplace = async (e) => {
     e.preventDefault();
     if (!replaceTarget) return;
+    setSubmitting(true);
     try {
       await meterApi.replace(replaceTarget.id, replaceForm);
       showToast({
@@ -159,6 +165,8 @@ export function WaterMetersPage() {
       loadAll();
     } catch (err) {
       showToast({ title: 'Không thể thay đồng hồ', message: err.message, type: 'error' });
+    } finally {
+      setSubmitting(false);
     }
   };
 
@@ -174,23 +182,18 @@ export function WaterMetersPage() {
       label: 'Thao tác',
       align: 'right',
       render: (r) => (
-        <div className="flex items-center justify-end gap-1">
-          <Button variant="ghost" size="icon" onClick={() => openDetail(r)} title="Chi tiết & Lịch sử">
-            <Eye className="w-4 h-4" />
-          </Button>
-          <Button variant="ghost" size="icon" onClick={() => openEdit(r)} title="Chỉnh sửa">
-            <Pencil className="w-4 h-4" />
-          </Button>
-          <Button
-            variant="ghost"
-            size="icon"
-            disabled={r.status === 'replaced' || r.status === 'inactive'}
-            onClick={() => openReplace(r)}
-            title="Thay thế đồng hồ"
-          >
-            <RefreshCw className="w-4 h-4" />
-          </Button>
-        </div>
+        <ActionMenu
+          items={[
+            { label: 'Chi tiết & Lịch sử', icon: Eye, onClick: () => openDetail(r) },
+            { label: 'Chỉnh sửa thông tin', icon: Pencil, onClick: () => openEdit(r) },
+            {
+              label: 'Thay thế đồng hồ',
+              icon: RefreshCw,
+              disabled: r.status === 'replaced' || r.status === 'inactive',
+              onClick: () => openReplace(r),
+            },
+          ]}
+        />
       ),
     },
   ];
@@ -294,8 +297,8 @@ export function WaterMetersPage() {
         subtitle="Bảo toàn lịch sử chỉ số đồng hồ cũ và gắn đồng hồ mới cho khách hàng."
         footer={
           <>
-            <Button variant="outline" onClick={() => setReplaceTarget(null)}>Hủy</Button>
-            <Button onClick={handleReplace}>Xác nhận thay đồng hồ</Button>
+            <Button variant="outline" onClick={() => setReplaceTarget(null)} disabled={submitting}>Hủy</Button>
+            <Button onClick={handleReplace} loading={submitting}>Xác nhận thay đồng hồ</Button>
           </>
         }
       >
@@ -327,8 +330,8 @@ export function WaterMetersPage() {
         title={editing ? 'Cập nhật đồng hồ nước' : 'Thêm đồng hồ nước mới'}
         footer={
           <>
-            <Button variant="outline" onClick={() => setModalOpen(false)}>Hủy</Button>
-            <Button onClick={handleSave}>{editing ? 'Lưu thay đổi' : 'Thêm đồng hồ'}</Button>
+            <Button variant="outline" onClick={() => setModalOpen(false)} disabled={submitting}>Hủy</Button>
+            <Button onClick={handleSave} loading={submitting}>{editing ? 'Lưu thay đổi' : 'Thêm đồng hồ'}</Button>
           </>
         }
       >

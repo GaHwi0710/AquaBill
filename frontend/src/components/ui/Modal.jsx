@@ -22,21 +22,26 @@ export function Modal({ open, onClose, title, subtitle, children, footer, size =
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40">
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-[1.5px] animate-overlay-in"
+      onMouseDown={(e) => {
+        if (e.target === e.currentTarget) onClose?.();
+      }}
+    >
       <div
-        className={`w-full ${sizeMap[size] || sizeMap.md} bg-white rounded-xl border border-slate-200 shadow-xl flex flex-col max-h-[90vh]`}
+        className={`w-full ${sizeMap[size] || sizeMap.md} bg-white rounded-2xl border border-[#E2E8F0] shadow-[0_20px_50px_rgba(15,23,42,0.16)] flex flex-col max-h-[90vh] animate-modal-in`}
         role="dialog"
         aria-modal="true"
       >
         <div className="px-6 py-4 border-b border-slate-100 flex items-start justify-between gap-4">
           <div>
-            <h2 className="text-base font-semibold text-[#172B3A]">{title}</h2>
+            <h2 className="text-[15px] font-semibold text-[#0F172A] tracking-tight">{title}</h2>
             {subtitle && <p className="text-xs text-[#64748B] mt-0.5">{subtitle}</p>}
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="p-1.5 rounded-lg text-slate-400 hover:text-[#172B3A] hover:bg-slate-100 transition-colors"
+            className="p-1.5 rounded-lg text-slate-400 hover:text-[#0F172A] hover:bg-slate-100 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0284C7]/30"
             aria-label="Đóng"
           >
             <X className="w-4 h-4" />
@@ -46,7 +51,7 @@ export function Modal({ open, onClose, title, subtitle, children, footer, size =
         <div className="px-6 py-5 overflow-y-auto flex-1">{children}</div>
 
         {footer && (
-          <div className="px-6 py-3.5 border-t border-slate-100 bg-slate-50/70 rounded-b-xl flex items-center justify-end gap-2.5">
+          <div className="px-6 py-3.5 border-t border-slate-100 bg-[#F8FAFC] rounded-b-2xl flex items-center justify-end gap-2.5">
             {footer}
           </div>
         )}
@@ -64,6 +69,7 @@ export function ConfirmDialog({
   confirmText = 'Xác nhận',
   cancelText = 'Hủy',
   variant = 'danger',
+  loading = false,
 }) {
   return (
     <Modal
@@ -73,10 +79,10 @@ export function ConfirmDialog({
       size="sm"
       footer={
         <>
-          <Button variant="outline" onClick={onClose}>
+          <Button variant="outline" onClick={onClose} disabled={loading}>
             {cancelText}
           </Button>
-          <Button variant={variant} onClick={onConfirm}>
+          <Button variant={variant} onClick={onConfirm} loading={loading}>
             {confirmText}
           </Button>
         </>
@@ -86,7 +92,7 @@ export function ConfirmDialog({
         <div className="w-10 h-10 rounded-full bg-[#DC2626]/10 text-[#DC2626] flex items-center justify-center shrink-0">
           <AlertTriangle className="w-5 h-5" />
         </div>
-        <p className="text-sm text-[#172B3A] leading-relaxed pt-1">{message}</p>
+        <p className="text-sm text-[#0F172A] leading-relaxed pt-1">{message}</p>
       </div>
     </Modal>
   );

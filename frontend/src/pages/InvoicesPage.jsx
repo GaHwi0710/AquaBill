@@ -6,6 +6,7 @@ import { StatusBadge } from '../components/shared/StatusBadge';
 import { Button } from '../components/ui/Button';
 import { Select, Input, FormField } from '../components/ui/Input';
 import { Modal, ConfirmDialog } from '../components/ui/Modal';
+import { ActionMenu } from '../components/ui/ActionMenu';
 import { useDataTable } from '../hooks/useDataTable';
 import { useToast } from '../context/ToastContext';
 import { invoiceApi, readingApi } from '../services/api';
@@ -30,6 +31,7 @@ export function InvoicesPage() {
   const [note, setNote] = useState('');
   const [previewData, setPreviewData] = useState(null);
   const [previewError, setPreviewError] = useState('');
+  const [submitting, setSubmitting] = useState(false);
 
   const loadAll = useCallback(() => {
     setLoading(true);
@@ -105,6 +107,7 @@ export function InvoicesPage() {
   const handleCreateInvoice = async (e) => {
     e.preventDefault();
     if (!selectedReadingId) return;
+    setSubmitting(true);
     try {
       const res = await invoiceApi.create({
         meter_reading_id: Number(selectedReadingId),
@@ -120,6 +123,8 @@ export function InvoicesPage() {
       loadAll();
     } catch (err) {
       showToast({ title: 'Không thể lập hóa đơn', message: err.message, type: 'error' });
+    } finally {
+      setSubmitting(false);
     }
   };
 
@@ -159,25 +164,19 @@ export function InvoicesPage() {
       label: 'Thao tác',
       align: 'right',
       render: (r) => (
-        <div className="flex items-center justify-end gap-1">
-          <Button variant="ghost" size="icon" onClick={() => openDetail(r)} title="Xem & In hóa đơn">
-            <Eye className="w-4 h-4" />
-          </Button>
-          {r.status === 'draft' && (
-            <Button variant="ghost" size="icon" onClick={() => handleIssueDraft(r)} title="Phát hành hóa đơn">
-              <Send className="w-4 h-4" />
-            </Button>
-          )}
-          <Button
-            variant="ghost"
-            size="icon"
-            disabled={Number(r.paid_amount) > 0 || r.status === 'cancelled'}
-            onClick={() => setCancelTarget(r)}
-            title="Hủy hóa đơn"
-          >
-            <Ban className="w-4 h-4" />
-          </Button>
-        </div>
+        <ActionMenu
+          items={[
+            { label: 'Xem chi tiết & In', icon: Eye, onClick: () => openDetail(r) },
+            { label: 'Phát hành hóa đơn', icon: Send, hidden: r.status !== 'draft', onClick: () => handleIssueDraft(r) },
+            {
+              label: 'Hủy hóa đơn',
+              icon: Ban,
+              danger: true,
+              disabled: Number(r.paid_amount) > 0 || r.status === 'cancelled',
+              onClick: () => setCancelTarget(r),
+            },
+          ]}
+        />
       ),
     },
   ];
@@ -303,8 +302,8 @@ export function InvoicesPage() {
         size="lg"
         footer={
           <>
-            <Button variant="outline" onClick={() => setCreateOpen(false)}>Hủy</Button>
-            <Button onClick={handleCreateInvoice} disabled={!selectedReadingId || !previewData}>
+            <Button variant="outline" onClick={() => setCreateOpen(false)} disabled={submitting}>Hủy</Button>
+            <Button onClick={handleCreateInvoice} loading={submitting} disabled={!selectedReadingId || !previewData}>
               Xác nhận lập hóa đơn
             </Button>
           </>

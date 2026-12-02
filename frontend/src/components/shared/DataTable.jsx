@@ -27,10 +27,10 @@ export function DataTable({
   const totalPages = Math.max(1, Math.ceil(totalItems / pageSize));
 
   return (
-    <Card className="overflow-hidden">
+    <Card className="overflow-hidden border-[#E2E8F0]">
       {(onSearchChange || filters || toolbarActions) && (
-        <div className="p-4 border-b border-slate-100 bg-white flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-          <div className="flex flex-col sm:flex-row sm:items-center gap-2.5 flex-1">
+        <div className="p-3.5 sm:p-4 border-b border-[#E2E8F0]/80 bg-white flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+          <div className="flex flex-col sm:flex-row sm:items-center gap-2.5 flex-1 min-w-0">
             {onSearchChange && (
               <div className="relative w-full sm:max-w-xs">
                 <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
@@ -38,7 +38,8 @@ export function DataTable({
                   value={searchValue}
                   onChange={(e) => onSearchChange(e.target.value)}
                   placeholder={searchPlaceholder}
-                  className="pl-9 rounded-xl bg-[#F8FAFC] focus:bg-white"
+                  aria-label={searchPlaceholder}
+                  className="pl-9 rounded-lg bg-[#F8FAFC] border-[#E2E8F0] focus:bg-white"
                 />
               </div>
             )}
@@ -56,10 +57,10 @@ export function DataTable({
         <EmptyState title={emptyTitle} description={emptyDescription} action={emptyAction} />
       ) : (
         <>
-          <div className="overflow-x-auto">
+          <div className="overflow-x-auto max-h-[560px] overflow-y-auto">
             <table className="w-full text-left border-collapse">
-              <thead>
-                <tr className="bg-[#F8FAFC] border-b border-slate-200/80">
+              <thead className="sticky top-0 z-10 bg-[#F8FAFC]/95 backdrop-blur-sm border-b border-[#E2E8F0]">
+                <tr>
                   {columns.map((col) => (
                     <th
                       key={col.key}
@@ -72,13 +73,13 @@ export function DataTable({
                   ))}
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100 text-[13px] tabular-nums">
+              <tbody className="divide-y divide-slate-100 text-[13px] tabular-nums bg-white">
                 {data.map((row, rowIndex) => (
                   <tr key={row.id || rowIndex} className="hover:bg-[#F8FAFC] transition-colors">
                     {columns.map((col) => (
                       <td
                         key={col.key}
-                        className={`px-4 py-3.5 text-[#172B3A] align-middle ${
+                        className={`px-4 py-3.5 text-[#0F172A] align-middle ${
                           col.align === 'right' ? 'text-right' : col.align === 'center' ? 'text-center' : 'text-left'
                         }`}
                       >

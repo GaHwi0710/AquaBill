@@ -110,7 +110,7 @@ export function SettingsPage() {
               </FormField>
             </div>
             <div className="pt-2 flex justify-end">
-              <Button type="submit" disabled={saving}>
+              <Button type="submit" loading={saving}>
                 <Save className="w-4 h-4" />
                 {saving ? 'Đang lưu...' : 'Lưu cấu hình'}
               </Button>

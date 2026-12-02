@@ -8,6 +8,7 @@ import { StatusBadge } from '../components/shared/StatusBadge';
 import { Button } from '../components/ui/Button';
 import { Select, Input, FormField } from '../components/ui/Input';
 import { Modal, ConfirmDialog } from '../components/ui/Modal';
+import { ActionMenu } from '../components/ui/ActionMenu';
 import { CUSTOMER_TYPES } from '../data/mockData';
 import { useDataTable } from '../hooks/useDataTable';
 import { useToast } from '../context/ToastContext';
@@ -188,22 +189,18 @@ export function CustomersPage() {
       label: 'Thao tác',
       align: 'right',
       render: (r) => (
-        <div className="flex items-center justify-end gap-1">
-          <Button variant="ghost" size="icon" onClick={() => openProfile(r)} title="Xem hồ sơ chi tiết">
-            <Eye className="w-4 h-4" />
-          </Button>
-          <Button variant="ghost" size="icon" onClick={() => openEdit(r)} title="Chỉnh sửa">
-            <Pencil className="w-4 h-4" />
-          </Button>
-          <Button
-            variant="ghost"
-            size="icon"
-            onClick={() => setConfirmTarget(r)}
-            title={r.status === 'active' ? 'Ngừng hoạt động' : 'Kích hoạt lại'}
-          >
-            <Power className="w-4 h-4" />
-          </Button>
-        </div>
+        <ActionMenu
+          items={[
+            { label: 'Xem hồ sơ chi tiết', icon: Eye, onClick: () => openProfile(r) },
+            { label: 'Chỉnh sửa thông tin', icon: Pencil, onClick: () => openEdit(r) },
+            {
+              label: r.status === 'active' ? 'Ngừng hoạt động' : 'Kích hoạt lại',
+              icon: Power,
+              danger: r.status === 'active',
+              onClick: () => setConfirmTarget(r),
+            },
+          ]}
+        />
       ),
     },
   ];
@@ -364,11 +361,11 @@ export function CustomersPage() {
         subtitle="Điền đầy đủ thông tin định danh và địa chỉ lắp đặt cấp nước."
         footer={
           <>
-            <Button variant="outline" onClick={() => setModalOpen(false)}>
+            <Button variant="outline" onClick={() => setModalOpen(false)} disabled={saving}>
               Hủy
             </Button>
-            <Button onClick={handleSave} disabled={saving}>
-              {saving ? 'Đang lưu...' : editing ? 'Lưu thay đổi' : 'Tạo khách hàng'}
+            <Button onClick={handleSave} loading={saving}>
+              {editing ? 'Lưu thay đổi' : 'Tạo khách hàng'}
             </Button>
           </>
         }

@@ -24,6 +24,7 @@ export function DebtsPage() {
   const [payTarget, setPayTarget] = useState(null);
   const [payAmount, setPayAmount] = useState(0);
   const [payError, setPayError] = useState('');
+  const [submitting, setSubmitting] = useState(false);
 
   const loadDebts = useCallback(() => {
     setLoading(true);
@@ -74,6 +75,7 @@ export function DebtsPage() {
       return;
     }
 
+    setSubmitting(true);
     try {
       await paymentApi.create({
         invoice_id: payTarget.id,
@@ -86,6 +88,8 @@ export function DebtsPage() {
       loadDebts();
     } catch (err) {
       setPayError(err.message);
+    } finally {
+      setSubmitting(false);
     }
   };
 
@@ -199,8 +203,8 @@ export function DebtsPage() {
         size="sm"
         footer={
           <>
-            <Button variant="outline" onClick={() => setPayTarget(null)}>Hủy</Button>
-            <Button onClick={handleConfirmPay}>Xác nhận thu nợ</Button>
+            <Button variant="outline" onClick={() => setPayTarget(null)} disabled={submitting}>Hủy</Button>
+            <Button onClick={handleConfirmPay} loading={submitting}>Xác nhận thu nợ</Button>
           </>
         }
       >

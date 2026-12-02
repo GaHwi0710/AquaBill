@@ -24,6 +24,7 @@ export function MeterReadingsPage() {
   const [editing, setEditing] = useState(null);
   const [confirmTarget, setConfirmTarget] = useState(null);
   const [errors, setErrors] = useState({});
+  const [submitting, setSubmitting] = useState(false);
 
   const [form, setForm] = useState({
     period: '12/2026',
@@ -153,6 +154,7 @@ export function MeterReadingsPage() {
     setErrors(next);
     if (Object.keys(next).length > 0) return;
 
+    setSubmitting(true);
     try {
       if (editing) {
         const res = await readingApi.update(editing.id, form);
@@ -166,6 +168,8 @@ export function MeterReadingsPage() {
       setModalOpen(false);
     } catch (err) {
       showToast({ title: 'Không thể lưu chỉ số', message: err.message, type: 'error' });
+    } finally {
+      setSubmitting(false);
     }
   };
 
@@ -274,8 +278,8 @@ export function MeterReadingsPage() {
         title={editing ? 'Chỉnh sửa chỉ số nước' : 'Ghi nhận chỉ số nước mới'}
         footer={
           <>
-            <Button variant="outline" onClick={() => setModalOpen(false)}>Hủy</Button>
-            <Button onClick={handleSave}>{editing ? 'Lưu chỉ số' : 'Ghi nhận'}</Button>
+            <Button variant="outline" onClick={() => setModalOpen(false)} disabled={submitting}>Hủy</Button>
+            <Button onClick={handleSave} loading={submitting}>{editing ? 'Lưu chỉ số' : 'Ghi nhận'}</Button>
           </>
         }
       >

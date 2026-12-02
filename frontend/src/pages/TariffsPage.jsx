@@ -22,6 +22,7 @@ export function TariffsPage() {
   const [modalOpen, setModalOpen] = useState(false);
   const [confirmTarget, setConfirmTarget] = useState(null);
   const [errors, setErrors] = useState({});
+  const [submitting, setSubmitting] = useState(false);
 
   const [simTypeId, setSimTypeId] = useState(1);
   const [simUsage, setSimUsage] = useState(25);
@@ -153,6 +154,7 @@ export function TariffsPage() {
       })),
     };
 
+    setSubmitting(true);
     try {
       await tariffApi.create(payload);
       showToast({ title: 'Tạo biểu giá thành công', message: `Đã lưu biểu giá ${payload.name}` });
@@ -161,6 +163,8 @@ export function TariffsPage() {
     } catch (err) {
       setErrors({ tiers: err.message });
       showToast({ title: 'Dữ liệu biểu giá không hợp lệ', message: err.message, type: 'error' });
+    } finally {
+      setSubmitting(false);
     }
   };
 
@@ -291,8 +295,8 @@ export function TariffsPage() {
         size="lg"
         footer={
           <>
-            <Button variant="outline" onClick={() => setModalOpen(false)}>Hủy</Button>
-            <Button onClick={handleSave}>Lưu biểu giá</Button>
+            <Button variant="outline" onClick={() => setModalOpen(false)} disabled={submitting}>Hủy</Button>
+            <Button onClick={handleSave} loading={submitting}>Lưu biểu giá</Button>
           </>
         }
       >

@@ -7,6 +7,7 @@ import { Badge } from '../components/ui/Badge';
 import { Button } from '../components/ui/Button';
 import { Select, Input, FormField } from '../components/ui/Input';
 import { Modal, ConfirmDialog } from '../components/ui/Modal';
+import { ActionMenu } from '../components/ui/ActionMenu';
 import { useDataTable } from '../hooks/useDataTable';
 import { useToast } from '../context/ToastContext';
 import { userApi } from '../services/api';
@@ -31,6 +32,7 @@ export function UsersPage() {
   const [resetTarget, setResetTarget] = useState(null);
   const [newPassword, setNewPassword] = useState('123456');
   const [errors, setErrors] = useState({});
+  const [submitting, setSubmitting] = useState(false);
   const [form, setForm] = useState({ username: '', full_name: '', email: '', role: 'staff', password: '' });
 
   const loadUsers = useCallback(() => {
@@ -86,6 +88,7 @@ export function UsersPage() {
     setErrors(next);
     if (Object.keys(next).length > 0) return;
 
+    setSubmitting(true);
     try {
       if (editing) {
         const res = await userApi.update(editing.id, { full_name: form.full_name, email: form.email, role: form.role });
@@ -99,6 +102,8 @@ export function UsersPage() {
       setModalOpen(false);
     } catch (err) {
       showToast({ title: 'Thao tác thất bại', message: err.message, type: 'error' });
+    } finally {
+      setSubmitting(false);
     }
   };
 
@@ -140,25 +145,25 @@ export function UsersPage() {
       label: 'Thao tác',
       align: 'right',
       render: (r) => (
-        <div className="flex items-center justify-end gap-1">
-          <Button variant="ghost" size="icon" onClick={() => openEdit(r)} title="Chỉnh sửa">
-            <Pencil className="w-4 h-4" />
-          </Button>
-          <Button
-            variant="ghost"
-            size="icon"
-            onClick={() => {
-              setResetTarget(r);
-              setNewPassword('123456');
-            }}
-            title="Đặt lại mật khẩu"
-          >
-            <KeyRound className="w-4 h-4" />
-          </Button>
-          <Button variant="ghost" size="icon" onClick={() => setConfirmTarget(r)} title="Khóa / Mở khóa">
-            <Power className="w-4 h-4" />
-          </Button>
-        </div>
+        <ActionMenu
+          items={[
+            { label: 'Chỉnh sửa thông tin', icon: Pencil, onClick: () => openEdit(r) },
+            {
+              label: 'Đặt lại mật khẩu',
+              icon: KeyRound,
+              onClick: () => {
+                setResetTarget(r);
+                setNewPassword('123456');
+              },
+            },
+            {
+              label: r.status === 'active' ? 'Khóa tài khoản' : 'Mở khóa tài khoản',
+              icon: Power,
+              danger: r.status === 'active',
+              onClick: () => setConfirmTarget(r),
+            },
+          ]}
+        />
       ),
     },
   ];
@@ -206,8 +211,8 @@ export function UsersPage() {
         title={editing ? 'Chỉnh sửa tài khoản' : 'Thêm tài khoản mới'}
         footer={
           <>
-            <Button variant="outline" onClick={() => setModalOpen(false)}>Hủy</Button>
-            <Button onClick={handleSave}>Lưu tài khoản</Button>
+            <Button variant="outline" onClick={() => setModalOpen(false)} disabled={submitting}>Hủy</Button>
+            <Button onClick={handleSave} loading={submitting}>Lưu tài khoản</Button>
           </>
         }
       >

@@ -14,13 +14,11 @@ export function StatCard({ title, value, subtitle, icon: Icon, trend, tone = 'pr
   const isNegative = trend && trend.startsWith('-');
 
   return (
-    <Card className="p-5 hover:border-slate-300/90 transition-all duration-150">
+    <Card className="p-5 border-[#E2E8F0] hover:border-slate-300/90 transition-all duration-150">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0 flex-1">
-          <div className="flex items-center gap-2">
-            <p className="text-xs font-medium text-[#64748B] truncate">{title}</p>
-          </div>
-          <p className="text-[26px] font-bold text-[#172B3A] mt-2 tracking-[-0.02em] leading-none tabular-nums truncate">
+          <p className="text-xs font-medium text-[#64748B] truncate">{title}</p>
+          <p className="text-[26px] font-bold text-[#0F172A] mt-2 tracking-[-0.025em] leading-none tabular-nums truncate">
             {value}
           </p>
           {(subtitle || trend) && (
@@ -44,11 +42,11 @@ export function StatCard({ title, value, subtitle, icon: Icon, trend, tone = 'pr
         </div>
         {Icon && (
           <div
-            className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${
+            className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${
               iconToneMap[tone] || iconToneMap.primary
             }`}
           >
-            <Icon className="w-5 h-5" />
+            <Icon className="w-4.5 h-4.5" />
           </div>
         )}
       </div>

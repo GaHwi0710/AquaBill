@@ -21,6 +21,7 @@ export function PaymentsPage() {
   const [modalOpen, setModalOpen] = useState(false);
   const [receipt, setReceipt] = useState(null);
   const [errors, setErrors] = useState({});
+  const [submitting, setSubmitting] = useState(false);
 
   const loadAll = useCallback(() => {
     setLoading(true);
@@ -96,6 +97,7 @@ export function PaymentsPage() {
     setErrors(next);
     if (Object.keys(next).length > 0) return;
 
+    setSubmitting(true);
     try {
       const res = await paymentApi.create({
         invoice_id: inv.id,
@@ -112,6 +114,8 @@ export function PaymentsPage() {
       loadAll();
     } catch (err) {
       showToast({ title: 'Không thể ghi nhận thanh toán', message: err.message, type: 'error' });
+    } finally {
+      setSubmitting(false);
     }
   };
 
@@ -177,8 +181,8 @@ export function PaymentsPage() {
         title="Ghi nhận thanh toán hóa đơn"
         footer={
           <>
-            <Button variant="outline" onClick={() => setModalOpen(false)}>Hủy</Button>
-            <Button onClick={handleSave}>Xác nhận thu tiền</Button>
+            <Button variant="outline" onClick={() => setModalOpen(false)} disabled={submitting}>Hủy</Button>
+            <Button onClick={handleSave} loading={submitting}>Xác nhận thu tiền</Button>
           </>
         }
       >
