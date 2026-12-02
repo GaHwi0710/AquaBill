@@ -12,11 +12,11 @@ Hãy dựa vào tài liệu [BAO-CAO-TONG-HOP-WINFORMS-SQL2022.md](./BAO-CAO-TON
    - `Program.Main()` -> `Application.Run(new DangNhap());`
    - Form `DangNhap` (`Name = "DangNhap"`)
    - Form `frmMain` (`Name = "frmMain"`) với `MenuStrip` (`Hệ thống`, `Quản lý`, `Nghiệp vụ`, `Thống kê - Báo cáo`, `Trợ giúp`), nút `Thoát` (`this.Close()`), mục `Hệ thống -> Thoát` (`this.Close()`) và `Đăng xuất`
-   - 11 màn hình chức năng nhúng gọn trong `frmMain` (`DashboardControl`, `CustomersControl`, `MetersControl`, `ReadingsControl`, `TariffsControl`, `InvoicesControl`, `PaymentsControl`, `DebtsControl`, `ReportsControl`, `UsersControl`, `SettingsControl`).
+   - 12 màn hình chức năng nhúng gọn trong `frmMain` (`DashboardControl`, `CustomersControl`, `CustomerTypesControl`, `MetersControl`, `ReadingsControl`, `TariffsControl`, `InvoicesControl`, `PaymentsControl`, `DebtsControl`, `ReportsControl`, `UsersControl`, `SettingsControl`).
 
 ## Cấu trúc đầu ra yêu cầu
-- **Trang 1:** Tên đề tài, nhóm thực hiện, danh sách 5 thành viên.
-- **Trang 2:** Bảng phân công nhiệm vụ 5 thành viên (Kiều Gia Huy, Ngô Gia Huy, Nguyễn Duy An, Nguyễn Trung Đức, Đinh Tiến Đạt).
+- **Trang 1:** Tên đề tài, lớp `D.12.48.02`, nhóm thực hiện, danh sách 6 thành viên kèm MSV.
+- **Trang 2:** Bảng phân công nhiệm vụ 6 thành viên (`Kiều Gia Huy - 2354800081`, `Nguyễn Duy Anh - 2354800063`, `Ngô Gia Huy - 2354800106`, `Nguyễn Trung Đức - 2354800027`, `Đinh Tiến Đạt - 2354800079`, `Nguyễn Đình Tiền Hải - 2354800071`).
 - **Phần 1:** Đặt bài toán.
 - **Phần 2:** Phân tích, thiết kế (nghiệp vụ, 12 bảng CSDL, thuật toán bậc thang kèm ví dụ `25 m³ = 166.750 đ`).
 - **Phần 3:** Cài đặt phần mềm (mô tả quy trình thao tác từng Form, chèn vị trí `[Chèn ảnh chụp màn hình ...]` tương ứng).
