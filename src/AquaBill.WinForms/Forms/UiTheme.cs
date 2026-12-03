@@ -91,27 +91,26 @@ namespace AquaBill.WinForms.Forms
             grid.GridColor = Color.FromArgb(241, 245, 249);
             grid.EnableHeadersVisualStyles = false;
             grid.ColumnHeadersBorderStyle = DataGridViewHeaderBorderStyle.None;
-            grid.ColumnHeadersDefaultCellStyle.BackColor = Color.FromArgb(248, 250, 252);
-            grid.ColumnHeadersDefaultCellStyle.ForeColor = TextSecondary;
-            grid.ColumnHeadersDefaultCellStyle.SelectionBackColor = Color.FromArgb(241, 245, 249);
+            grid.ColumnHeadersDefaultCellStyle.BackColor = Color.FromArgb(241, 245, 249);
+            grid.ColumnHeadersDefaultCellStyle.ForeColor = TextPrimary;
+            grid.ColumnHeadersDefaultCellStyle.SelectionBackColor = Color.FromArgb(226, 232, 240);
             grid.ColumnHeadersDefaultCellStyle.SelectionForeColor = TextPrimary;
-            grid.ColumnHeadersDefaultCellStyle.WrapMode = DataGridViewTriState.False;
             grid.ColumnHeadersDefaultCellStyle.Font = new Font("Segoe UI", 8.5f, FontStyle.Bold);
-            grid.ColumnHeadersDefaultCellStyle.Padding = new Padding(6, 0, 6, 0);
-            grid.ColumnHeadersHeight = 40;
+            grid.ColumnHeadersDefaultCellStyle.Padding = new Padding(8, 0, 8, 0);
+            grid.ColumnHeadersDefaultCellStyle.WrapMode = DataGridViewTriState.False;
+            grid.ColumnHeadersHeight = 42;
             grid.ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.DisableResizing;
-            grid.RowHeadersDefaultCellStyle.SelectionBackColor = Color.FromArgb(204, 251, 241);
-            grid.RowHeadersDefaultCellStyle.SelectionForeColor = TextPrimary;
             grid.DefaultCellStyle.Font = FontBody;
             grid.DefaultCellStyle.ForeColor = TextPrimary;
-            grid.DefaultCellStyle.Padding = new Padding(6, 2, 6, 2);
+            grid.DefaultCellStyle.Padding = new Padding(8, 2, 8, 2);
             grid.DefaultCellStyle.SelectionBackColor = Color.FromArgb(204, 251, 241);
             grid.DefaultCellStyle.SelectionForeColor = TextPrimary;
-            grid.AlternatingRowsDefaultCellStyle.BackColor = Color.FromArgb(250, 252, 254);
+            grid.AlternatingRowsDefaultCellStyle.BackColor = Color.FromArgb(248, 250, 252);
             grid.RowTemplate.Height = 38;
             grid.RowHeadersVisible = false;
             grid.AllowUserToAddRows = false;
             grid.AllowUserToDeleteRows = false;
+            grid.MultiSelect = false;
             grid.ReadOnly = true;
             grid.SelectionMode = DataGridViewSelectionMode.FullRowSelect;
             grid.AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill;
@@ -126,20 +125,45 @@ namespace AquaBill.WinForms.Forms
                     if (raw == "paid" || raw == "active" || raw == "đã lập hđ")
                     {
                         e.CellStyle.ForeColor = Success;
+                        e.CellStyle.SelectionForeColor = Success;
                         e.CellStyle.Font = FontBold;
                     }
                     else if (raw == "overdue" || raw == "broken" || raw == "inactive" || raw == "cancelled")
                     {
                         e.CellStyle.ForeColor = Danger;
+                        e.CellStyle.SelectionForeColor = Danger;
                         e.CellStyle.Font = FontBold;
                     }
                     else if (raw == "partial" || raw == "issued" || raw == "unpaid" || raw == "chờ lập hđ" || raw == "replaced")
                     {
                         e.CellStyle.ForeColor = Warning;
+                        e.CellStyle.SelectionForeColor = Warning;
                         e.CellStyle.Font = FontBold;
                     }
                 }
             };
+        }
+
+        public class ErpMenuColorTable : ProfessionalColorTable
+        {
+            private static readonly Color HoverFill = Color.FromArgb(240, 253, 250);
+            private static readonly Color SelectFill = Color.FromArgb(204, 251, 241);
+            private static readonly Color TealBorder = Color.FromArgb(15, 118, 110);
+
+            public override Color MenuStripGradientBegin { get { return Surface; } }
+            public override Color MenuStripGradientEnd { get { return Surface; } }
+            public override Color MenuBorder { get { return Border; } }
+            public override Color MenuItemBorder { get { return TealBorder; } }
+            public override Color MenuItemSelected { get { return SelectFill; } }
+            public override Color MenuItemSelectedGradientBegin { get { return HoverFill; } }
+            public override Color MenuItemSelectedGradientEnd { get { return HoverFill; } }
+            public override Color MenuItemPressedGradientBegin { get { return SelectFill; } }
+            public override Color MenuItemPressedGradientEnd { get { return SelectFill; } }
+            public override Color ToolStripDropDownBackground { get { return Surface; } }
+            public override Color ImageMarginGradientBegin { get { return Background; } }
+            public override Color ImageMarginGradientMiddle { get { return Background; } }
+            public override Color ImageMarginGradientEnd { get { return Background; } }
+            public override Color SeparatorDark { get { return Border; } }
         }
 
         public static void StyleModalDialog(Form dlg)
@@ -166,14 +190,6 @@ namespace AquaBill.WinForms.Forms
         public static string CsvEscape(string value)
         {
             string s = value ?? string.Empty;
-            if (s.Length > 0)
-            {
-                char first = s[0];
-                if (first == '=' || first == '+' || first == '-' || first == '@' || first == '\t' || first == '\r')
-                {
-                    s = "'" + s;
-                }
-            }
             if (s.Contains(",") || s.Contains("\"") || s.Contains("\n") || s.Contains("\r"))
             {
                 return "\"" + s.Replace("\"", "\"\"") + "\"";
@@ -213,28 +229,6 @@ namespace AquaBill.WinForms.Forms
             {
                 if (!host.IsDisposed && !host.Disposing) host.UseWaitCursor = false;
             }
-        }
-        public static ToolStripRenderer CreateMenuRenderer()
-        {
-            return new ToolStripProfessionalRenderer(new TealMenuColorTable());
-        }
-
-        private sealed class TealMenuColorTable : ProfessionalColorTable
-        {
-            public override Color MenuStripGradientBegin { get { return Surface; } }
-            public override Color MenuStripGradientEnd { get { return Surface; } }
-            public override Color MenuBorder { get { return Border; } }
-            public override Color MenuItemBorder { get { return Accent; } }
-            public override Color MenuItemSelected { get { return Color.FromArgb(240, 253, 250); } }
-            public override Color MenuItemSelectedGradientBegin { get { return Color.FromArgb(240, 253, 250); } }
-            public override Color MenuItemSelectedGradientEnd { get { return Color.FromArgb(240, 253, 250); } }
-            public override Color MenuItemPressedGradientBegin { get { return Color.FromArgb(204, 251, 241); } }
-            public override Color MenuItemPressedGradientEnd { get { return Color.FromArgb(204, 251, 241); } }
-            public override Color ToolStripDropDownBackground { get { return Surface; } }
-            public override Color ImageMarginGradientBegin { get { return Color.FromArgb(248, 250, 252); } }
-            public override Color ImageMarginGradientMiddle { get { return Color.FromArgb(248, 250, 252); } }
-            public override Color ImageMarginGradientEnd { get { return Color.FromArgb(248, 250, 252); } }
-            public override Color SeparatorDark { get { return Border; } }
         }
     }
 }

@@ -93,9 +93,6 @@ namespace AquaBill.WinForms.Forms
             grid.Columns.Add("Code", "Mã nhóm");
             grid.Columns.Add("Name", "Tên nhóm khách hàng");
             grid.Columns.Add("Desc", "Mô tả áp dụng");
-            grid.Columns["Code"].FillWeight = 60f;
-            grid.Columns["Name"].FillWeight = 135f;
-            grid.Columns["Desc"].FillWeight = 220f;
 
             foreach (CustomerType t in filtered)
             {

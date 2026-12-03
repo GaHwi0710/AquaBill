@@ -41,29 +41,26 @@ namespace AquaBill.WinForms.Forms
             UiTheme.SetPlaceholder(txtSearch, "Tìm mã hóa đơn, khách hàng...");
             txtSearch.TextChanged += delegate { BindGrid(); };
 
-            ErpButton btnCollect = new ErpButton { Text = "Thu nợ hóa đơn chọn", Kind = ErpButtonKind.Primary, Icon = ErpIcon.CreditCard, Location = new Point(260, 10), Width = 166 };
+            ErpButton btnCollect = new ErpButton { Text = "Thu nợ hóa đơn chọn", Kind = ErpButtonKind.Primary, Icon = ErpIcon.CreditCard, Location = new Point(264, 10), Width = 172 };
             btnCollect.Enabled = AuthService.HasRole("admin", "accountant");
             btnCollect.Click += OnCollectClick;
 
-            ErpButton btnPrint = new ErpButton { Text = "In BC công nợ", Kind = ErpButtonKind.Secondary, Icon = ErpIcon.Printer, Location = new Point(434, 10), Width = 132 };
+            ErpButton btnPrint = new ErpButton { Text = "In báo cáo công nợ (Crystal)", Kind = ErpButtonKind.Secondary, Icon = ErpIcon.Printer, Location = new Point(444, 10), Width = 212 };
             btnPrint.Click += delegate
             {
                 try { CrystalReportService.PreviewDebtReport(); }
                 catch (Exception ex) { MessageBox.Show("Lỗi mở báo cáo: " + ex.Message, "AquaBill", MessageBoxButtons.OK, MessageBoxIcon.Error); }
             };
 
-            ErpButton btnExcel = new ErpButton { Text = "Xuất Excel", Kind = ErpButtonKind.Secondary, Icon = ErpIcon.BarChart, Location = new Point(574, 10), Width = 114 };
-            btnExcel.Click += OnExportExcelClick;
-
-            ErpButton btnCsv = new ErpButton { Text = "Xuất CSV", Kind = ErpButtonKind.Secondary, Icon = ErpIcon.Invoice, Location = new Point(696, 10), Width = 96 };
+            ErpButton btnCsv = new ErpButton { Text = "Xuất CSV", Kind = ErpButtonKind.Secondary, Icon = ErpIcon.BarChart, Location = new Point(664, 10), Width = 104 };
             btnCsv.Click += OnExportCsvClick;
 
-            ErpButton btnRefresh = new ErpButton { Text = "Làm mới", Kind = ErpButtonKind.Secondary, Icon = ErpIcon.Refresh, Location = new Point(800, 10), Width = 98 };
+            ErpButton btnRefresh = new ErpButton { Text = "Làm mới", Kind = ErpButtonKind.Secondary, Icon = ErpIcon.Refresh, Location = new Point(776, 10), Width = 104 };
             btnRefresh.Click += delegate { LoadData(); };
 
             lblSummary = new Label { Location = new Point(12, 52), AutoSize = true, Font = UiTheme.FontBold, ForeColor = UiTheme.Danger };
 
-            toolbar.Controls.AddRange(new Control[] { txtSearch, btnCollect, btnPrint, btnExcel, btnCsv, btnRefresh, lblSummary });
+            toolbar.Controls.AddRange(new Control[] { txtSearch, btnCollect, btnPrint, btnCsv, btnRefresh, lblSummary });
 
             grid = new DataGridView();
             UiTheme.StyleGrid(grid);
@@ -92,51 +89,6 @@ namespace AquaBill.WinForms.Forms
                 {
                     MessageBox.Show("Lỗi tải công nợ: " + ex.Message, "AquaBill", MessageBoxButtons.OK, MessageBoxIcon.Error);
                 });
-        }
-
-        private void OnExportExcelClick(object sender, EventArgs e)
-        {
-            if (rows == null || rows.Count == 0)
-            {
-                MessageBox.Show("Không có công nợ để xuất Excel.", "AquaBill", MessageBoxButtons.OK, MessageBoxIcon.Information);
-                return;
-            }
-            using (SaveFileDialog sfd = new SaveFileDialog { Filter = "Excel Workbook (*.xlsx)|*.xlsx", FileName = "AquaBill_CongNo.xlsx" })
-            {
-                if (sfd.ShowDialog() != DialogResult.OK) return;
-                List<DebtRow> snapshot = new List<DebtRow>(rows);
-                string path = sfd.FileName;
-                List<ExcelColumnDef> cols = new List<ExcelColumnDef>
-                {
-                    new ExcelColumnDef("Mã HĐ", ExcelCellFormat.Text, ExcelAlign.Center, false, x => ((DebtRow)x).InvoiceCode),
-                    new ExcelColumnDef("Mã KH", ExcelCellFormat.Text, ExcelAlign.Center, false, x => ((DebtRow)x).CustomerCode),
-                    new ExcelColumnDef("Khách hàng", ExcelCellFormat.Text, ExcelAlign.Left, false, x => ((DebtRow)x).CustomerName),
-                    new ExcelColumnDef("Kỳ", ExcelCellFormat.Text, ExcelAlign.Center, false, x => ((DebtRow)x).Period),
-                    new ExcelColumnDef("Tổng tiền (đ)", ExcelCellFormat.Currency, ExcelAlign.Right, true, x => ((DebtRow)x).TotalAmount),
-                    new ExcelColumnDef("Đã trả (đ)", ExcelCellFormat.Currency, ExcelAlign.Right, true, x => ((DebtRow)x).PaidAmount),
-                    new ExcelColumnDef("Còn nợ (đ)", ExcelCellFormat.Currency, ExcelAlign.Right, true, x => ((DebtRow)x).RemainingAmount),
-                    new ExcelColumnDef("Hạn TT", ExcelCellFormat.Date, ExcelAlign.Center, false, x => ((DebtRow)x).DueDate.HasValue ? (object)((DebtRow)x).DueDate.Value : null),
-                    new ExcelColumnDef("Trạng thái", ExcelCellFormat.Text, ExcelAlign.Center, false, x => ((DebtRow)x).Status),
-                    new ExcelColumnDef("Quá hạn (ngày)", ExcelCellFormat.Integer, ExcelAlign.Right, false, x => ((DebtRow)x).OverdueDays)
-                };
-
-                UiTheme.RunAsync(
-                    this,
-                    delegate
-                    {
-                        ExcelService.ExportWorkbook(path, "BÁO CÁO CÔNG NỢ KHÁCH HÀNG",
-                            string.Format("Ngày xuất: {0:dd/MM/yyyy HH:mm} | Tổng hóa đơn nợ: {1}", DateTime.Now, snapshot.Count), cols, snapshot);
-                        return true;
-                    },
-                    delegate
-                    {
-                        MessageBox.Show("Đã xuất file Excel công nợ (.xlsx) thành công!\n" + path, "AquaBill", MessageBoxButtons.OK, MessageBoxIcon.Information);
-                    },
-                    delegate(Exception ex)
-                    {
-                        MessageBox.Show(ex.Message, "Lỗi xuất Excel", MessageBoxButtons.OK, MessageBoxIcon.Error);
-                    });
-            }
         }
 
         private void OnExportCsvClick(object sender, EventArgs e)
@@ -190,16 +142,10 @@ namespace AquaBill.WinForms.Forms
             grid.Columns.Add("Due", "Hạn TT");
             grid.Columns.Add("Status", "Trạng thái");
             grid.Columns.Add("Overdue", "Quá hạn (ngày)");
-
-            grid.Columns["Code"].FillWeight = 100f;
-            grid.Columns["Cust"].FillWeight = 145f;
-            grid.Columns["Period"].FillWeight = 62f;
-            grid.Columns["Total"].FillWeight = 90f;
-            grid.Columns["Paid"].FillWeight = 85f;
-            grid.Columns["Remain"].FillWeight = 90f;
-            grid.Columns["Due"].FillWeight = 82f;
-            grid.Columns["Status"].FillWeight = 72f;
-            grid.Columns["Overdue"].FillWeight = 82f;
+            grid.Columns["Code"].FillWeight = 95f;
+            grid.Columns["Cust"].FillWeight = 155f;
+            grid.Columns["Period"].FillWeight = 65f;
+            grid.Columns["Overdue"].FillWeight = 85f;
 
             grid.Columns["Total"].DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleRight;
             grid.Columns["Paid"].DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleRight;

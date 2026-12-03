@@ -67,12 +67,6 @@ namespace AquaBill.WinForms.Services
             }
         }
 
-        private static void LogCurrentActor(string action, string entityType, int? entityId)
-        {
-            string actor = AuthService.CurrentUser != null ? AuthService.CurrentUser.FullName : "Hệ thống";
-            LogActivity(actor, action, entityType, entityId);
-        }
-
         public static bool IsConnectionStringEncrypted()
         {
             try
@@ -157,7 +151,6 @@ namespace AquaBill.WinForms.Services
                     new SqlParameter("@n", model.Name.Trim()),
                     new SqlParameter("@d", string.IsNullOrWhiteSpace(model.Description) ? (object)DBNull.Value : model.Description.Trim()));
             }
-            LogCurrentActor((model.Id <= 0 ? "Thêm nhóm khách hàng " : "Cập nhật nhóm khách hàng ") + model.Name.Trim(), "customer_type", model.Id > 0 ? (int?)model.Id : null);
         }
 
         public static List<Customer> GetCustomers()
@@ -318,7 +311,6 @@ namespace AquaBill.WinForms.Services
                     new SqlParameter("@status", model.Status ?? "active"),
                     new SqlParameter("@note", string.IsNullOrWhiteSpace(model.Note) ? (object)DBNull.Value : model.Note.Trim()));
             }
-            LogCurrentActor(model.Id <= 0 ? "Thêm đồng hồ nước cho KH #" + model.CustomerId : "Cập nhật đồng hồ nước #" + model.Id, "water_meter", model.Id > 0 ? (int?)model.Id : null);
         }
 
         public static void ReplaceWaterMeter(int oldMeterId, string newCode, string newSerial, decimal oldFinalReading, decimal newInitialReading, string reason, int? userId)
@@ -753,7 +745,6 @@ namespace AquaBill.WinForms.Services
                     }
 
                     tx.Commit();
-                    LogCurrentActor("Tạo biểu giá bậc thang #" + newId, "tariff", newId);
                     return newId;
                 }
                 catch
@@ -772,7 +763,6 @@ namespace AquaBill.WinForms.Services
             DbHelper.ExecuteNonQuery("UPDATE dbo.water_tariffs SET status = @status WHERE id = @id",
                 new SqlParameter("@id", id),
                 new SqlParameter("@status", nextStatus));
-            LogCurrentActor((nextStatus == "active" ? "Kích hoạt biểu giá #" : "Ngừng áp dụng biểu giá #") + id, "tariff", id);
         }
 
         public static List<Invoice> GetInvoices()
@@ -1335,7 +1325,6 @@ namespace AquaBill.WinForms.Services
                 new SqlParameter("@name", fullName.Trim()),
                 new SqlParameter("@email", string.IsNullOrWhiteSpace(email) ? (object)DBNull.Value : email.Trim()),
                 new SqlParameter("@rid", roleId));
-            LogCurrentActor("Tạo tài khoản " + username.Trim() + " (" + fullName.Trim() + ")", "user", null);
         }
 
         public static void UpdateUser(int id, string fullName, string email, int roleId, string status)
@@ -1356,7 +1345,6 @@ namespace AquaBill.WinForms.Services
                 new SqlParameter("@email", string.IsNullOrWhiteSpace(email) ? (object)DBNull.Value : email.Trim()),
                 new SqlParameter("@rid", roleId),
                 new SqlParameter("@status", status));
-            LogCurrentActor("Cập nhật tài khoản #" + id + " (" + fullName.Trim() + ")", "user", id);
         }
 
         public static void ResetUserPassword(int id, string newPassword)

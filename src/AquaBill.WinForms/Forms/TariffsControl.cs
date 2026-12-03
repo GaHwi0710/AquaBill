@@ -106,8 +106,7 @@ namespace AquaBill.WinForms.Forms
                     grid.Columns.Add("Tiers", "Chi tiết bậc giá");
                     grid.Columns.Add("Fees", "VAT / BVMT");
                     grid.Columns.Add("Status", "Trạng thái");
-
-                    grid.Columns["Code"].FillWeight = 85f;
+                    grid.Columns["Code"].FillWeight = 80f;
                     grid.Columns["Name"].FillWeight = 135f;
                     grid.Columns["Type"].FillWeight = 110f;
                     grid.Columns["Tiers"].FillWeight = 230f;

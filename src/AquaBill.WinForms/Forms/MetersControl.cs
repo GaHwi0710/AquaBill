@@ -106,13 +106,10 @@ namespace AquaBill.WinForms.Forms
             grid.Columns.Add("Last", "Chỉ số mới nhất");
             grid.Columns.Add("Status", "Trạng thái");
             grid.Columns.Add("Note", "Ghi chú");
-            grid.Columns["Code"].FillWeight = 78f;
+            grid.Columns["Code"].FillWeight = 75f;
             grid.Columns["Serial"].FillWeight = 105f;
-            grid.Columns["Customer"].FillWeight = 140f;
-            grid.Columns["Init"].FillWeight = 75f;
-            grid.Columns["Last"].FillWeight = 85f;
-            grid.Columns["Status"].FillWeight = 70f;
-            grid.Columns["Note"].FillWeight = 135f;
+            grid.Columns["Customer"].FillWeight = 145f;
+            grid.Columns["Note"].FillWeight = 155f;
             grid.Columns["Init"].DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleRight;
             grid.Columns["Last"].DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleRight;
 

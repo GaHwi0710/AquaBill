@@ -208,7 +208,8 @@ namespace AquaBill.WinForms.Forms
                 BackColor = UiTheme.Surface,
                 ForeColor = UiTheme.TextPrimary,
                 Font = new Font("Segoe UI", 8.8f),
-                ItemHeight = 26
+                ItemHeight = 26,
+                SelectionMode = SelectionMode.None
             };
             rightActCard.Controls.Add(activityList);
             rightActCard.Controls.Add(lblAct);
