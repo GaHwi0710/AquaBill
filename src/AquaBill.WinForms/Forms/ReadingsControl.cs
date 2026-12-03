@@ -1,194 +1,215 @@
-using System;
-using System.Collections.Generic;
-using System.Drawing;
-using System.Linq;
-using System.Windows.Forms;
-using AquaBill.WinForms.Components;
-using AquaBill.WinForms.Models;
-using AquaBill.WinForms.Services;
-
-namespace AquaBill.WinForms.Forms
-{
-    public class ReadingsControl : UserControl
-    {
-        private DataGridView grid;
-        private TextBox txtSearch;
-        private ComboBox cboInvoiceFilter;
-        private List<MeterReading> allReadings = new List<MeterReading>();
-
-        public ReadingsControl()
-        {
-            BackColor = UiTheme.Background;
-            DoubleBuffered = true;
-            BuildUi();
-            LoadData();
-        }
-
-        private void BuildUi()
-        {
-            ScreenHeader header = new ScreenHeader(
-                "AquaBill  /  Nghiệp vụ  /  Ghi chỉ số nước",
-                "Ghi nhận chỉ số nước",
-                "Ghi chỉ số theo kỳ, hỗ trợ quay vòng / thay thế đồng hồ và kiểm tra chống ghi trùng kỳ.");
-
-            ErpCard toolbar = new ErpCard { Dock = DockStyle.Top, Height = 56, Padding = new Padding(12, 10, 12, 10) };
-            Panel spacer = new Panel { Dock = DockStyle.Top, Height = 10, BackColor = UiTheme.Background };
-
-            txtSearch = new TextBox { Width = 230, Location = new Point(12, 15), Font = UiTheme.FontBody, BorderStyle = BorderStyle.FixedSingle };
-            UiTheme.SetPlaceholder(txtSearch, "Tìm mã đồng hồ, khách hàng...");
-            txtSearch.TextChanged += delegate { BindGrid(); };
-
-            cboInvoiceFilter = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Location = new Point(252, 14), Width = 148, Font = UiTheme.FontBody };
-            cboInvoiceFilter.Items.AddRange(new object[] { "Mọi trạng thái HĐ", "Chờ lập HĐ", "Đã lập HĐ" });
-            cboInvoiceFilter.SelectedIndex = 0;
-            cboInvoiceFilter.SelectedIndexChanged += delegate { BindGrid(); };
-
-            ErpButton btnAdd = new ErpButton { Text = "Ghi chỉ số mới", Kind = ErpButtonKind.Primary, Icon = ErpIcon.Plus, Location = new Point(412, 10), Width = 144 };
-            btnAdd.Enabled = AuthService.HasRole("admin", "staff", "reader");
-            btnAdd.Click += delegate { OpenRecordDialog(); };
-
-            ErpButton btnDelete = new ErpButton { Text = "Xóa bản ghi", Kind = ErpButtonKind.Danger, Icon = ErpIcon.Trash, Location = new Point(564, 10), Width = 122 };
-            btnDelete.Enabled = AuthService.HasRole("admin", "staff", "reader");
-            btnDelete.Click += OnDeleteClick;
-
-            ErpButton btnRefresh = new ErpButton { Text = "Làm mới", Kind = ErpButtonKind.Secondary, Icon = ErpIcon.Refresh, Location = new Point(694, 10), Width = 106 };
-            btnRefresh.Click += delegate { LoadData(); };
-
-            toolbar.Controls.AddRange(new Control[] { txtSearch, cboInvoiceFilter, btnAdd, btnDelete, btnRefresh });
-
-            grid = new DataGridView();
-            UiTheme.StyleGrid(grid);
-            ErpCard gridCard = UiTheme.WrapGridInCard(grid);
-
-            Controls.Add(gridCard);
-            Controls.Add(spacer);
-            Controls.Add(toolbar);
-            Controls.Add(header);
-        }
-
-        private void LoadData()
-        {
-            try
-            {
-                allReadings = AppRepositories.GetReadings();
-                BindGrid();
-            }
-            catch (Exception ex)
-            {
-                MessageBox.Show("Lỗi tải danh sách chỉ số: " + ex.Message, "AquaBill", MessageBoxButtons.OK, MessageBoxIcon.Error);
-            }
-        }
-
-        private void BindGrid()
-        {
-            string q = (txtSearch.Text ?? string.Empty).Trim().ToLowerInvariant();
-            int fIdx = cboInvoiceFilter.SelectedIndex;
-            List<MeterReading> filtered = allReadings.Where(r =>
-                (string.IsNullOrEmpty(q) || r.MeterCode.ToLowerInvariant().Contains(q) || r.CustomerName.ToLowerInvariant().Contains(q)) &&
-                (fIdx <= 0 || (fIdx == 1 && !r.Invoiced) || (fIdx == 2 && r.Invoiced))
-            ).ToList();
-
-            grid.Rows.Clear();
-            grid.Columns.Clear();
-            grid.Columns.Add("Id", "ID");
-            grid.Columns["Id"].Visible = false;
-            grid.Columns.Add("Period", "Kỳ ghi");
-            grid.Columns.Add("Meter", "Mã ĐH");
-            grid.Columns.Add("Customer", "Khách hàng");
-            grid.Columns.Add("Prev", "Đầu kỳ");
-            grid.Columns.Add("Curr", "Cuối kỳ");
-            grid.Columns.Add("Cons", "Tiêu thụ (m³)");
-            grid.Columns.Add("Type", "Loại ghi");
-            grid.Columns.Add("Invoiced", "Hóa đơn");
-
-            grid.Columns["Prev"].DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleRight;
-            grid.Columns["Curr"].DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleRight;
-            grid.Columns["Cons"].DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleRight;
-
-            foreach (MeterReading r in filtered)
-            {
-                grid.Rows.Add(r.Id, r.Period, r.MeterCode, r.CustomerName, r.PreviousReading, r.CurrentReading, r.Consumption, r.ReadingType, r.Invoiced ? "Đã lập HĐ" : "Chờ lập HĐ");
-            }
-        }
-
-        private void OnDeleteClick(object sender, EventArgs e)
-        {
-            if (grid.SelectedRows.Count == 0) { MessageBox.Show("Vui lòng chọn bản ghi chỉ số cần xóa.", "AquaBill"); return; }
-            int id = Convert.ToInt32(grid.SelectedRows[0].Cells["Id"].Value);
-            if (MessageBox.Show("Xác nhận xóa bản ghi chỉ số này?", "Xác nhận", MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes) return;
-            try
-            {
-                AppRepositories.DeleteReading(id);
-                MessageBox.Show("Đã xóa bản ghi chỉ số thành công.", "AquaBill", MessageBoxButtons.OK, MessageBoxIcon.Information);
-                LoadData();
-            }
-            catch (Exception ex) { MessageBox.Show(ex.Message, "Không thể xóa", MessageBoxButtons.OK, MessageBoxIcon.Warning); }
-        }
-
-        private void OpenRecordDialog()
-        {
-            List<WaterMeter> meters = AppRepositories.GetWaterMeters().Where(m => m.Status == "active").ToList();
-            List<string> periods = AppRepositories.GetBillingPeriodCodes();
-
-            using (Form dlg = new Form())
-            {
-                dlg.Text = "Ghi nhận chỉ số nước theo kỳ";
-                dlg.Width = 460;
-                dlg.Height = 360;
-                UiTheme.StyleModalDialog(dlg);
-
-                Label l1 = new Label { Text = "Kỳ ghi (MM/yyyy)", Location = new Point(20, 24), AutoSize = true, Font = UiTheme.FontBold };
-                ComboBox cboPeriod = new ComboBox { Location = new Point(170, 20), Width = 246 };
-                cboPeriod.Items.AddRange(periods.ToArray());
-                cboPeriod.Text = periods[0];
-
-                Label l2 = new Label { Text = "Đồng hồ nước *", Location = new Point(20, 64), AutoSize = true, Font = UiTheme.FontBold };
-                ComboBox cboMeter = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Location = new Point(170, 60), Width = 246, DataSource = meters, DisplayMember = "MeterCode", ValueMember = "Id" };
-
-                Label l3 = new Label { Text = "Chỉ số đầu kỳ", Location = new Point(20, 104), AutoSize = true, Font = UiTheme.FontBold };
-                NumericUpDown numPrev = new NumericUpDown { Location = new Point(170, 100), Width = 246, Maximum = 999999 };
-
-                Label l4 = new Label { Text = "Chỉ số cuối kỳ", Location = new Point(20, 144), AutoSize = true, Font = UiTheme.FontBold };
-                NumericUpDown numCurr = new NumericUpDown { Location = new Point(170, 140), Width = 246, Maximum = 999999 };
-
-                Label l5 = new Label { Text = "Loại ghi chỉ số", Location = new Point(20, 184), AutoSize = true, Font = UiTheme.FontBold };
-                ComboBox cboType = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Location = new Point(170, 180), Width = 246 };
-                cboType.Items.AddRange(new object[] { "normal", "rollover", "replacement", "broken_estimate" });
-                cboType.SelectedIndex = 0;
-
-                Label l6 = new Label { Text = "Ngưỡng quay vòng", Location = new Point(20, 224), AutoSize = true, Font = UiTheme.FontBold };
-                NumericUpDown numMax = new NumericUpDown { Location = new Point(170, 220), Width = 246, Maximum = 999999, Value = 10000 };
-
-                cboMeter.SelectedIndexChanged += delegate
-                {
-                    WaterMeter m = cboMeter.SelectedItem as WaterMeter;
-                    if (m != null) { numPrev.Value = m.LastReading; numCurr.Value = m.LastReading; }
-                };
-                if (meters.Count > 0) { numPrev.Value = meters[0].LastReading; numCurr.Value = meters[0].LastReading; }
-
-                ErpButton btnSave = new ErpButton { Text = "Lưu chỉ số", Kind = ErpButtonKind.Primary, Location = new Point(286, 268), Width = 130 };
-                btnSave.Click += delegate
-                {
-                    try
-                    {
-                        string rType = Convert.ToString(cboType.SelectedItem);
-                        decimal? maxScale = rType == "rollover" ? (decimal?)numMax.Value : null;
-                        int? uid = AuthService.CurrentUser != null ? (int?)AuthService.CurrentUser.Id : null;
-                        AppRepositories.RecordReading(cboPeriod.Text, Convert.ToInt32(cboMeter.SelectedValue),
-                            numPrev.Value, numCurr.Value, rType, maxScale, DateTime.Today, uid, "");
-                        dlg.DialogResult = DialogResult.OK;
-                        dlg.Close();
-                    }
-                    catch (Exception ex) { MessageBox.Show(ex.Message, "Lỗi nhập chỉ số"); }
-                };
-
-                dlg.Controls.AddRange(new Control[] { l1, cboPeriod, l2, cboMeter, l3, numPrev, l4, numCurr, l5, cboType, l6, numMax, btnSave });
-                if (dlg.ShowDialog() == DialogResult.OK)
-                {
-                    MessageBox.Show("Đã ghi nhận chỉ số thành công.", "AquaBill", MessageBoxButtons.OK, MessageBoxIcon.Information);
-                    LoadData();
-                }
-            }
-        }
-    }
-}
+using System;
+using System.Collections.Generic;
+using System.Drawing;
+using System.Linq;
+using System.Windows.Forms;
+using AquaBill.WinForms.Components;
+using AquaBill.WinForms.Models;
+using AquaBill.WinForms.Services;
+
+namespace AquaBill.WinForms.Forms
+{
+    public class ReadingsControl : UserControl
+    {
+        private DataGridView grid;
+        private TextBox txtSearch;
+        private ComboBox cboInvoiceFilter;
+        private List<MeterReading> allReadings = new List<MeterReading>();
+
+        public ReadingsControl()
+        {
+            BackColor = UiTheme.Background;
+            DoubleBuffered = true;
+            BuildUi();
+            LoadData();
+        }
+
+        private void BuildUi()
+        {
+            ScreenHeader header = new ScreenHeader(
+                "AquaBill  /  Nghiệp vụ  /  Ghi chỉ số nước",
+                "Ghi nhận chỉ số nước",
+                "Ghi chỉ số theo kỳ, hỗ trợ quay vòng / thay thế đồng hồ và kiểm tra chống ghi trùng kỳ.");
+
+            ErpCard toolbar = new ErpCard { Dock = DockStyle.Top, Height = 56, Padding = new Padding(12, 10, 12, 10) };
+            Panel spacer = new Panel { Dock = DockStyle.Top, Height = 10, BackColor = UiTheme.Background };
+
+            txtSearch = new TextBox { Width = 230, Location = new Point(12, 15), Font = UiTheme.FontBody, BorderStyle = BorderStyle.FixedSingle };
+            UiTheme.SetPlaceholder(txtSearch, "Tìm mã đồng hồ, khách hàng...");
+            txtSearch.TextChanged += delegate { BindGrid(); };
+
+            cboInvoiceFilter = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Location = new Point(252, 14), Width = 148, Font = UiTheme.FontBody };
+            cboInvoiceFilter.Items.AddRange(new object[] { "Mọi trạng thái HĐ", "Chờ lập HĐ", "Đã lập HĐ" });
+            cboInvoiceFilter.SelectedIndex = 0;
+            cboInvoiceFilter.SelectedIndexChanged += delegate { BindGrid(); };
+
+            ErpButton btnAdd = new ErpButton { Text = "Ghi chỉ số mới", Kind = ErpButtonKind.Primary, Icon = ErpIcon.Plus, Location = new Point(412, 10), Width = 144 };
+            btnAdd.Enabled = AuthService.HasRole("admin", "staff", "reader");
+            btnAdd.Click += delegate { OpenRecordDialog(); };
+
+            ErpButton btnDelete = new ErpButton { Text = "Xóa bản ghi", Kind = ErpButtonKind.Danger, Icon = ErpIcon.Trash, Location = new Point(564, 10), Width = 122 };
+            btnDelete.Enabled = AuthService.HasRole("admin", "staff", "reader");
+            btnDelete.Click += OnDeleteClick;
+
+            ErpButton btnRefresh = new ErpButton { Text = "Làm mới", Kind = ErpButtonKind.Secondary, Icon = ErpIcon.Refresh, Location = new Point(694, 10), Width = 106 };
+            btnRefresh.Click += delegate { LoadData(); };
+
+            toolbar.Controls.AddRange(new Control[] { txtSearch, cboInvoiceFilter, btnAdd, btnDelete, btnRefresh });
+
+            grid = new DataGridView();
+            UiTheme.StyleGrid(grid);
+            ErpCard gridCard = UiTheme.WrapGridInCard(grid);
+
+            Controls.Add(gridCard);
+            Controls.Add(spacer);
+            Controls.Add(toolbar);
+            Controls.Add(header);
+        }
+
+        private void LoadData()
+        {
+            try
+            {
+                allReadings = AppRepositories.GetReadings();
+                BindGrid();
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show("Lỗi tải danh sách chỉ số: " + ex.Message, "AquaBill", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
+        }
+
+        private void BindGrid()
+        {
+            string q = (txtSearch.Text ?? string.Empty).Trim().ToLowerInvariant();
+            int fIdx = cboInvoiceFilter.SelectedIndex;
+            List<MeterReading> filtered = allReadings.Where(r =>
+                (string.IsNullOrEmpty(q) || r.MeterCode.ToLowerInvariant().Contains(q) || r.CustomerName.ToLowerInvariant().Contains(q)) &&
+                (fIdx <= 0 || (fIdx == 1 && !r.Invoiced) || (fIdx == 2 && r.Invoiced))
+            ).ToList();
+
+            grid.Rows.Clear();
+            grid.Columns.Clear();
+            grid.Columns.Add("Id", "ID");
+            grid.Columns["Id"].Visible = false;
+            grid.Columns.Add("Period", "Kỳ ghi");
+            grid.Columns.Add("Meter", "Mã ĐH");
+            grid.Columns.Add("Customer", "Khách hàng");
+            grid.Columns.Add("Prev", "Đầu kỳ");
+            grid.Columns.Add("Curr", "Cuối kỳ");
+            grid.Columns.Add("Cons", "Tiêu thụ (m³)");
+            grid.Columns.Add("Type", "Loại ghi");
+            grid.Columns.Add("Invoiced", "Hóa đơn");
+
+            grid.Columns["Prev"].DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleRight;
+            grid.Columns["Curr"].DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleRight;
+            grid.Columns["Cons"].DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleRight;
+
+            foreach (MeterReading r in filtered)
+            {
+                grid.Rows.Add(r.Id, r.Period, r.MeterCode, r.CustomerName, r.PreviousReading, r.CurrentReading, r.Consumption, r.ReadingType, r.Invoiced ? "Đã lập HĐ" : "Chờ lập HĐ");
+            }
+        }
+
+        private void OnDeleteClick(object sender, EventArgs e)
+        {
+            if (grid.SelectedRows.Count == 0) { MessageBox.Show("Vui lòng chọn bản ghi chỉ số cần xóa.", "AquaBill"); return; }
+            int id = Convert.ToInt32(grid.SelectedRows[0].Cells["Id"].Value);
+            if (MessageBox.Show("Xác nhận xóa bản ghi chỉ số này?", "Xác nhận", MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes) return;
+            try
+            {
+                AppRepositories.DeleteReading(id);
+                MessageBox.Show("Đã xóa bản ghi chỉ số thành công.", "AquaBill", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                LoadData();
+            }
+            catch (Exception ex) { MessageBox.Show(ex.Message, "Không thể xóa", MessageBoxButtons.OK, MessageBoxIcon.Warning); }
+        }
+
+        private void OpenRecordDialog()
+        {
+            List<WaterMeter> meters;
+            List<string> periods;
+            try
+            {
+                meters = AppRepositories.GetWaterMeters().Where(m => m.Status == "active").ToList();
+                periods = AppRepositories.GetBillingPeriodCodes();
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show("Lỗi tải dữ liệu ghi chỉ số: " + ex.Message, "AquaBill", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                return;
+            }
+
+            if (meters.Count == 0)
+            {
+                MessageBox.Show("Hiện chưa có đồng hồ nước nào đang hoạt động (active) để ghi chỉ số.", "AquaBill", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                return;
+            }
+
+            using (Form dlg = new Form())
+            {
+                dlg.Text = "Ghi nhận chỉ số nước theo kỳ";
+                dlg.Width = 460;
+                dlg.Height = 360;
+                UiTheme.StyleModalDialog(dlg);
+
+                Label l1 = new Label { Text = "Kỳ ghi (MM/yyyy)", Location = new Point(20, 24), AutoSize = true, Font = UiTheme.FontBold };
+                ComboBox cboPeriod = new ComboBox { Location = new Point(170, 20), Width = 246 };
+                cboPeriod.Items.AddRange(periods.ToArray());
+                cboPeriod.Text = periods[0];
+
+                Label l2 = new Label { Text = "Đồng hồ nước *", Location = new Point(20, 64), AutoSize = true, Font = UiTheme.FontBold };
+                ComboBox cboMeter = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Location = new Point(170, 60), Width = 246, DataSource = meters, DisplayMember = "MeterCode", ValueMember = "Id" };
+
+                Label l3 = new Label { Text = "Chỉ số đầu kỳ", Location = new Point(20, 104), AutoSize = true, Font = UiTheme.FontBold };
+                NumericUpDown numPrev = new NumericUpDown { Location = new Point(170, 100), Width = 246, Maximum = 999999, DecimalPlaces = 2 };
+
+                Label l4 = new Label { Text = "Chỉ số cuối kỳ", Location = new Point(20, 144), AutoSize = true, Font = UiTheme.FontBold };
+                NumericUpDown numCurr = new NumericUpDown { Location = new Point(170, 140), Width = 246, Maximum = 999999, DecimalPlaces = 2 };
+
+                Label l5 = new Label { Text = "Loại ghi chỉ số", Location = new Point(20, 184), AutoSize = true, Font = UiTheme.FontBold };
+                ComboBox cboType = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Location = new Point(170, 180), Width = 246 };
+                cboType.Items.AddRange(new object[] { "normal", "rollover", "replacement", "broken_estimate" });
+                cboType.SelectedIndex = 0;
+
+                Label l6 = new Label { Text = "Ngưỡng quay vòng", Location = new Point(20, 224), AutoSize = true, Font = UiTheme.FontBold };
+                NumericUpDown numMax = new NumericUpDown { Location = new Point(170, 220), Width = 246, Maximum = 999999, DecimalPlaces = 2, Value = 10000 };
+
+                cboMeter.SelectedIndexChanged += delegate
+                {
+                    WaterMeter m = cboMeter.SelectedItem as WaterMeter;
+                    if (m != null) { numPrev.Value = m.LastReading; numCurr.Value = m.LastReading; }
+                };
+                if (meters.Count > 0) { numPrev.Value = meters[0].LastReading; numCurr.Value = meters[0].LastReading; }
+
+                ErpButton btnSave = new ErpButton { Text = "Lưu chỉ số", Kind = ErpButtonKind.Primary, Location = new Point(286, 268), Width = 130 };
+                btnSave.Click += delegate
+                {
+                    if (cboMeter.SelectedValue == null)
+                    {
+                        MessageBox.Show("Vui lòng chọn đồng hồ nước.", "Lỗi nhập liệu");
+                        return;
+                    }
+                    try
+                    {
+                        string rType = Convert.ToString(cboType.SelectedItem);
+                        decimal? maxScale = rType == "rollover" ? (decimal?)numMax.Value : null;
+                        int? uid = AuthService.CurrentUser != null ? (int?)AuthService.CurrentUser.Id : null;
+                        AppRepositories.RecordReading(cboPeriod.Text, Convert.ToInt32(cboMeter.SelectedValue),
+                            numPrev.Value, numCurr.Value, rType, maxScale, DateTime.Today, uid, "");
+                        dlg.DialogResult = DialogResult.OK;
+                        dlg.Close();
+                    }
+                    catch (Exception ex) { MessageBox.Show(ex.Message, "Lỗi nhập chỉ số"); }
+                };
+
+                dlg.Controls.AddRange(new Control[] { l1, cboPeriod, l2, cboMeter, l3, numPrev, l4, numCurr, l5, cboType, l6, numMax, btnSave });
+                if (dlg.ShowDialog() == DialogResult.OK)
+                {
+                    MessageBox.Show("Đã ghi nhận chỉ số thành công.", "AquaBill", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    LoadData();
+                }
+            }
+        }
+    }
+}
