@@ -42,7 +42,7 @@ namespace AquaBill.WinForms.Forms
         {
 
             menuStripMain = new MenuStrip();
-            menuStripMain.Renderer = new ToolStripProfessionalRenderer(new UiTheme.ErpMenuColorTable());
+            menuStripMain.Renderer = UiTheme.CreateMenuRenderer();
             menuStripMain.BackColor = UiTheme.Surface;
             menuStripMain.ForeColor = UiTheme.TextPrimary;
             menuStripMain.Font = new Font("Segoe UI", 9f);

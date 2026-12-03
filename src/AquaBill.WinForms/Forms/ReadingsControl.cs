@@ -34,27 +34,34 @@ namespace AquaBill.WinForms.Forms
             ErpCard toolbar = new ErpCard { Dock = DockStyle.Top, Height = 56, Padding = new Padding(12, 10, 12, 10) };
             Panel spacer = new Panel { Dock = DockStyle.Top, Height = 10, BackColor = UiTheme.Background };
 
-            txtSearch = new TextBox { Width = 230, Location = new Point(12, 15), Font = UiTheme.FontBody, BorderStyle = BorderStyle.FixedSingle };
+            txtSearch = new TextBox { Width = 175, Location = new Point(12, 15), Font = UiTheme.FontBody, BorderStyle = BorderStyle.FixedSingle };
             UiTheme.SetPlaceholder(txtSearch, "Tìm mã đồng hồ, khách hàng...");
             txtSearch.TextChanged += delegate { BindGrid(); };
 
-            cboInvoiceFilter = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Location = new Point(252, 14), Width = 148, Font = UiTheme.FontBody };
-            cboInvoiceFilter.Items.AddRange(new object[] { "Mọi trạng thái HĐ", "Chờ lập HĐ", "Đã lập HĐ" });
+            cboInvoiceFilter = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Location = new Point(195, 14), Width = 128, Font = UiTheme.FontBody };
+            cboInvoiceFilter.Items.AddRange(new object[] { "Mọi trạng thái", "Chờ lập HĐ", "Đã lập HĐ" });
             cboInvoiceFilter.SelectedIndex = 0;
             cboInvoiceFilter.SelectedIndexChanged += delegate { BindGrid(); };
 
-            ErpButton btnAdd = new ErpButton { Text = "Ghi chỉ số mới", Kind = ErpButtonKind.Primary, Icon = ErpIcon.Plus, Location = new Point(412, 10), Width = 144 };
+            ErpButton btnAdd = new ErpButton { Text = "Ghi chỉ số", Kind = ErpButtonKind.Primary, Icon = ErpIcon.Plus, Location = new Point(331, 10), Width = 112 };
             btnAdd.Enabled = AuthService.HasRole("admin", "staff", "reader");
             btnAdd.Click += delegate { OpenRecordDialog(); };
 
-            ErpButton btnDelete = new ErpButton { Text = "Xóa bản ghi", Kind = ErpButtonKind.Danger, Icon = ErpIcon.Trash, Location = new Point(564, 10), Width = 122 };
+            ErpButton btnDelete = new ErpButton { Text = "Xóa", Kind = ErpButtonKind.Danger, Icon = ErpIcon.Trash, Location = new Point(451, 10), Width = 78 };
             btnDelete.Enabled = AuthService.HasRole("admin", "staff", "reader");
             btnDelete.Click += OnDeleteClick;
 
-            ErpButton btnRefresh = new ErpButton { Text = "Làm mới", Kind = ErpButtonKind.Secondary, Icon = ErpIcon.Refresh, Location = new Point(694, 10), Width = 106 };
+            ErpButton btnImport = new ErpButton { Text = "Nhập Excel", Kind = ErpButtonKind.Secondary, Icon = ErpIcon.Clipboard, Location = new Point(537, 10), Width = 108 };
+            btnImport.Enabled = AuthService.HasRole("admin", "staff", "reader");
+            btnImport.Click += OnImportExcelClick;
+
+            ErpButton btnExport = new ErpButton { Text = "Xuất Excel", Kind = ErpButtonKind.Secondary, Icon = ErpIcon.BarChart, Location = new Point(653, 10), Width = 108 };
+            btnExport.Click += OnExportExcelClick;
+
+            ErpButton btnRefresh = new ErpButton { Text = "Làm mới", Kind = ErpButtonKind.Secondary, Icon = ErpIcon.Refresh, Location = new Point(769, 10), Width = 98 };
             btnRefresh.Click += delegate { LoadData(); };
 
-            toolbar.Controls.AddRange(new Control[] { txtSearch, cboInvoiceFilter, btnAdd, btnDelete, btnRefresh });
+            toolbar.Controls.AddRange(new Control[] { txtSearch, cboInvoiceFilter, btnAdd, btnDelete, btnImport, btnExport, btnRefresh });
 
             grid = new DataGridView();
             UiTheme.StyleGrid(grid);
@@ -103,6 +110,14 @@ namespace AquaBill.WinForms.Forms
             grid.Columns.Add("Cons", "Tiêu thụ (m³)");
             grid.Columns.Add("Type", "Loại ghi");
             grid.Columns.Add("Invoiced", "Hóa đơn");
+            grid.Columns["Period"].FillWeight = 62f;
+            grid.Columns["Meter"].FillWeight = 74f;
+            grid.Columns["Customer"].FillWeight = 145f;
+            grid.Columns["Prev"].FillWeight = 70f;
+            grid.Columns["Curr"].FillWeight = 70f;
+            grid.Columns["Cons"].FillWeight = 82f;
+            grid.Columns["Type"].FillWeight = 85f;
+            grid.Columns["Invoiced"].FillWeight = 82f;
 
             grid.Columns["Prev"].DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleRight;
             grid.Columns["Curr"].DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleRight;
@@ -212,6 +227,184 @@ namespace AquaBill.WinForms.Forms
                     MessageBox.Show("Đã ghi nhận chỉ số thành công.", "AquaBill", MessageBoxButtons.OK, MessageBoxIcon.Information);
                     LoadData();
                 }
+            }
+        }
+
+        private void OnExportExcelClick(object sender, EventArgs e)
+        {
+            if (allReadings == null || allReadings.Count == 0)
+            {
+                MessageBox.Show("Không có dữ liệu chỉ số để xuất Excel.", "AquaBill");
+                return;
+            }
+            string q = (txtSearch.Text ?? string.Empty).Trim().ToLowerInvariant();
+            int fIdx = cboInvoiceFilter.SelectedIndex;
+            List<MeterReading> snapshot = allReadings.Where(r =>
+                (string.IsNullOrEmpty(q) || r.MeterCode.ToLowerInvariant().Contains(q) || r.CustomerName.ToLowerInvariant().Contains(q)) &&
+                (fIdx <= 0 || (fIdx == 1 && !r.Invoiced) || (fIdx == 2 && r.Invoiced))
+            ).ToList();
+            if (snapshot.Count == 0) { MessageBox.Show("Không có dòng chỉ số phù hợp bộ lọc.", "AquaBill"); return; }
+
+            using (SaveFileDialog sfd = new SaveFileDialog { Filter = "Excel Workbook (*.xlsx)|*.xlsx", FileName = "AquaBill_ChiSoNuoc.xlsx" })
+            {
+                if (sfd.ShowDialog() != DialogResult.OK) return;
+                string path = sfd.FileName;
+                List<ExcelColumnDef> cols = new List<ExcelColumnDef>
+                {
+                    new ExcelColumnDef("Kỳ ghi", ExcelCellFormat.Text, ExcelAlign.Center, false, x => ((MeterReading)x).Period),
+                    new ExcelColumnDef("Mã ĐH", ExcelCellFormat.Text, ExcelAlign.Center, false, x => ((MeterReading)x).MeterCode),
+                    new ExcelColumnDef("Khách hàng", ExcelCellFormat.Text, ExcelAlign.Left, false, x => ((MeterReading)x).CustomerName),
+                    new ExcelColumnDef("Đầu kỳ", ExcelCellFormat.Quantity, ExcelAlign.Right, false, x => ((MeterReading)x).PreviousReading),
+                    new ExcelColumnDef("Cuối kỳ", ExcelCellFormat.Quantity, ExcelAlign.Right, false, x => ((MeterReading)x).CurrentReading),
+                    new ExcelColumnDef("Tiêu thụ (m³)", ExcelCellFormat.Quantity, ExcelAlign.Right, true, x => ((MeterReading)x).Consumption),
+                    new ExcelColumnDef("Loại ghi", ExcelCellFormat.Text, ExcelAlign.Center, false, x => ((MeterReading)x).ReadingType),
+                    new ExcelColumnDef("Ngày ghi", ExcelCellFormat.Date, ExcelAlign.Center, false, x => ((MeterReading)x).ReadingDate),
+                    new ExcelColumnDef("Trạng thái HĐ", ExcelCellFormat.Text, ExcelAlign.Center, false, x => ((MeterReading)x).Invoiced ? "Đã lập HĐ" : "Chờ lập HĐ")
+                };
+
+                UiTheme.RunAsync(
+                    this,
+                    delegate
+                    {
+                        ExcelService.ExportWorkbook(path, "BẢNG KÊ CHỈ SỐ NƯỚC THEO KỲ",
+                            string.Format("Ngày xuất: {0:dd/MM/yyyy HH:mm} | Tổng số bản ghi: {1}", DateTime.Now, snapshot.Count), cols, snapshot);
+                        return true;
+                    },
+                    delegate
+                    {
+                        MessageBox.Show("Đã xuất file Excel chỉ số nước (.xlsx) thành công!\n" + path, "AquaBill", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    },
+                    delegate(Exception ex)
+                    {
+                        MessageBox.Show(ex.Message, "Lỗi xuất Excel", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                    });
+            }
+        }
+
+        private void OnImportExcelClick(object sender, EventArgs e)
+        {
+            using (OpenFileDialog ofd = new OpenFileDialog
+            {
+                Title = "Chọn file Excel (.xlsx, .xls, .csv) bảng chỉ số nước",
+                Filter = "Excel & CSV (*.xlsx;*.xls;*.csv)|*.xlsx;*.xls;*.csv"
+            })
+            {
+                if (ofd.ShowDialog() != DialogResult.OK) return;
+                string filePath = ofd.FileName;
+                UiTheme.RunAsync(
+                    this,
+                    delegate { return ExcelService.PreviewReadingsFromFile(filePath); },
+                    delegate(List<ReadingImportPreviewRow> preview)
+                    {
+                        ShowReadingImportDialog(preview);
+                    },
+                    delegate(Exception ex)
+                    {
+                        MessageBox.Show(ex.Message, "Lỗi đọc file Excel", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    });
+            }
+        }
+
+        private void ShowReadingImportDialog(List<ReadingImportPreviewRow> preview)
+        {
+            int validCount = preview.Count(r => r.IsValid);
+            int errorCount = preview.Count - validCount;
+
+            using (Form dlg = new Form())
+            {
+                dlg.Text = "Xem trước dữ liệu Import Chỉ số nước từ Excel";
+                dlg.Width = 900;
+                dlg.Height = 520;
+                UiTheme.StyleModalDialog(dlg);
+
+                Label lblInfo = new Label
+                {
+                    Location = new Point(16, 14),
+                    AutoSize = true,
+                    Font = UiTheme.FontBold,
+                    ForeColor = errorCount > 0 ? UiTheme.Warning : UiTheme.Primary,
+                    Text = string.Format("Tổng: {0} dòng   |   Hợp lệ: {1}   |   Lỗi/Trùng (sẽ bỏ qua): {2}", preview.Count, validCount, errorCount)
+                };
+
+                DataGridView pvGrid = new DataGridView { Location = new Point(16, 44), Size = new Size(852, 370) };
+                UiTheme.StyleGrid(pvGrid);
+                pvGrid.Columns.Add("Row", "Dòng");
+                pvGrid.Columns.Add("Period", "Kỳ ghi");
+                pvGrid.Columns.Add("Meter", "Mã ĐH");
+                pvGrid.Columns.Add("Prev", "Đầu kỳ");
+                pvGrid.Columns.Add("Curr", "Cuối kỳ");
+                pvGrid.Columns.Add("Cons", "Tiêu thụ (m³)");
+                pvGrid.Columns.Add("Type", "Loại ghi");
+                pvGrid.Columns.Add("Check", "Kết quả kiểm tra");
+                pvGrid.Columns["Row"].FillWeight = 45f;
+                pvGrid.Columns["Period"].FillWeight = 65f;
+                pvGrid.Columns["Meter"].FillWeight = 75f;
+                pvGrid.Columns["Prev"].FillWeight = 70f;
+                pvGrid.Columns["Curr"].FillWeight = 70f;
+                pvGrid.Columns["Cons"].FillWeight = 80f;
+                pvGrid.Columns["Type"].FillWeight = 75f;
+                pvGrid.Columns["Check"].FillWeight = 180f;
+
+                foreach (ReadingImportPreviewRow row in preview)
+                {
+                    int idx = pvGrid.Rows.Add(row.ExcelRowNumber, row.PeriodCode, row.MeterCode, row.PreviousReading, row.CurrentReading,
+                        row.IsValid ? row.Consumption.ToString("0.##") : "-", row.ReadingType, row.IsValid ? "Hợp lệ" : row.ErrorMessage);
+                    pvGrid.Rows[idx].Cells["Check"].Style.ForeColor = row.IsValid ? UiTheme.Success : UiTheme.Danger;
+                }
+
+                ErpButton btnTemplate = new ErpButton { Text = "Tải file mẫu .xlsx", Kind = ErpButtonKind.Secondary, Location = new Point(16, 428), Width = 148 };
+                btnTemplate.Click += delegate
+                {
+                    using (SaveFileDialog sfd = new SaveFileDialog { Filter = "Excel (*.xlsx)|*.xlsx", FileName = "Mau_Nhap_ChiSoNuoc.xlsx" })
+                    {
+                        if (sfd.ShowDialog() != DialogResult.OK) return;
+                        List<ReadingImportPreviewRow> sample = new List<ReadingImportPreviewRow>
+                        {
+                            new ReadingImportPreviewRow { PeriodCode = DateTime.Today.ToString("MM/yyyy"), MeterCode = "DH-1006", PreviousReading = 3890m, CurrentReading = 3925m, ReadingType = "normal", ReadingDate = DateTime.Today, Note = "Ghi từ file Excel" }
+                        };
+                        List<ExcelColumnDef> cols = new List<ExcelColumnDef>
+                        {
+                            new ExcelColumnDef("Kỳ ghi", ExcelCellFormat.Text, ExcelAlign.Center, false, x => ((ReadingImportPreviewRow)x).PeriodCode),
+                            new ExcelColumnDef("Mã ĐH", ExcelCellFormat.Text, ExcelAlign.Center, false, x => ((ReadingImportPreviewRow)x).MeterCode),
+                            new ExcelColumnDef("Đầu kỳ", ExcelCellFormat.Quantity, ExcelAlign.Right, false, x => ((ReadingImportPreviewRow)x).PreviousReading),
+                            new ExcelColumnDef("Cuối kỳ", ExcelCellFormat.Quantity, ExcelAlign.Right, false, x => ((ReadingImportPreviewRow)x).CurrentReading),
+                            new ExcelColumnDef("Loại ghi", ExcelCellFormat.Text, ExcelAlign.Center, false, x => ((ReadingImportPreviewRow)x).ReadingType),
+                            new ExcelColumnDef("Ngày ghi", ExcelCellFormat.Date, ExcelAlign.Center, false, x => ((ReadingImportPreviewRow)x).ReadingDate),
+                            new ExcelColumnDef("Ghi chú", ExcelCellFormat.Text, ExcelAlign.Left, false, x => ((ReadingImportPreviewRow)x).Note)
+                        };
+                        try
+                        {
+                            ExcelService.ExportWorkbook(sfd.FileName, "MẪU NHẬP CHỈ SỐ NƯỚC", "Điền dữ liệu từ dòng 4 trở xuống", cols, sample);
+                            MessageBox.Show("Đã lưu file mẫu thành công!", "AquaBill");
+                        }
+                        catch (Exception ex) { MessageBox.Show(ex.Message, "Lỗi"); }
+                    }
+                };
+
+                ErpButton btnConfirm = new ErpButton { Text = string.Format("Nhập {0} dòng hợp lệ", validCount), Kind = ErpButtonKind.Primary, Location = new Point(678, 428), Width = 190 };
+                btnConfirm.Enabled = validCount > 0;
+                btnConfirm.Click += delegate
+                {
+                    btnConfirm.Enabled = false;
+                    int? uid = AuthService.CurrentUser != null ? (int?)AuthService.CurrentUser.Id : null;
+                    UiTheme.RunAsync(
+                        dlg,
+                        delegate { return ExcelService.ImportReadingsTransactional(preview, uid); },
+                        delegate(int count)
+                        {
+                            MessageBox.Show(string.Format("Đã nhập thành công {0} bản ghi chỉ số vào SQL Server!", count), "AquaBill", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                            dlg.DialogResult = DialogResult.OK;
+                            dlg.Close();
+                        },
+                        delegate(Exception ex)
+                        {
+                            btnConfirm.Enabled = true;
+                            MessageBox.Show("Import thất bại (đã hoàn tác dữ liệu): " + ex.Message, "Lỗi Import", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                        });
+                };
+
+                dlg.Controls.AddRange(new Control[] { lblInfo, pvGrid, btnTemplate, btnConfirm });
+                if (dlg.ShowDialog() == DialogResult.OK) LoadData();
             }
         }
     }
