@@ -237,18 +237,21 @@ namespace AquaBill.WinForms.Reports
         private static void ShowBuiltInTablePreview(string title, DataTable dt, string[] cols, string[] headers)
         {
             int currentRow = 0;
+            int pageNumber = 0;
             using (PrintDocument doc = new PrintDocument())
             {
                 doc.DefaultPageSettings.Landscape = true;
-                doc.BeginPrint += delegate { currentRow = 0; };
+                doc.BeginPrint += delegate { currentRow = 0; pageNumber = 0; };
                 doc.PrintPage += delegate(object sender, PrintPageEventArgs e)
                 {
+                    pageNumber++;
                     Graphics g = e.Graphics;
                     using (Font titleFont = new Font("Segoe UI", 14f, FontStyle.Bold))
                     using (Font boldFont = new Font("Segoe UI", 9.5f, FontStyle.Bold))
                     using (Font bodyFont = new Font("Segoe UI", 9f, FontStyle.Regular))
                     using (Brush dark = new SolidBrush(UiTheme.TextPrimary))
                     using (Brush primary = new SolidBrush(UiTheme.Primary))
+                    using (Brush muted = new SolidBrush(UiTheme.TextSecondary))
                     using (Brush headerFill = new SolidBrush(Color.FromArgb(241, 245, 249)))
                     {
                         float x = 40f;
@@ -272,6 +275,7 @@ namespace AquaBill.WinForms.Reports
                         {
                             if (y + 22f > bottomLimit)
                             {
+                                g.DrawString("Trang " + pageNumber, bodyFont, muted, usableWidth - 20f, e.PageBounds.Height - 36f);
                                 e.HasMorePages = true;
                                 return;
                             }
@@ -288,6 +292,7 @@ namespace AquaBill.WinForms.Reports
                             y += 22f;
                             currentRow++;
                         }
+                        g.DrawString("Trang " + pageNumber, bodyFont, muted, usableWidth - 20f, e.PageBounds.Height - 36f);
                         e.HasMorePages = false;
                     }
                 };

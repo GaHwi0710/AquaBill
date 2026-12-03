@@ -64,15 +64,18 @@ namespace AquaBill.WinForms.Forms
 
         private void LoadData()
         {
-            try
-            {
-                users = AppRepositories.GetUsers();
-                BindGrid();
-            }
-            catch (Exception ex)
-            {
-                MessageBox.Show("Lỗi tải danh sách người dùng: " + ex.Message, "AquaBill", MessageBoxButtons.OK, MessageBoxIcon.Error);
-            }
+            UiTheme.RunAsync(
+                this,
+                delegate { return AppRepositories.GetUsers(); },
+                delegate(List<UserInfo> data)
+                {
+                    users = data;
+                    BindGrid();
+                },
+                delegate(Exception ex)
+                {
+                    MessageBox.Show("Lỗi tải danh sách người dùng: " + ex.Message, "AquaBill", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                });
         }
 
         private void BindGrid()
@@ -92,6 +95,12 @@ namespace AquaBill.WinForms.Forms
             grid.Columns.Add("Role", "Vai trò");
             grid.Columns.Add("Status", "Trạng thái");
             grid.Columns.Add("LastLogin", "Đăng nhập gần nhất");
+            grid.Columns["Username"].FillWeight = 95f;
+            grid.Columns["FullName"].FillWeight = 125f;
+            grid.Columns["Email"].FillWeight = 140f;
+            grid.Columns["Role"].FillWeight = 115f;
+            grid.Columns["Status"].FillWeight = 70f;
+            grid.Columns["LastLogin"].FillWeight = 105f;
 
             foreach (UserInfo u in filtered)
             {

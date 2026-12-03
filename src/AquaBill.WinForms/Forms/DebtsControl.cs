@@ -1,7 +1,9 @@
 using System;
 using System.Collections.Generic;
 using System.Drawing;
+using System.IO;
 using System.Linq;
+using System.Text;
 using System.Windows.Forms;
 using AquaBill.WinForms.Components;
 using AquaBill.WinForms.Models;
@@ -50,12 +52,15 @@ namespace AquaBill.WinForms.Forms
                 catch (Exception ex) { MessageBox.Show("Lỗi mở báo cáo: " + ex.Message, "AquaBill", MessageBoxButtons.OK, MessageBoxIcon.Error); }
             };
 
-            ErpButton btnRefresh = new ErpButton { Text = "Làm mới", Kind = ErpButtonKind.Secondary, Icon = ErpIcon.Refresh, Location = new Point(664, 10), Width = 106 };
+            ErpButton btnCsv = new ErpButton { Text = "Xuất CSV", Kind = ErpButtonKind.Secondary, Icon = ErpIcon.BarChart, Location = new Point(664, 10), Width = 104 };
+            btnCsv.Click += OnExportCsvClick;
+
+            ErpButton btnRefresh = new ErpButton { Text = "Làm mới", Kind = ErpButtonKind.Secondary, Icon = ErpIcon.Refresh, Location = new Point(776, 10), Width = 104 };
             btnRefresh.Click += delegate { LoadData(); };
 
             lblSummary = new Label { Location = new Point(12, 52), AutoSize = true, Font = UiTheme.FontBold, ForeColor = UiTheme.Danger };
 
-            toolbar.Controls.AddRange(new Control[] { txtSearch, btnCollect, btnPrint, btnRefresh, lblSummary });
+            toolbar.Controls.AddRange(new Control[] { txtSearch, btnCollect, btnPrint, btnCsv, btnRefresh, lblSummary });
 
             grid = new DataGridView();
             UiTheme.StyleGrid(grid);
@@ -69,17 +74,51 @@ namespace AquaBill.WinForms.Forms
 
         private void LoadData()
         {
-            try
+            UiTheme.RunAsync(
+                this,
+                delegate { return AppRepositories.GetDebtRows(); },
+                delegate(List<DebtRow> data)
+                {
+                    rows = data;
+                    decimal totalDebt = rows.Sum(r => r.RemainingAmount);
+                    int overdue = rows.Count(r => r.OverdueDays > 0 || r.Status == "overdue");
+                    lblSummary.Text = string.Format("Tổng dư nợ hiện tại: {0:N0} đ   •   {1} hóa đơn đang nợ ({2} hóa đơn quá hạn)", totalDebt, rows.Count, overdue);
+                    BindGrid();
+                },
+                delegate(Exception ex)
+                {
+                    MessageBox.Show("Lỗi tải công nợ: " + ex.Message, "AquaBill", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                });
+        }
+
+        private void OnExportCsvClick(object sender, EventArgs e)
+        {
+            if (rows == null || rows.Count == 0)
             {
-                rows = AppRepositories.GetDebtRows();
-                decimal totalDebt = rows.Sum(r => r.RemainingAmount);
-                int overdue = rows.Count(r => r.OverdueDays > 0 || r.Status == "overdue");
-                lblSummary.Text = string.Format("Tổng dư nợ hiện tại: {0:N0} đ   •   {1} hóa đơn đang nợ ({2} hóa đơn quá hạn)", totalDebt, rows.Count, overdue);
-                BindGrid();
+                MessageBox.Show("Không có công nợ để xuất CSV.", "AquaBill", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                return;
             }
-            catch (Exception ex)
+            using (SaveFileDialog sfd = new SaveFileDialog { Filter = "CSV File (*.csv)|*.csv", FileName = "AquaBill_CongNo.csv" })
             {
-                MessageBox.Show("Lỗi tải công nợ: " + ex.Message, "AquaBill", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                if (sfd.ShowDialog() != DialogResult.OK) return;
+                try
+                {
+                    StringBuilder sb = new StringBuilder();
+                    sb.AppendLine("MaHD,MaKH,KhachHang,Ky,TongTien,DaTra,ConNo,HanTT,TrangThai,QuaHanNgay");
+                    foreach (DebtRow r in rows)
+                    {
+                        sb.AppendLine(string.Format("{0},{1},{2},{3},{4},{5},{6},{7},{8},{9}",
+                            UiTheme.CsvEscape(r.InvoiceCode), UiTheme.CsvEscape(r.CustomerCode), UiTheme.CsvEscape(r.CustomerName),
+                            UiTheme.CsvEscape(r.Period), r.TotalAmount, r.PaidAmount, r.RemainingAmount,
+                            r.DueDate.HasValue ? r.DueDate.Value.ToString("dd/MM/yyyy") : "", UiTheme.CsvEscape(r.Status), r.OverdueDays));
+                    }
+                    File.WriteAllText(sfd.FileName, sb.ToString(), Encoding.UTF8);
+                    MessageBox.Show("Đã xuất báo cáo công nợ CSV thành công!", "AquaBill", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                }
+                catch (Exception ex)
+                {
+                    MessageBox.Show("Không thể ghi file CSV: " + ex.Message, "AquaBill", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                }
             }
         }
 
@@ -103,6 +142,16 @@ namespace AquaBill.WinForms.Forms
             grid.Columns.Add("Due", "Hạn TT");
             grid.Columns.Add("Status", "Trạng thái");
             grid.Columns.Add("Overdue", "Quá hạn (ngày)");
+
+            grid.Columns["Code"].FillWeight = 100f;
+            grid.Columns["Cust"].FillWeight = 145f;
+            grid.Columns["Period"].FillWeight = 62f;
+            grid.Columns["Total"].FillWeight = 90f;
+            grid.Columns["Paid"].FillWeight = 85f;
+            grid.Columns["Remain"].FillWeight = 90f;
+            grid.Columns["Due"].FillWeight = 82f;
+            grid.Columns["Status"].FillWeight = 72f;
+            grid.Columns["Overdue"].FillWeight = 82f;
 
             grid.Columns["Total"].DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleRight;
             grid.Columns["Paid"].DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleRight;

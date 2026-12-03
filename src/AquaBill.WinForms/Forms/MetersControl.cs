@@ -72,15 +72,18 @@ namespace AquaBill.WinForms.Forms
 
         private void LoadData()
         {
-            try
-            {
-                allMeters = AppRepositories.GetWaterMeters();
-                BindGrid();
-            }
-            catch (Exception ex)
-            {
-                MessageBox.Show("Lỗi tải danh sách đồng hồ: " + ex.Message, "AquaBill", MessageBoxButtons.OK, MessageBoxIcon.Error);
-            }
+            UiTheme.RunAsync(
+                this,
+                delegate { return AppRepositories.GetWaterMeters(); },
+                delegate(List<WaterMeter> data)
+                {
+                    allMeters = data;
+                    BindGrid();
+                },
+                delegate(Exception ex)
+                {
+                    MessageBox.Show("Lỗi tải danh sách đồng hồ: " + ex.Message, "AquaBill", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                });
         }
 
         private void BindGrid()
@@ -103,6 +106,13 @@ namespace AquaBill.WinForms.Forms
             grid.Columns.Add("Last", "Chỉ số mới nhất");
             grid.Columns.Add("Status", "Trạng thái");
             grid.Columns.Add("Note", "Ghi chú");
+            grid.Columns["Code"].FillWeight = 78f;
+            grid.Columns["Serial"].FillWeight = 105f;
+            grid.Columns["Customer"].FillWeight = 140f;
+            grid.Columns["Init"].FillWeight = 75f;
+            grid.Columns["Last"].FillWeight = 85f;
+            grid.Columns["Status"].FillWeight = 70f;
+            grid.Columns["Note"].FillWeight = 135f;
             grid.Columns["Init"].DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleRight;
             grid.Columns["Last"].DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleRight;
 

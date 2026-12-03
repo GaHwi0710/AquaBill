@@ -69,6 +69,7 @@ namespace AquaBill.WinForms.Services
             };
 
             CurrentUser = user;
+            AppRepositories.LogActivity(user.FullName, "Đăng nhập hệ thống (" + user.RoleCode + ")", "auth", user.Id);
             return true;
         }
 

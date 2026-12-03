@@ -1,8 +1,11 @@
 using System;
 using System.Collections.Generic;
+using System.Configuration;
 using System.Data;
 using System.Data.SqlClient;
 using System.Globalization;
+using System.IO;
+using System.Text;
 using AquaBill.WinForms.Data;
 using AquaBill.WinForms.Models;
 
@@ -11,7 +14,17 @@ namespace AquaBill.WinForms.Services
     public static class AppRepositories
     {
         private static readonly object RngLock = new object();
+        private static readonly object LogLock = new object();
         private static readonly Random SharedRng = new Random();
+
+        private static string GetAuditLogPath()
+        {
+            string dir = Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                "AquaBill", "logs");
+            if (!Directory.Exists(dir)) Directory.CreateDirectory(dir);
+            return Path.Combine(dir, "activity.log");
+        }
 
         private static int NextRandomCode(int min, int max)
         {
@@ -35,7 +48,63 @@ namespace AquaBill.WinForms.Services
 
         public static void LogActivity(string actorName, string action, string entityType, int? entityId)
         {
-            System.Diagnostics.Debug.WriteLine(string.Format("[AquaBill] {0}: {1}", actorName ?? "Hệ thống", action));
+            string actor = string.IsNullOrWhiteSpace(actorName) ? "Hệ thống" : actorName.Replace("|", "/").Trim();
+            string act = (action ?? string.Empty).Replace("|", "/").Replace("\r", " ").Replace("\n", " ").Trim();
+            string ent = string.IsNullOrWhiteSpace(entityType) ? "system" : entityType.Trim();
+            System.Diagnostics.Debug.WriteLine(string.Format("[AquaBill] {0}: {1}", actor, act));
+
+            try
+            {
+                string line = string.Format("{0:yyyy-MM-dd HH:mm:ss}|{1}|{2}|{3}|{4}",
+                    DateTime.Now, actor, ent, entityId.HasValue ? entityId.Value.ToString(CultureInfo.InvariantCulture) : "", act);
+                lock (LogLock)
+                {
+                    File.AppendAllText(GetAuditLogPath(), line + Environment.NewLine, Encoding.UTF8);
+                }
+            }
+            catch
+            {
+            }
+        }
+
+        public static bool IsConnectionStringEncrypted()
+        {
+            try
+            {
+                Configuration config = ConfigurationManager.OpenExeConfiguration(ConfigurationUserLevel.None);
+                ConfigurationSection sec = config.GetSection("connectionStrings");
+                return sec != null && sec.SectionInformation.IsProtected;
+            }
+            catch
+            {
+                return false;
+            }
+        }
+
+        public static bool ToggleConnectionStringEncryption(bool encrypt)
+        {
+            RequireRole("admin");
+            Configuration config = ConfigurationManager.OpenExeConfiguration(ConfigurationUserLevel.None);
+            ConfigurationSection sec = config.GetSection("connectionStrings");
+            if (sec == null) throw new InvalidOperationException("Không tìm thấy cấu hình connectionStrings.");
+
+            if (encrypt && !sec.SectionInformation.IsProtected)
+            {
+                sec.SectionInformation.ProtectSection("DataProtectionConfigurationProvider");
+                sec.SectionInformation.ForceSave = true;
+                config.Save(ConfigurationSaveMode.Modified);
+                ConfigurationManager.RefreshSection("connectionStrings");
+            }
+            else if (!encrypt && sec.SectionInformation.IsProtected)
+            {
+                sec.SectionInformation.UnprotectSection();
+                sec.SectionInformation.ForceSave = true;
+                config.Save(ConfigurationSaveMode.Modified);
+                ConfigurationManager.RefreshSection("connectionStrings");
+            }
+            string actor = AuthService.CurrentUser != null ? AuthService.CurrentUser.FullName : "Admin";
+            LogActivity(actor, encrypt ? "Mã hóa chuỗi kết nối SQL (DPAPI)" : "Giải mã chuỗi kết nối SQL", "settings", null);
+            return sec.SectionInformation.IsProtected;
         }
 
         public static List<CustomerType> GetCustomerTypes()
@@ -308,6 +377,8 @@ namespace AquaBill.WinForms.Services
                     }
 
                     tx.Commit();
+                    string actor = AuthService.CurrentUser != null ? AuthService.CurrentUser.FullName : "Nhân sự";
+                    LogActivity(actor, "Thay thế đồng hồ " + oldCode + " -> " + newCode.Trim(), "meter", oldMeterId);
                 }
                 catch
                 {
@@ -534,6 +605,8 @@ namespace AquaBill.WinForms.Services
                     }
 
                     tx.Commit();
+                    string actor = AuthService.CurrentUser != null ? AuthService.CurrentUser.FullName : "Nhân sự";
+                    LogActivity(actor, "Xóa bản ghi chỉ số #" + readingId, "reading", readingId);
                 }
                 catch
                 {
@@ -930,6 +1003,8 @@ namespace AquaBill.WinForms.Services
             DbHelper.ExecuteNonQuery("UPDATE dbo.invoices SET status = @status WHERE id = @id",
                 new SqlParameter("@id", invoiceId),
                 new SqlParameter("@status", nextStatus));
+            string actor = AuthService.CurrentUser != null ? AuthService.CurrentUser.FullName : "Kế toán";
+            LogActivity(actor, "Đổi trạng thái HĐ #" + invoiceId + " -> " + nextStatus, "invoice", invoiceId);
         }
 
         public static List<Payment> GetPayments()
@@ -1159,6 +1234,42 @@ namespace AquaBill.WinForms.Services
                     CreatedAt = DbHelper.SafeDate(r, "created_at")
                 });
             }
+
+            try
+            {
+                string logPath = GetAuditLogPath();
+                if (File.Exists(logPath))
+                {
+                    string[] lines;
+                    lock (LogLock)
+                    {
+                        lines = File.ReadAllLines(logPath, Encoding.UTF8);
+                    }
+                    int start = Math.Max(0, lines.Length - 20);
+                    for (int i = lines.Length - 1; i >= start; i--)
+                    {
+                        string[] parts = lines[i].Split('|');
+                        if (parts.Length < 5) continue;
+                        DateTime createdAt;
+                        if (!DateTime.TryParseExact(parts[0], "yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture, DateTimeStyles.None, out createdAt))
+                            continue;
+                        list.Add(new ActivityLog
+                        {
+                            Id = 0,
+                            ActorName = parts[1],
+                            EntityType = parts[2],
+                            Action = parts[4],
+                            CreatedAt = createdAt
+                        });
+                    }
+                }
+            }
+            catch
+            {
+            }
+
+            list.Sort(delegate(ActivityLog a, ActivityLog b) { return b.CreatedAt.CompareTo(a.CreatedAt); });
+            if (list.Count > 15) list.RemoveRange(15, list.Count - 15);
             return list;
         }
 
@@ -1246,6 +1357,8 @@ namespace AquaBill.WinForms.Services
             DbHelper.ExecuteNonQuery("UPDATE dbo.users SET password_hash = @h, updated_at = SYSDATETIME() WHERE id = @id",
                 new SqlParameter("@id", id),
                 new SqlParameter("@h", hash));
+            string actor = AuthService.CurrentUser != null ? AuthService.CurrentUser.FullName : "Admin";
+            LogActivity(actor, "Đặt lại mật khẩu tài khoản #" + id, "user", id);
         }
 
         public static SystemSettingsModel GetSettings()
@@ -1288,6 +1401,8 @@ namespace AquaBill.WinForms.Services
             SetConfigKey(config, "anomalyThresholdMultiplier", s.AnomalyThresholdMultiplier.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture));
             config.Save(System.Configuration.ConfigurationSaveMode.Modified);
             System.Configuration.ConfigurationManager.RefreshSection("appSettings");
+            string actor = AuthService.CurrentUser != null ? AuthService.CurrentUser.FullName : "Admin";
+            LogActivity(actor, "Cập nhật cài đặt hệ thống (VAT/BVMT/Hạn TT)", "settings", userId);
         }
 
         private static void SetConfigKey(System.Configuration.Configuration config, string key, string value)

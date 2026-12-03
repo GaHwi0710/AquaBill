@@ -65,15 +65,18 @@ namespace AquaBill.WinForms.Forms
 
         private void LoadData()
         {
-            try
-            {
-                allTypes = AppRepositories.GetCustomerTypes();
-                BindGrid();
-            }
-            catch (Exception ex)
-            {
-                MessageBox.Show("Lỗi tải nhóm khách hàng: " + ex.Message, "AquaBill", MessageBoxButtons.OK, MessageBoxIcon.Error);
-            }
+            UiTheme.RunAsync(
+                this,
+                delegate { return AppRepositories.GetCustomerTypes(); },
+                delegate(List<CustomerType> data)
+                {
+                    allTypes = data;
+                    BindGrid();
+                },
+                delegate(Exception ex)
+                {
+                    MessageBox.Show("Lỗi tải nhóm khách hàng: " + ex.Message, "AquaBill", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                });
         }
 
         private void BindGrid()
@@ -90,6 +93,9 @@ namespace AquaBill.WinForms.Forms
             grid.Columns.Add("Code", "Mã nhóm");
             grid.Columns.Add("Name", "Tên nhóm khách hàng");
             grid.Columns.Add("Desc", "Mô tả áp dụng");
+            grid.Columns["Code"].FillWeight = 60f;
+            grid.Columns["Name"].FillWeight = 135f;
+            grid.Columns["Desc"].FillWeight = 220f;
 
             foreach (CustomerType t in filtered)
             {

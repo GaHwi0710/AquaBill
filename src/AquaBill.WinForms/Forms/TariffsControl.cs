@@ -71,39 +71,61 @@ namespace AquaBill.WinForms.Forms
             Controls.Add(header);
         }
 
+        private class TariffBundle
+        {
+            public List<CustomerType> Types { get; set; }
+            public List<WaterTariff> Tariffs { get; set; }
+        }
+
         private void LoadData()
         {
-            try
-            {
-                List<CustomerType> types = AppRepositories.GetCustomerTypes();
-                cboSimType.DataSource = types;
-                cboSimType.DisplayMember = "Name";
-                cboSimType.ValueMember = "Id";
-
-                allTariffs = AppRepositories.GetTariffs();
-                grid.Rows.Clear();
-                grid.Columns.Clear();
-                grid.Columns.Add("Id", "ID");
-                grid.Columns["Id"].Visible = false;
-                grid.Columns.Add("Code", "Mã biểu giá");
-                grid.Columns.Add("Name", "Tên biểu giá");
-                grid.Columns.Add("Type", "Nhóm KH");
-                grid.Columns.Add("Tiers", "Chi tiết bậc giá");
-                grid.Columns.Add("Fees", "VAT / BVMT");
-                grid.Columns.Add("Status", "Trạng thái");
-
-                foreach (WaterTariff t in allTariffs)
+            UiTheme.RunAsync(
+                this,
+                delegate
                 {
-                    string tierDesc = string.Join(" | ", t.Tiers.Select(x =>
-                        string.Format("B{0}: {1}-{2}m³={3:N0}đ", x.TierOrder, x.MinUsage, x.MaxUsage.HasValue ? x.MaxUsage.Value.ToString() : "∞", x.UnitPrice)));
-                    grid.Rows.Add(t.Id, t.TariffCode, t.TariffName, t.CustomerTypeName, tierDesc,
-                        string.Format("{0:0.##}% / {1:0.##}%", t.TaxRate * 100m, t.EnvFeeRate * 100m), t.Status);
-                }
-            }
-            catch (Exception ex)
-            {
-                MessageBox.Show("Lỗi tải biểu giá: " + ex.Message, "AquaBill", MessageBoxButtons.OK, MessageBoxIcon.Error);
-            }
+                    return new TariffBundle
+                    {
+                        Types = AppRepositories.GetCustomerTypes(),
+                        Tariffs = AppRepositories.GetTariffs()
+                    };
+                },
+                delegate(TariffBundle b)
+                {
+                    cboSimType.DataSource = b.Types;
+                    cboSimType.DisplayMember = "Name";
+                    cboSimType.ValueMember = "Id";
+
+                    allTariffs = b.Tariffs;
+                    grid.Rows.Clear();
+                    grid.Columns.Clear();
+                    grid.Columns.Add("Id", "ID");
+                    grid.Columns["Id"].Visible = false;
+                    grid.Columns.Add("Code", "Mã biểu giá");
+                    grid.Columns.Add("Name", "Tên biểu giá");
+                    grid.Columns.Add("Type", "Nhóm KH");
+                    grid.Columns.Add("Tiers", "Chi tiết bậc giá");
+                    grid.Columns.Add("Fees", "VAT / BVMT");
+                    grid.Columns.Add("Status", "Trạng thái");
+
+                    grid.Columns["Code"].FillWeight = 85f;
+                    grid.Columns["Name"].FillWeight = 135f;
+                    grid.Columns["Type"].FillWeight = 110f;
+                    grid.Columns["Tiers"].FillWeight = 230f;
+                    grid.Columns["Fees"].FillWeight = 75f;
+                    grid.Columns["Status"].FillWeight = 70f;
+
+                    foreach (WaterTariff t in allTariffs)
+                    {
+                        string tierDesc = string.Join(" | ", t.Tiers.Select(x =>
+                            string.Format("B{0}: {1}-{2}m³={3:N0}đ", x.TierOrder, x.MinUsage, x.MaxUsage.HasValue ? x.MaxUsage.Value.ToString() : "∞", x.UnitPrice)));
+                        grid.Rows.Add(t.Id, t.TariffCode, t.TariffName, t.CustomerTypeName, tierDesc,
+                            string.Format("{0:0.##}% / {1:0.##}%", t.TaxRate * 100m, t.EnvFeeRate * 100m), t.Status);
+                    }
+                },
+                delegate(Exception ex)
+                {
+                    MessageBox.Show("Lỗi tải biểu giá: " + ex.Message, "AquaBill", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                });
         }
 
         private void OnSimulateClick(object sender, EventArgs e)

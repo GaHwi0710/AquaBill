@@ -68,15 +68,18 @@ namespace AquaBill.WinForms.Forms
 
         private void LoadData()
         {
-            try
-            {
-                allReadings = AppRepositories.GetReadings();
-                BindGrid();
-            }
-            catch (Exception ex)
-            {
-                MessageBox.Show("Lỗi tải danh sách chỉ số: " + ex.Message, "AquaBill", MessageBoxButtons.OK, MessageBoxIcon.Error);
-            }
+            UiTheme.RunAsync(
+                this,
+                delegate { return AppRepositories.GetReadings(); },
+                delegate(List<MeterReading> data)
+                {
+                    allReadings = data;
+                    BindGrid();
+                },
+                delegate(Exception ex)
+                {
+                    MessageBox.Show("Lỗi tải danh sách chỉ số: " + ex.Message, "AquaBill", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                });
         }
 
         private void BindGrid()
@@ -100,6 +103,14 @@ namespace AquaBill.WinForms.Forms
             grid.Columns.Add("Cons", "Tiêu thụ (m³)");
             grid.Columns.Add("Type", "Loại ghi");
             grid.Columns.Add("Invoiced", "Hóa đơn");
+            grid.Columns["Period"].FillWeight = 62f;
+            grid.Columns["Meter"].FillWeight = 74f;
+            grid.Columns["Customer"].FillWeight = 145f;
+            grid.Columns["Prev"].FillWeight = 70f;
+            grid.Columns["Curr"].FillWeight = 70f;
+            grid.Columns["Cons"].FillWeight = 82f;
+            grid.Columns["Type"].FillWeight = 85f;
+            grid.Columns["Invoiced"].FillWeight = 82f;
 
             grid.Columns["Prev"].DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleRight;
             grid.Columns["Curr"].DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleRight;

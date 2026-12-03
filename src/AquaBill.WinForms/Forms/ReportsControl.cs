@@ -68,43 +68,57 @@ namespace AquaBill.WinForms.Forms
 
         private void LoadData()
         {
-            try
-            {
-                rows = AppRepositories.GetMonthlyRevenue();
-                grid.Rows.Clear();
-                grid.Columns.Clear();
-                grid.Columns.Add("Period", "Kỳ");
-                grid.Columns.Add("Type", "Nhóm khách hàng");
-                grid.Columns.Add("Count", "Số HĐ");
-                grid.Columns.Add("Cons", "Sản lượng (m³)");
-                grid.Columns.Add("Water", "Tiền nước");
-                grid.Columns.Add("Tax", "VAT");
-                grid.Columns.Add("Env", "Phí BVMT");
-                grid.Columns.Add("Billed", "Phải thu");
-                grid.Columns.Add("Collected", "Đã thu");
-                grid.Columns.Add("Outstanding", "Còn nợ");
-
-                for (int i = 2; i < grid.Columns.Count; i++)
+            UiTheme.RunAsync(
+                this,
+                delegate { return AppRepositories.GetMonthlyRevenue(); },
+                delegate(List<RevenueRow> data)
                 {
-                    grid.Columns[i].DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleRight;
-                }
+                    rows = data;
+                    grid.Rows.Clear();
+                    grid.Columns.Clear();
+                    grid.Columns.Add("Period", "Kỳ");
+                    grid.Columns.Add("Type", "Nhóm khách hàng");
+                    grid.Columns.Add("Count", "Số HĐ");
+                    grid.Columns.Add("Cons", "Sản lượng (m³)");
+                    grid.Columns.Add("Water", "Tiền nước");
+                    grid.Columns.Add("Tax", "VAT");
+                    grid.Columns.Add("Env", "Phí BVMT");
+                    grid.Columns.Add("Billed", "Phải thu");
+                    grid.Columns.Add("Collected", "Đã thu");
+                    grid.Columns.Add("Outstanding", "Còn nợ");
 
-                foreach (RevenueRow r in rows)
+                    grid.Columns["Period"].FillWeight = 62f;
+                    grid.Columns["Type"].FillWeight = 165f;
+                    grid.Columns["Count"].FillWeight = 55f;
+                    grid.Columns["Cons"].FillWeight = 95f;
+                    grid.Columns["Water"].FillWeight = 95f;
+                    grid.Columns["Tax"].FillWeight = 75f;
+                    grid.Columns["Env"].FillWeight = 80f;
+                    grid.Columns["Billed"].FillWeight = 95f;
+                    grid.Columns["Collected"].FillWeight = 90f;
+                    grid.Columns["Outstanding"].FillWeight = 95f;
+
+                    for (int i = 2; i < grid.Columns.Count; i++)
+                    {
+                        grid.Columns[i].DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleRight;
+                    }
+
+                    foreach (RevenueRow r in rows)
+                    {
+                        grid.Rows.Add(r.Period, r.CustomerTypeName, r.InvoiceCount,
+                            string.Format("{0:N0}", r.TotalConsumption),
+                            string.Format("{0:N0}", r.TotalWaterAmount),
+                            string.Format("{0:N0}", r.TotalTaxAmount),
+                            string.Format("{0:N0}", r.TotalEnvFeeAmount),
+                            string.Format("{0:N0}", r.TotalBilled),
+                            string.Format("{0:N0}", r.TotalCollected),
+                            string.Format("{0:N0}", r.TotalOutstanding));
+                    }
+                },
+                delegate(Exception ex)
                 {
-                    grid.Rows.Add(r.Period, r.CustomerTypeName, r.InvoiceCount,
-                        string.Format("{0:N0}", r.TotalConsumption),
-                        string.Format("{0:N0}", r.TotalWaterAmount),
-                        string.Format("{0:N0}", r.TotalTaxAmount),
-                        string.Format("{0:N0}", r.TotalEnvFeeAmount),
-                        string.Format("{0:N0}", r.TotalBilled),
-                        string.Format("{0:N0}", r.TotalCollected),
-                        string.Format("{0:N0}", r.TotalOutstanding));
-                }
-            }
-            catch (Exception ex)
-            {
-                MessageBox.Show("Lỗi tải báo cáo doanh thu: " + ex.Message, "AquaBill", MessageBoxButtons.OK, MessageBoxIcon.Error);
-            }
+                    MessageBox.Show("Lỗi tải báo cáo doanh thu: " + ex.Message, "AquaBill", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                });
         }
 
         private void OnExportCsvClick(object sender, EventArgs e)
@@ -125,7 +139,7 @@ namespace AquaBill.WinForms.Forms
                     foreach (RevenueRow r in rows)
                     {
                         sb.AppendLine(string.Format("{0},{1},{2},{3},{4},{5},{6},{7},{8},{9}",
-                            CsvEscape(r.Period), CsvEscape(r.CustomerTypeName), r.InvoiceCount, r.TotalConsumption,
+                            UiTheme.CsvEscape(r.Period), UiTheme.CsvEscape(r.CustomerTypeName), r.InvoiceCount, r.TotalConsumption,
                             r.TotalWaterAmount, r.TotalTaxAmount, r.TotalEnvFeeAmount,
                             r.TotalBilled, r.TotalCollected, r.TotalOutstanding));
                     }
@@ -137,16 +151,6 @@ namespace AquaBill.WinForms.Forms
                     MessageBox.Show("Không thể ghi file CSV: " + ex.Message, "AquaBill", MessageBoxButtons.OK, MessageBoxIcon.Error);
                 }
             }
-        }
-
-        private static string CsvEscape(string value)
-        {
-            string s = value ?? string.Empty;
-            if (s.Contains(",") || s.Contains("\"") || s.Contains("\n") || s.Contains("\r"))
-            {
-                return "\"" + s.Replace("\"", "\"\"") + "\"";
-            }
-            return s;
         }
     }
 }

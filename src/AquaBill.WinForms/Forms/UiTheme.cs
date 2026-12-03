@@ -1,6 +1,8 @@
 using System;
 using System.Drawing;
 using System.Runtime.InteropServices;
+using System.Threading;
+using System.Threading.Tasks;
 using System.Windows.Forms;
 using AquaBill.WinForms.Components;
 
@@ -91,10 +93,15 @@ namespace AquaBill.WinForms.Forms
             grid.ColumnHeadersBorderStyle = DataGridViewHeaderBorderStyle.None;
             grid.ColumnHeadersDefaultCellStyle.BackColor = Color.FromArgb(248, 250, 252);
             grid.ColumnHeadersDefaultCellStyle.ForeColor = TextSecondary;
+            grid.ColumnHeadersDefaultCellStyle.SelectionBackColor = Color.FromArgb(241, 245, 249);
+            grid.ColumnHeadersDefaultCellStyle.SelectionForeColor = TextPrimary;
+            grid.ColumnHeadersDefaultCellStyle.WrapMode = DataGridViewTriState.False;
             grid.ColumnHeadersDefaultCellStyle.Font = new Font("Segoe UI", 8.5f, FontStyle.Bold);
             grid.ColumnHeadersDefaultCellStyle.Padding = new Padding(6, 0, 6, 0);
             grid.ColumnHeadersHeight = 40;
             grid.ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.DisableResizing;
+            grid.RowHeadersDefaultCellStyle.SelectionBackColor = Color.FromArgb(204, 251, 241);
+            grid.RowHeadersDefaultCellStyle.SelectionForeColor = TextPrimary;
             grid.DefaultCellStyle.Font = FontBody;
             grid.DefaultCellStyle.ForeColor = TextPrimary;
             grid.DefaultCellStyle.Padding = new Padding(6, 2, 6, 2);
@@ -154,6 +161,72 @@ namespace AquaBill.WinForms.Forms
             grid.Dock = DockStyle.Fill;
             card.Controls.Add(grid);
             return card;
+        }
+
+        public static string CsvEscape(string value)
+        {
+            string s = value ?? string.Empty;
+            if (s.Contains(",") || s.Contains("\"") || s.Contains("\n") || s.Contains("\r"))
+            {
+                return "\"" + s.Replace("\"", "\"\"") + "\"";
+            }
+            return s;
+        }
+
+        public static async void RunAsync<T>(Control host, Func<T> work, Action<T> onSuccess, Action<Exception> onError)
+        {
+            if (host == null || host.IsDisposed || host.Disposing) return;
+
+            if (SynchronizationContext.Current == null || !host.IsHandleCreated)
+            {
+                try
+                {
+                    T res = work();
+                    if (!host.IsDisposed && !host.Disposing) onSuccess(res);
+                }
+                catch (Exception ex)
+                {
+                    if (!host.IsDisposed && !host.Disposing && onError != null) onError(ex);
+                }
+                return;
+            }
+
+            host.UseWaitCursor = true;
+            try
+            {
+                T res = await Task.Run(work);
+                if (!host.IsDisposed && !host.Disposing) onSuccess(res);
+            }
+            catch (Exception ex)
+            {
+                if (!host.IsDisposed && !host.Disposing && onError != null) onError(ex);
+            }
+            finally
+            {
+                if (!host.IsDisposed && !host.Disposing) host.UseWaitCursor = false;
+            }
+        }
+        public static ToolStripRenderer CreateMenuRenderer()
+        {
+            return new ToolStripProfessionalRenderer(new TealMenuColorTable());
+        }
+
+        private sealed class TealMenuColorTable : ProfessionalColorTable
+        {
+            public override Color MenuStripGradientBegin { get { return Surface; } }
+            public override Color MenuStripGradientEnd { get { return Surface; } }
+            public override Color MenuBorder { get { return Border; } }
+            public override Color MenuItemBorder { get { return Accent; } }
+            public override Color MenuItemSelected { get { return Color.FromArgb(240, 253, 250); } }
+            public override Color MenuItemSelectedGradientBegin { get { return Color.FromArgb(240, 253, 250); } }
+            public override Color MenuItemSelectedGradientEnd { get { return Color.FromArgb(240, 253, 250); } }
+            public override Color MenuItemPressedGradientBegin { get { return Color.FromArgb(204, 251, 241); } }
+            public override Color MenuItemPressedGradientEnd { get { return Color.FromArgb(204, 251, 241); } }
+            public override Color ToolStripDropDownBackground { get { return Surface; } }
+            public override Color ImageMarginGradientBegin { get { return Color.FromArgb(248, 250, 252); } }
+            public override Color ImageMarginGradientMiddle { get { return Color.FromArgb(248, 250, 252); } }
+            public override Color ImageMarginGradientEnd { get { return Color.FromArgb(248, 250, 252); } }
+            public override Color SeparatorDark { get { return Border; } }
         }
     }
 }

@@ -76,15 +76,18 @@ namespace AquaBill.WinForms.Forms
 
         private void LoadData()
         {
-            try
-            {
-                allItems = AppRepositories.GetCustomers();
-                BindGrid();
-            }
-            catch (Exception ex)
-            {
-                MessageBox.Show("Lỗi tải danh sách khách hàng: " + ex.Message, "AquaBill", MessageBoxButtons.OK, MessageBoxIcon.Error);
-            }
+            UiTheme.RunAsync(
+                this,
+                delegate { return AppRepositories.GetCustomers(); },
+                delegate(List<Customer> data)
+                {
+                    allItems = data;
+                    BindGrid();
+                },
+                delegate(Exception ex)
+                {
+                    MessageBox.Show("Lỗi tải danh sách khách hàng: " + ex.Message, "AquaBill", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                });
         }
 
         private void BindGrid()
@@ -107,6 +110,13 @@ namespace AquaBill.WinForms.Forms
             grid.Columns.Add("Type", "Nhóm khách hàng");
             grid.Columns.Add("Address", "Địa chỉ");
             grid.Columns.Add("Status", "Trạng thái");
+
+            grid.Columns["Code"].FillWeight = 68f;
+            grid.Columns["Name"].FillWeight = 135f;
+            grid.Columns["Phone"].FillWeight = 88f;
+            grid.Columns["Type"].FillWeight = 115f;
+            grid.Columns["Address"].FillWeight = 170f;
+            grid.Columns["Status"].FillWeight = 68f;
 
             foreach (Customer c in filtered)
             {

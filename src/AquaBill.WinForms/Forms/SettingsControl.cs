@@ -17,6 +17,8 @@ namespace AquaBill.WinForms.Forms
         private NumericUpDown numEnvFee;
         private NumericUpDown numDueDays;
         private NumericUpDown numAnomaly;
+        private Label lblConnSecurity;
+        private ErpButton btnEncryptConn;
 
         public SettingsControl()
         {
@@ -31,9 +33,9 @@ namespace AquaBill.WinForms.Forms
             ScreenHeader header = new ScreenHeader(
                 "AquaBill  /  Hệ thống  /  Cài đặt hệ thống",
                 "Cài đặt hệ thống",
-                "Cấu hình thông tin đơn vị cấp nước, tỷ lệ VAT / BVMT mặc định và hạn thanh toán trong SQL Server.");
+                "Cấu hình thông tin đơn vị cấp nước, tỷ lệ VAT / BVMT mặc định, hạn thanh toán và bảo mật cấu hình kết nối.");
 
-            ErpCard card = new ErpCard { Dock = DockStyle.Top, Height = 380, Padding = new Padding(24) };
+            ErpCard card = new ErpCard { Dock = DockStyle.Top, Height = 420, Padding = new Padding(24) };
 
             txtCompany = AddRow(card, "Tên đơn vị cấp nước:", 24, 440);
             txtTaxCode = AddRow(card, "Mã số thuế:", 68, 220);
@@ -55,7 +57,12 @@ namespace AquaBill.WinForms.Forms
             ErpButton btnSave = new ErpButton { Text = "Lưu cấu hình hệ thống", Kind = ErpButtonKind.Primary, Icon = ErpIcon.Settings, Location = new Point(220, 304), Width = 196 };
             btnSave.Click += OnSaveClick;
 
-            card.Controls.AddRange(new Control[] { lVat, numVat, lEnv, numEnvFee, lDue, numDueDays, lAnom, numAnomaly, btnSave });
+            btnEncryptConn = new ErpButton { Text = "Mã hóa ConnectionString (DPAPI)", Kind = ErpButtonKind.Secondary, Icon = ErpIcon.Shield, Location = new Point(428, 304), Width = 248 };
+            btnEncryptConn.Click += OnToggleEncryptionClick;
+
+            lblConnSecurity = new Label { Location = new Point(220, 356), AutoSize = true, Font = UiTheme.FontSubtitle, ForeColor = UiTheme.TextSecondary };
+
+            card.Controls.AddRange(new Control[] { lVat, numVat, lEnv, numEnvFee, lDue, numDueDays, lAnom, numAnomaly, btnSave, btnEncryptConn, lblConnSecurity });
 
             Controls.Add(card);
             Controls.Add(header);
@@ -83,10 +90,40 @@ namespace AquaBill.WinForms.Forms
                 numEnvFee.Value = s.DefaultEnvFee;
                 numDueDays.Value = s.DueDays;
                 numAnomaly.Value = s.AnomalyThresholdMultiplier;
+                RefreshEncryptionStatus();
             }
             catch (Exception ex)
             {
                 MessageBox.Show("Lỗi tải cấu hình: " + ex.Message, "AquaBill", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
+        }
+
+        private void RefreshEncryptionStatus()
+        {
+            bool isProtected = AppRepositories.IsConnectionStringEncrypted();
+            btnEncryptConn.Text = isProtected ? "Giải mã ConnectionString" : "Mã hóa ConnectionString (DPAPI)";
+            lblConnSecurity.Text = isProtected
+                ? "Chuỗi kết nối SQL đang được bảo vệ bằng DPAPI trên máy này."
+                : "Chuỗi kết nối SQL đang dùng Windows Authentication (không lưu mật khẩu).";
+            lblConnSecurity.ForeColor = isProtected ? UiTheme.Success : UiTheme.TextSecondary;
+        }
+
+        private void OnToggleEncryptionClick(object sender, EventArgs e)
+        {
+            try
+            {
+                bool current = AppRepositories.IsConnectionStringEncrypted();
+                bool next = AppRepositories.ToggleConnectionStringEncryption(!current);
+                RefreshEncryptionStatus();
+                MessageBox.Show(
+                    next ? "Đã mã hóa section connectionStrings bằng DPAPI." : "Đã giải mã section connectionStrings.",
+                    "AquaBill",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Information);
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show("Không thể thay đổi trạng thái mã hóa: " + ex.Message, "AquaBill", MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
         }
 

@@ -64,15 +64,18 @@ namespace AquaBill.WinForms.Forms
 
         private void LoadData()
         {
-            try
-            {
-                allPayments = AppRepositories.GetPayments();
-                BindGrid();
-            }
-            catch (Exception ex)
-            {
-                MessageBox.Show("Lỗi tải danh sách thanh toán: " + ex.Message, "AquaBill", MessageBoxButtons.OK, MessageBoxIcon.Error);
-            }
+            UiTheme.RunAsync(
+                this,
+                delegate { return AppRepositories.GetPayments(); },
+                delegate(List<Payment> data)
+                {
+                    allPayments = data;
+                    BindGrid();
+                },
+                delegate(Exception ex)
+                {
+                    MessageBox.Show("Lỗi tải danh sách thanh toán: " + ex.Message, "AquaBill", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                });
         }
 
         private void BindGrid()
@@ -94,6 +97,13 @@ namespace AquaBill.WinForms.Forms
             grid.Columns.Add("Method", "Phương thức");
             grid.Columns.Add("Time", "Thời gian");
             grid.Columns.Add("Collector", "Người thu");
+            grid.Columns["Tx"].FillWeight = 100f;
+            grid.Columns["Inv"].FillWeight = 100f;
+            grid.Columns["Customer"].FillWeight = 145f;
+            grid.Columns["Amount"].FillWeight = 95f;
+            grid.Columns["Method"].FillWeight = 88f;
+            grid.Columns["Time"].FillWeight = 105f;
+            grid.Columns["Collector"].FillWeight = 110f;
             grid.Columns["Amount"].DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleRight;
 
             foreach (Payment p in filtered)

@@ -26,6 +26,18 @@ namespace AquaBill.WinForms.Forms
         private DataGridView recentPaymentsGrid;
         private ListBox activityList;
         private bool isInitializing = true;
+        private bool isLoadingData = false;
+
+        private class DashboardBundle
+        {
+            public DashboardSummary Summary { get; set; }
+            public List<PeriodMetricRow> PeriodRows { get; set; }
+            public List<CustomerGroupStat> Groups { get; set; }
+            public List<Invoice> Invoices { get; set; }
+            public List<DebtRow> Debts { get; set; }
+            public List<Payment> Payments { get; set; }
+            public List<ActivityLog> Activities { get; set; }
+        }
 
         public DashboardControl()
         {
@@ -262,118 +274,137 @@ namespace AquaBill.WinForms.Forms
 
         private void LoadDashboardData()
         {
-            try
+            if (isLoadingData) return;
+            isLoadingData = true;
+            string selectedPeriod = cboPeriod != null && cboPeriod.SelectedIndex > 0 ? Convert.ToString(cboPeriod.SelectedItem) : "all";
+
+            UiTheme.RunAsync(
+                this,
+                delegate
+                {
+                    List<Invoice> invList = AppRepositories.GetInvoices();
+                    List<DebtRow> debtList = AppRepositories.GetDebtRows();
+                    if (selectedPeriod != "all")
+                    {
+                        invList = invList.Where(i => i.Period == selectedPeriod).ToList();
+                        debtList = debtList.Where(d => d.Period == selectedPeriod).ToList();
+                    }
+                    return new DashboardBundle
+                    {
+                        Summary = AppRepositories.GetDashboardSummary(selectedPeriod),
+                        PeriodRows = AppRepositories.GetPeriodMetricRows(),
+                        Groups = AppRepositories.GetCustomerGroupStats(),
+                        Invoices = invList,
+                        Debts = debtList,
+                        Payments = AppRepositories.GetPayments(),
+                        Activities = AppRepositories.GetRecentActivities()
+                    };
+                },
+                delegate(DashboardBundle b)
+                {
+                    isLoadingData = false;
+                    ApplyDashboardBundle(b, selectedPeriod);
+                },
+                delegate(Exception ex)
+                {
+                    isLoadingData = false;
+                    MessageBox.Show("Lỗi tải Dashboard: " + ex.Message, "AquaBill", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                });
+        }
+
+        private void ApplyDashboardBundle(DashboardBundle b, string selectedPeriod)
+        {
+            DashboardSummary sum = b.Summary;
+
+            kpiCustomers.ValueText = sum.TotalCustomers.ToString("N0");
+            kpiCustomers.SubtitleText = "Khách hàng đang sử dụng";
+            kpiMeters.ValueText = sum.TotalMeters.ToString("N0");
+            kpiMeters.SubtitleText = string.Format("Tổng tiêu thụ: {0:N0} m³", sum.TotalConsumption);
+            kpiRevenue.ValueText = string.Format("{0:N0} đ", sum.TotalRevenue);
+            kpiRevenue.SubtitleText = selectedPeriod == "all" ? "Lũy kế toàn thời gian" : "Kỳ " + selectedPeriod;
+            kpiDebt.ValueText = string.Format("{0:N0} đ", sum.TotalDebt);
+            kpiDebt.SubtitleText = "Số dư chưa thu hồi";
+            kpiInvoices.ValueText = string.Format("{0} / {1}", sum.UnpaidInvoices, sum.OverdueInvoices);
+            kpiInvoices.SubtitleText = "Chưa thu / Quá hạn";
+
+            chartRevenue.Series.Clear();
+            Series sBilled = new Series("Phải thu") { ChartType = SeriesChartType.Column, Color = UiTheme.Secondary };
+            Series sCollected = new Series("Đã thu") { ChartType = SeriesChartType.Column, Color = UiTheme.Primary };
+            foreach (PeriodMetricRow pr in b.PeriodRows)
             {
-                string selectedPeriod = cboPeriod != null && cboPeriod.SelectedIndex > 0 ? Convert.ToString(cboPeriod.SelectedItem) : "all";
-                DashboardSummary sum = AppRepositories.GetDashboardSummary(selectedPeriod);
-
-                kpiCustomers.ValueText = sum.TotalCustomers.ToString("N0");
-                kpiCustomers.SubtitleText = "Khách hàng đang sử dụng";
-                kpiMeters.ValueText = sum.TotalMeters.ToString("N0");
-                kpiMeters.SubtitleText = string.Format("Tổng tiêu thụ: {0:N0} m³", sum.TotalConsumption);
-                kpiRevenue.ValueText = string.Format("{0:N0} đ", sum.TotalRevenue);
-                kpiRevenue.SubtitleText = selectedPeriod == "all" ? "Lũy kế toàn thời gian" : "Kỳ " + selectedPeriod;
-                kpiDebt.ValueText = string.Format("{0:N0} đ", sum.TotalDebt);
-                kpiDebt.SubtitleText = "Số dư chưa thu hồi";
-                kpiInvoices.ValueText = string.Format("{0} / {1}", sum.UnpaidInvoices, sum.OverdueInvoices);
-                kpiInvoices.SubtitleText = "Chưa thu / Quá hạn";
-
-                List<PeriodMetricRow> periodRows = AppRepositories.GetPeriodMetricRows();
-                chartRevenue.Series.Clear();
-                Series sBilled = new Series("Phải thu") { ChartType = SeriesChartType.Column, Color = UiTheme.Secondary };
-                Series sCollected = new Series("Đã thu") { ChartType = SeriesChartType.Column, Color = UiTheme.Primary };
-                foreach (PeriodMetricRow pr in periodRows)
-                {
-                    sBilled.Points.AddXY(pr.Period, pr.Billed);
-                    sCollected.Points.AddXY(pr.Period, pr.Collected);
-                }
-                chartRevenue.Series.Add(sBilled);
-                chartRevenue.Series.Add(sCollected);
-                chartRevenue.ChartAreas[0].AxisY.LabelStyle.Format = "{0:N0}";
-
-                chartConsumption.Series.Clear();
-                Series sCons = new Series("Tiêu thụ (m³)") { ChartType = SeriesChartType.Column, Color = UiTheme.Accent };
-                foreach (PeriodMetricRow pr in periodRows)
-                {
-                    sCons.Points.AddXY(pr.Period, pr.Consumption);
-                }
-                chartConsumption.Series.Add(sCons);
-
-                chartCustomerGroup.Series.Clear();
-                Series sGroup = new Series("Nhóm KH") { ChartType = SeriesChartType.Doughnut };
-                sGroup["PieLabelStyle"] = "Disabled";
-                List<CustomerGroupStat> groups = AppRepositories.GetCustomerGroupStats();
-                Color[] palette = new Color[] { UiTheme.Primary, UiTheme.Secondary, UiTheme.Accent, UiTheme.Warning };
-                int idx = 0;
-                foreach (CustomerGroupStat g in groups)
-                {
-                    int ptIdx = sGroup.Points.AddXY(g.TypeName, g.CustomerCount);
-                    sGroup.Points[ptIdx].Color = palette[idx % palette.Length];
-                    sGroup.Points[ptIdx].LegendText = string.Format("{0} ({1})", g.TypeName, g.CustomerCount);
-                    idx++;
-                }
-                chartCustomerGroup.Series.Add(sGroup);
-
-                List<Invoice> invList = AppRepositories.GetInvoices();
-                if (selectedPeriod != "all")
-                {
-                    invList = invList.Where(i => i.Period == selectedPeriod).ToList();
-                }
-                recentInvoicesGrid.Rows.Clear();
-                recentInvoicesGrid.Columns.Clear();
-                recentInvoicesGrid.Columns.Add("Code", "Mã HĐ");
-                recentInvoicesGrid.Columns.Add("Cust", "Khách hàng");
-                recentInvoicesGrid.Columns.Add("Period", "Kỳ");
-                recentInvoicesGrid.Columns.Add("Total", "Tổng tiền (đ)");
-                recentInvoicesGrid.Columns.Add("Status", "Trạng thái");
-                recentInvoicesGrid.Columns["Total"].DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleRight;
-                foreach (Invoice i in invList.Take(8))
-                {
-                    recentInvoicesGrid.Rows.Add(i.InvoiceCode, i.CustomerName, i.Period, string.Format("{0:N0}", i.TotalAmount), i.Status);
-                }
-
-                List<DebtRow> debtList = AppRepositories.GetDebtRows();
-                if (selectedPeriod != "all")
-                {
-                    debtList = debtList.Where(d => d.Period == selectedPeriod).ToList();
-                }
-                overdueGrid.Rows.Clear();
-                overdueGrid.Columns.Clear();
-                overdueGrid.Columns.Add("Code", "Mã HĐ");
-                overdueGrid.Columns.Add("Cust", "Khách hàng");
-                overdueGrid.Columns.Add("Period", "Kỳ");
-                overdueGrid.Columns.Add("Remain", "Còn nợ (đ)");
-                overdueGrid.Columns.Add("Overdue", "Quá hạn (ngày)");
-                overdueGrid.Columns["Remain"].DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleRight;
-                overdueGrid.Columns["Overdue"].DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleRight;
-                foreach (DebtRow d in debtList.Take(8))
-                {
-                    overdueGrid.Rows.Add(d.InvoiceCode, d.CustomerName, d.Period, string.Format("{0:N0}", d.RemainingAmount), d.OverdueDays);
-                }
-
-                List<Payment> payList = AppRepositories.GetPayments();
-                recentPaymentsGrid.Rows.Clear();
-                recentPaymentsGrid.Columns.Clear();
-                recentPaymentsGrid.Columns.Add("Tx", "Mã GD");
-                recentPaymentsGrid.Columns.Add("Inv", "Hóa đơn");
-                recentPaymentsGrid.Columns.Add("Cust", "Khách hàng");
-                recentPaymentsGrid.Columns.Add("Amt", "Số tiền (đ)");
-                recentPaymentsGrid.Columns.Add("Method", "Phương thức");
-                recentPaymentsGrid.Columns["Amt"].DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleRight;
-                foreach (Payment p in payList.Take(8))
-                {
-                    recentPaymentsGrid.Rows.Add(p.TransactionCode, p.InvoiceCode, p.CustomerName, string.Format("{0:N0}", p.Amount), p.PaymentMethod);
-                }
-
-                activityList.Items.Clear();
-                foreach (ActivityLog log in AppRepositories.GetRecentActivities())
-                {
-                    activityList.Items.Add(string.Format("[{0:dd/MM HH:mm}] {1}: {2}", log.CreatedAt, log.ActorName, log.Action));
-                }
+                sBilled.Points.AddXY(pr.Period, pr.Billed);
+                sCollected.Points.AddXY(pr.Period, pr.Collected);
             }
-            catch (Exception ex)
+            chartRevenue.Series.Add(sBilled);
+            chartRevenue.Series.Add(sCollected);
+            chartRevenue.ChartAreas[0].AxisY.LabelStyle.Format = "{0:N0}";
+
+            chartConsumption.Series.Clear();
+            Series sCons = new Series("Tiêu thụ (m³)") { ChartType = SeriesChartType.Column, Color = UiTheme.Accent };
+            foreach (PeriodMetricRow pr in b.PeriodRows)
             {
-                MessageBox.Show("Lỗi tải Dashboard: " + ex.Message, "AquaBill", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                sCons.Points.AddXY(pr.Period, pr.Consumption);
+            }
+            chartConsumption.Series.Add(sCons);
+
+            chartCustomerGroup.Series.Clear();
+            Series sGroup = new Series("Nhóm KH") { ChartType = SeriesChartType.Doughnut };
+            sGroup["PieLabelStyle"] = "Disabled";
+            Color[] palette = new Color[] { UiTheme.Primary, UiTheme.Secondary, UiTheme.Accent, UiTheme.Warning };
+            int idx = 0;
+            foreach (CustomerGroupStat g in b.Groups)
+            {
+                int ptIdx = sGroup.Points.AddXY(g.TypeName, g.CustomerCount);
+                sGroup.Points[ptIdx].Color = palette[idx % palette.Length];
+                sGroup.Points[ptIdx].LegendText = string.Format("{0} ({1})", g.TypeName, g.CustomerCount);
+                idx++;
+            }
+            chartCustomerGroup.Series.Add(sGroup);
+
+            recentInvoicesGrid.Rows.Clear();
+            recentInvoicesGrid.Columns.Clear();
+            recentInvoicesGrid.Columns.Add("Code", "Mã HĐ");
+            recentInvoicesGrid.Columns.Add("Cust", "Khách hàng");
+            recentInvoicesGrid.Columns.Add("Period", "Kỳ");
+            recentInvoicesGrid.Columns.Add("Total", "Tổng tiền (đ)");
+            recentInvoicesGrid.Columns.Add("Status", "Trạng thái");
+            recentInvoicesGrid.Columns["Total"].DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleRight;
+            foreach (Invoice i in b.Invoices.Take(8))
+            {
+                recentInvoicesGrid.Rows.Add(i.InvoiceCode, i.CustomerName, i.Period, string.Format("{0:N0}", i.TotalAmount), i.Status);
+            }
+
+            overdueGrid.Rows.Clear();
+            overdueGrid.Columns.Clear();
+            overdueGrid.Columns.Add("Code", "Mã HĐ");
+            overdueGrid.Columns.Add("Cust", "Khách hàng");
+            overdueGrid.Columns.Add("Period", "Kỳ");
+            overdueGrid.Columns.Add("Remain", "Còn nợ (đ)");
+            overdueGrid.Columns.Add("Overdue", "Quá hạn (ngày)");
+            overdueGrid.Columns["Remain"].DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleRight;
+            overdueGrid.Columns["Overdue"].DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleRight;
+            foreach (DebtRow d in b.Debts.Take(8))
+            {
+                overdueGrid.Rows.Add(d.InvoiceCode, d.CustomerName, d.Period, string.Format("{0:N0}", d.RemainingAmount), d.OverdueDays);
+            }
+
+            recentPaymentsGrid.Rows.Clear();
+            recentPaymentsGrid.Columns.Clear();
+            recentPaymentsGrid.Columns.Add("Tx", "Mã GD");
+            recentPaymentsGrid.Columns.Add("Inv", "Hóa đơn");
+            recentPaymentsGrid.Columns.Add("Cust", "Khách hàng");
+            recentPaymentsGrid.Columns.Add("Amt", "Số tiền (đ)");
+            recentPaymentsGrid.Columns.Add("Method", "Phương thức");
+            recentPaymentsGrid.Columns["Amt"].DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleRight;
+            foreach (Payment p in b.Payments.Take(8))
+            {
+                recentPaymentsGrid.Rows.Add(p.TransactionCode, p.InvoiceCode, p.CustomerName, string.Format("{0:N0}", p.Amount), p.PaymentMethod);
+            }
+
+            activityList.Items.Clear();
+            foreach (ActivityLog log in b.Activities)
+            {
+                activityList.Items.Add(string.Format("[{0:dd/MM HH:mm}] {1}: {2}", log.CreatedAt, log.ActorName, log.Action));
             }
         }
     }
