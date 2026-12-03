@@ -263,12 +263,12 @@ namespace AquaBill.WinForms.Forms
             using (Form dlg = new Form())
             {
                 dlg.Text = "Lập hóa đơn tiền nước mới";
-                dlg.Width = 540;
-                dlg.Height = 440;
+                dlg.Width = 570;
+                dlg.Height = 445;
                 UiTheme.StyleModalDialog(dlg);
 
                 Label l1 = new Label { Text = "Bản ghi chỉ số *", Location = new Point(20, 22), AutoSize = true, Font = UiTheme.FontBold };
-                ComboBox cboRead = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Location = new Point(160, 18), Width = 340 };
+                ComboBox cboRead = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Location = new Point(185, 18), Width = 345 };
                 foreach (MeterReading r in pending)
                 {
                     cboRead.Items.Add(new ReadingOption { Id = r.Id, Label = string.Format("{0} - {1} ({2} m³ | {3})", r.MeterCode, r.CustomerName, r.Consumption, r.Period) });
@@ -277,14 +277,14 @@ namespace AquaBill.WinForms.Forms
                 cboRead.SelectedIndex = 0;
 
                 Label l2 = new Label { Text = "Trạng thái khởi tạo", Location = new Point(20, 62), AutoSize = true, Font = UiTheme.FontBold };
-                ComboBox cboInit = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Location = new Point(160, 58), Width = 160 };
+                ComboBox cboInit = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Location = new Point(185, 58), Width = 170 };
                 cboInit.Items.AddRange(new object[] { "issued", "draft" });
                 cboInit.SelectedIndex = 0;
 
                 Label l3 = new Label { Text = "Hạn thanh toán", Location = new Point(20, 102), AutoSize = true, Font = UiTheme.FontBold };
-                DateTimePicker dtDue = new DateTimePicker { Location = new Point(160, 98), Width = 160, Value = DateTime.Today.AddDays(dueDays > 0 ? dueDays : 15), Format = DateTimePickerFormat.Short };
+                DateTimePicker dtDue = new DateTimePicker { Location = new Point(185, 98), Width = 170, Value = DateTime.Today.AddDays(dueDays > 0 ? dueDays : 15), Format = DateTimePickerFormat.Short };
 
-                TextBox txtPreview = new TextBox { Location = new Point(20, 140), Size = new Size(480, 195), Multiline = true, ReadOnly = true, BackColor = Color.White, Font = new Font("Consolas", 9.5f), BorderStyle = BorderStyle.FixedSingle };
+                TextBox txtPreview = new TextBox { Location = new Point(20, 140), Size = new Size(510, 195), Multiline = true, ReadOnly = true, BackColor = Color.White, Font = new Font("Consolas", 9.5f), BorderStyle = BorderStyle.FixedSingle };
 
                 Action updatePreview = delegate
                 {
@@ -314,7 +314,8 @@ namespace AquaBill.WinForms.Forms
                 cboRead.SelectedIndexChanged += delegate { updatePreview(); };
                 updatePreview();
 
-                ErpButton btnConfirm = new ErpButton { Text = "Xác nhận lập hóa đơn", Kind = ErpButtonKind.Primary, Location = new Point(320, 350), Width = 180 };
+                ErpButton btnConfirm = new ErpButton { Text = "Xác nhận lập hóa đơn", Kind = ErpButtonKind.Primary, Width = 188 };
+                UiTheme.AlignBottomRight(dlg, btnConfirm, 350, 24);
                 btnConfirm.Click += delegate
                 {
                     ReadingOption opt = cboRead.SelectedItem as ReadingOption;

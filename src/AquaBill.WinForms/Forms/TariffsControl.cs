@@ -188,29 +188,30 @@ namespace AquaBill.WinForms.Forms
             using (Form dlg = new Form())
             {
                 dlg.Text = "Tạo biểu giá 3 bậc chuẩn";
-                dlg.Width = 480;
+                dlg.Width = 510;
                 dlg.Height = 350;
                 UiTheme.StyleModalDialog(dlg);
 
                 Label l1 = new Label { Text = "Mã biểu giá *", Location = new Point(20, 24), AutoSize = true, Font = UiTheme.FontBold };
-                TextBox tCode = new TextBox { Location = new Point(165, 20), Width = 275, Text = "BG-NEW-" + new Random().Next(100, 999), BorderStyle = BorderStyle.FixedSingle };
+                TextBox tCode = new TextBox { Location = new Point(195, 20), Width = 275, Text = "BG-NEW-" + new Random().Next(100, 999), BorderStyle = BorderStyle.FixedSingle };
 
                 Label l2 = new Label { Text = "Tên biểu giá *", Location = new Point(20, 64), AutoSize = true, Font = UiTheme.FontBold };
-                TextBox tName = new TextBox { Location = new Point(165, 60), Width = 275, Text = "Biểu giá mới " + DateTime.Today.Year, BorderStyle = BorderStyle.FixedSingle };
+                TextBox tName = new TextBox { Location = new Point(195, 60), Width = 275, Text = "Biểu giá mới " + DateTime.Today.Year, BorderStyle = BorderStyle.FixedSingle };
 
                 Label l3 = new Label { Text = "Nhóm KH *", Location = new Point(20, 104), AutoSize = true, Font = UiTheme.FontBold };
-                ComboBox cboType = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Location = new Point(165, 100), Width = 275, DataSource = types, DisplayMember = "Name", ValueMember = "Id" };
+                ComboBox cboType = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Location = new Point(195, 100), Width = 275, DataSource = types, DisplayMember = "Name", ValueMember = "Id" };
 
                 Label l4 = new Label { Text = "Đơn giá B1 (0-10m³)", Location = new Point(20, 144), AutoSize = true, Font = UiTheme.FontBold };
-                NumericUpDown nP1 = new NumericUpDown { Location = new Point(165, 140), Width = 275, Maximum = 100000, Value = 5500, Increment = 500 };
+                NumericUpDown nP1 = new NumericUpDown { Location = new Point(195, 140), Width = 275, Maximum = 100000, Value = 5500, Increment = 500 };
 
                 Label l5 = new Label { Text = "Đơn giá B2 (10-20m³)", Location = new Point(20, 184), AutoSize = true, Font = UiTheme.FontBold };
-                NumericUpDown nP2 = new NumericUpDown { Location = new Point(165, 180), Width = 275, Maximum = 100000, Value = 6800, Increment = 500 };
+                NumericUpDown nP2 = new NumericUpDown { Location = new Point(195, 180), Width = 275, Maximum = 100000, Value = 6800, Increment = 500 };
 
                 Label l6 = new Label { Text = "Đơn giá B3 (>20m³)", Location = new Point(20, 224), AutoSize = true, Font = UiTheme.FontBold };
-                NumericUpDown nP3 = new NumericUpDown { Location = new Point(165, 220), Width = 275, Maximum = 100000, Value = 8200, Increment = 500 };
+                NumericUpDown nP3 = new NumericUpDown { Location = new Point(195, 220), Width = 275, Maximum = 100000, Value = 8200, Increment = 500 };
 
-                ErpButton btnSave = new ErpButton { Text = "Lưu biểu giá", Kind = ErpButtonKind.Primary, Location = new Point(310, 268), Width = 130 };
+                ErpButton btnSave = new ErpButton { Text = "Lưu biểu giá", Kind = ErpButtonKind.Primary, Width = 140 };
+                UiTheme.AlignBottomRight(dlg, btnSave, 268, 24);
                 btnSave.Click += delegate
                 {
                     if (string.IsNullOrWhiteSpace(tCode.Text) || string.IsNullOrWhiteSpace(tName.Text) || cboType.SelectedValue == null)

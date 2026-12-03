@@ -60,15 +60,25 @@ namespace AquaBill.WinForms.Components
     {
         private bool hovering;
         private bool pressing;
+        private ErpIcon icon = ErpIcon.None;
+        private bool autoFitWidth = true;
 
         public ErpButtonKind Kind { get; set; }
-        public ErpIcon Icon { get; set; }
+        public ErpIcon Icon
+        {
+            get { return icon; }
+            set { icon = value; FitToText(); Invalidate(); }
+        }
         public int CornerRadius { get; set; }
+        public bool AutoFitWidth
+        {
+            get { return autoFitWidth; }
+            set { autoFitWidth = value; if (autoFitWidth) FitToText(); }
+        }
 
         public ErpButton()
         {
             Kind = ErpButtonKind.Primary;
-            Icon = ErpIcon.None;
             CornerRadius = 8;
             Height = 36;
             Width = 136;
@@ -77,6 +87,39 @@ namespace AquaBill.WinForms.Components
             SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
         }
 
+        private Size MeasureMinSize()
+        {
+            string label = Text ?? string.Empty;
+            if (string.IsNullOrEmpty(label)) return new Size(36, 36);
+            Size textSize = TextRenderer.MeasureText(label, Font, new Size(int.MaxValue, int.MaxValue),
+                TextFormatFlags.SingleLine | TextFormatFlags.NoPrefix);
+            int iconW = icon != ErpIcon.None ? 15 + 8 : 0;
+            return new Size(textSize.Width + iconW + 28, Math.Max(36, textSize.Height + 14));
+        }
+
+        public void FitToText()
+        {
+            if (!autoFitWidth || Dock == DockStyle.Fill || Dock == DockStyle.Top || Dock == DockStyle.Bottom) return;
+            if (string.IsNullOrEmpty(Text)) return;
+            Size min = MeasureMinSize();
+            if (Width < min.Width) Width = min.Width;
+            if (Height < min.Height) Height = min.Height;
+        }
+
+        protected override void SetBoundsCore(int x, int y, int width, int height, BoundsSpecified specified)
+        {
+            if (autoFitWidth && Dock != DockStyle.Fill && Dock != DockStyle.Top && Dock != DockStyle.Bottom && !string.IsNullOrEmpty(Text))
+            {
+                Size min = MeasureMinSize();
+                if ((specified & BoundsSpecified.Width) != 0 && width < min.Width) width = min.Width;
+                if ((specified & BoundsSpecified.Height) != 0 && height < min.Height) height = min.Height;
+            }
+            base.SetBoundsCore(x, y, width, height, specified);
+        }
+
+        protected override void OnHandleCreated(EventArgs e) { base.OnHandleCreated(e); FitToText(); }
+        protected override void OnTextChanged(EventArgs e) { base.OnTextChanged(e); FitToText(); Invalidate(); }
+        protected override void OnFontChanged(EventArgs e) { base.OnFontChanged(e); FitToText(); Invalidate(); }
         protected override void OnMouseEnter(EventArgs e) { hovering = true; Invalidate(); base.OnMouseEnter(e); }
         protected override void OnMouseLeave(EventArgs e) { hovering = false; pressing = false; Invalidate(); base.OnMouseLeave(e); }
         protected override void OnMouseDown(MouseEventArgs e) { if (e.Button == MouseButtons.Left) { pressing = true; Invalidate(); } base.OnMouseDown(e); }
@@ -135,25 +178,26 @@ namespace AquaBill.WinForms.Components
             string label = Text ?? string.Empty;
             Size textSize = string.IsNullOrEmpty(label)
                 ? Size.Empty
-                : TextRenderer.MeasureText(g, label, Font, new Size(int.MaxValue, int.MaxValue), TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix);
+                : TextRenderer.MeasureText(g, label, Font, new Size(int.MaxValue, int.MaxValue), TextFormatFlags.SingleLine | TextFormatFlags.NoPrefix);
 
-            bool hasIcon = Icon != ErpIcon.None;
+            bool hasIcon = icon != ErpIcon.None;
             float iconSize = 15f;
             float gap = hasIcon && !string.IsNullOrEmpty(label) ? 7f : 0f;
             float totalW = (hasIcon ? iconSize : 0f) + gap + textSize.Width;
-            float startX = Math.Max(8f, (Width - totalW) / 2f);
+            float startX = Math.Max(10f, (Width - totalW) / 2f);
 
             if (hasIcon)
             {
-                VectorIcons.Draw(g, Icon, new RectangleF(startX, (Height - iconSize) / 2f, iconSize, iconSize), fg, 1.75f);
+                VectorIcons.Draw(g, icon, new RectangleF(startX, (Height - iconSize) / 2f, iconSize, iconSize), fg, 1.75f);
                 startX += iconSize + gap;
             }
 
             if (!string.IsNullOrEmpty(label))
             {
-                Rectangle textRect = new Rectangle((int)Math.Round(startX), 0, Math.Max(10, Width - (int)Math.Round(startX) - 6), Height);
+                int ix = (int)Math.Round(startX);
+                Rectangle textRect = new Rectangle(ix, 0, Math.Max(10, Width - ix - 2), Height);
                 TextRenderer.DrawText(g, label, Font, textRect, fg,
-                    TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix);
+                    TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine | TextFormatFlags.NoPrefix);
             }
         }
     }
@@ -174,7 +218,7 @@ namespace AquaBill.WinForms.Components
 
         public KpiCard()
         {
-            Size = new Size(228, 114);
+            Size = new Size(228, 122);
             Margin = new Padding(0, 0, 12, 10);
         }
 
@@ -185,29 +229,33 @@ namespace AquaBill.WinForms.Components
             g.SmoothingMode = SmoothingMode.AntiAlias;
             g.TextRenderingHint = TextRenderingHint.ClearTypeGridFit;
 
-            RectangleF badgeRect = new RectangleF(16f, 15f, 34f, 34f);
+            RectangleF badgeRect = new RectangleF(16f, 14f, 34f, 34f);
             using (GraphicsPath bp = VectorIcons.CreateRoundRect(badgeRect, 8f))
             using (SolidBrush bb = new SolidBrush(Color.FromArgb(24, AccentColor)))
             {
                 g.FillPath(bb, bp);
             }
-            VectorIcons.Draw(g, IconType, new RectangleF(24f, 23f, 18f, 18f), AccentColor, 1.8f);
+            VectorIcons.Draw(g, IconType, new RectangleF(24f, 22f, 18f, 18f), AccentColor, 1.8f);
 
             using (Font fTitle = new Font("Segoe UI", 8.8f, FontStyle.Bold))
             using (Font fVal = new Font("Segoe UI", 15f, FontStyle.Bold))
             using (Font fSub = new Font("Segoe UI", 8.2f, FontStyle.Regular))
             {
-                Rectangle titleRect = new Rectangle(58, 15, Math.Max(40, Width - 72), 34);
+                int titleH = Math.Max(34, fTitle.Height * 2 + 2);
+                Rectangle titleRect = new Rectangle(58, 12, Math.Max(40, Width - 72), titleH);
                 TextRenderer.DrawText(g, titleText ?? string.Empty, fTitle, titleRect, UiTheme.TextSecondary,
                     TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.WordBreak | TextFormatFlags.NoPrefix);
 
-                Rectangle valRect = new Rectangle(16, 55, Math.Max(40, Width - 32), 28);
+                int valTop = Math.Max(52, titleRect.Bottom + 4);
+                int valH = Math.Max(28, fVal.Height + 4);
+                Rectangle valRect = new Rectangle(16, valTop, Math.Max(40, Width - 32), valH);
                 TextRenderer.DrawText(g, valueText ?? string.Empty, fVal, valRect, UiTheme.TextPrimary,
                     TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
 
                 if (!string.IsNullOrEmpty(subtitleText))
                 {
-                    Rectangle subRect = new Rectangle(16, 86, Math.Max(40, Width - 32), 18);
+                    int subTop = Math.Max(84, valRect.Bottom + 2);
+                    Rectangle subRect = new Rectangle(16, subTop, Math.Max(40, Width - 32), Math.Max(18, fSub.Height + 2));
                     TextRenderer.DrawText(g, subtitleText, fSub, subRect, AccentColor,
                         TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
                 }
@@ -220,7 +268,6 @@ namespace AquaBill.WinForms.Components
         public ScreenHeader(string breadcrumb, string title, string subtitle)
         {
             Dock = DockStyle.Top;
-            Height = 78;
             BackColor = UiTheme.Background;
             Padding = new Padding(0, 2, 0, 8);
 
@@ -236,7 +283,7 @@ namespace AquaBill.WinForms.Components
             lblTitle.Text = title;
             lblTitle.Font = UiTheme.FontTitle;
             lblTitle.ForeColor = UiTheme.TextPrimary;
-            lblTitle.Location = new Point(0, 19);
+            lblTitle.Location = new Point(0, lblCrumb.PreferredHeight + 3);
             lblTitle.AutoSize = true;
             lblTitle.UseMnemonic = false;
 
@@ -244,11 +291,13 @@ namespace AquaBill.WinForms.Components
             lblSub.Text = subtitle;
             lblSub.Font = UiTheme.FontSubtitle;
             lblSub.ForeColor = UiTheme.TextSecondary;
-            lblSub.Location = new Point(0, 50);
-            lblSub.Size = new Size(Math.Max(200, Width - 8), 20);
+            lblSub.Location = new Point(0, lblTitle.Top + lblTitle.PreferredHeight + 3);
+            lblSub.Size = new Size(Math.Max(200, Width - 8), lblSub.PreferredHeight + 2);
             lblSub.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
             lblSub.AutoEllipsis = true;
             lblSub.UseMnemonic = false;
+
+            Height = Math.Max(78, lblSub.Top + lblSub.Height + 8);
 
             Controls.Add(lblCrumb);
             Controls.Add(lblTitle);
@@ -267,8 +316,8 @@ namespace AquaBill.WinForms.Components
 
         public SidebarNavItem()
         {
-            Height = 36;
-            Width = 224;
+            Height = Math.Max(36, TextRenderer.MeasureText("Ag", UiTheme.FontBody).Height + 16);
+            Width = 238;
             Cursor = Cursors.Hand;
             Margin = new Padding(0, 2, 0, 2);
             SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);

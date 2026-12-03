@@ -22,10 +22,10 @@ namespace AquaBill.WinForms.Forms
         public DangNhap()
         {
             Name = "DangNhap";
-            AutoScaleMode = AutoScaleMode.Dpi;
+            AutoScaleMode = AutoScaleMode.None;
             Text = "AquaBill - Đăng nhập hệ thống";
-            Width = 860;
-            Height = 540;
+            Width = 880;
+            Height = 550;
             FormBorderStyle = FormBorderStyle.FixedDialog;
             MaximizeBox = false;
             StartPosition = FormStartPosition.CenterScreen;
@@ -90,7 +90,8 @@ namespace AquaBill.WinForms.Forms
                 Font = new Font("Segoe UI", 9.2f),
                 ForeColor = Color.FromArgb(203, 213, 225),
                 Location = new Point(32, 226),
-                Size = new Size(284, 110)
+                Size = new Size(284, 120),
+                UseMnemonic = false
             };
 
             lblDbStatus = new Label
@@ -195,7 +196,7 @@ namespace AquaBill.WinForms.Forms
                 Kind = ErpButtonKind.Primary,
                 Icon = ErpIcon.Shield,
                 Location = new Point(28, 282),
-                Width = 248,
+                Width = 244,
                 Height = 40
             };
             btnLogin.Click += OnLoginClick;
@@ -205,16 +206,21 @@ namespace AquaBill.WinForms.Forms
                 Text = "Thoát",
                 Kind = ErpButtonKind.Secondary,
                 Icon = ErpIcon.Exit,
-                Location = new Point(286, 282),
-                Width = 102,
+                Location = new Point(Math.Max(282, btnLogin.Right + 10), 282),
+                Width = 104,
                 Height = 40
             };
             btnExit.Click += delegate { this.Close(); };
 
+            if (btnExit.Right + 28 > card.Width)
+            {
+                card.Width = btnExit.Right + 28;
+            }
+
             Panel hintBox = new Panel
             {
-                Location = new Point(28, 336),
-                Size = new Size(360, 54),
+                Location = new Point(28, btnLogin.Bottom + 14),
+                Size = new Size(card.Width - 56, 60),
                 BackColor = UiTheme.Background
             };
             Label lblHint = new Label
@@ -222,9 +228,13 @@ namespace AquaBill.WinForms.Forms
                 Text = "Tài khoản mẫu (MK: 123456): kieugiahuy (Admin) | ngogiahuy (Kế toán)\nnguyentrungduc (NV) | dinhtiendat (Ghi số) | nguyenduyan (Quản lý)",
                 Font = new Font("Segoe UI", 7.8f),
                 ForeColor = UiTheme.TextSecondary,
-                Location = new Point(8, 8),
-                Size = new Size(344, 38)
+                Location = new Point(10, 8),
+                AutoSize = true,
+                MaximumSize = new Size(hintBox.Width - 20, 0)
             };
+            hintBox.Height = Math.Max(56, lblHint.PreferredHeight + 16);
+            card.Height = Math.Max(card.Height, hintBox.Bottom + 20);
+            Height = Math.Max(Height, card.Bottom + 64);
             hintBox.Controls.Add(lblHint);
 
             card.Controls.AddRange(new Control[]

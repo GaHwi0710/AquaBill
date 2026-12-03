@@ -98,7 +98,7 @@ namespace AquaBill.WinForms.Forms
             grid.ColumnHeadersDefaultCellStyle.WrapMode = DataGridViewTriState.False;
             grid.ColumnHeadersDefaultCellStyle.Font = new Font("Segoe UI", 8.5f, FontStyle.Bold);
             grid.ColumnHeadersDefaultCellStyle.Padding = new Padding(6, 0, 6, 0);
-            grid.ColumnHeadersHeight = 40;
+            grid.ColumnHeadersHeight = Math.Max(40, grid.ColumnHeadersDefaultCellStyle.Font.Height + 22);
             grid.ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.DisableResizing;
             grid.RowHeadersDefaultCellStyle.SelectionBackColor = Color.FromArgb(204, 251, 241);
             grid.RowHeadersDefaultCellStyle.SelectionForeColor = TextPrimary;
@@ -108,7 +108,7 @@ namespace AquaBill.WinForms.Forms
             grid.DefaultCellStyle.SelectionBackColor = Color.FromArgb(204, 251, 241);
             grid.DefaultCellStyle.SelectionForeColor = TextPrimary;
             grid.AlternatingRowsDefaultCellStyle.BackColor = Color.FromArgb(250, 252, 254);
-            grid.RowTemplate.Height = 38;
+            grid.RowTemplate.Height = Math.Max(38, FontBody.Height + 18);
             grid.RowHeadersVisible = false;
             grid.AllowUserToAddRows = false;
             grid.AllowUserToDeleteRows = false;
@@ -148,6 +148,7 @@ namespace AquaBill.WinForms.Forms
 
         public static void StyleModalDialog(Form dlg)
         {
+            dlg.AutoScaleMode = AutoScaleMode.None;
             dlg.BackColor = Background;
             dlg.Font = FontBody;
             dlg.ForeColor = TextPrimary;
@@ -155,6 +156,21 @@ namespace AquaBill.WinForms.Forms
             dlg.MaximizeBox = false;
             dlg.MinimizeBox = false;
             dlg.StartPosition = FormStartPosition.CenterParent;
+            dlg.KeyPreview = true;
+            dlg.KeyDown += delegate(object s, KeyEventArgs e)
+            {
+                if (e.KeyCode == Keys.Escape)
+                {
+                    dlg.Close();
+                }
+            };
+        }
+
+        public static void AlignBottomRight(Control parent, ErpButton btn, int y, int rightMargin = 20)
+        {
+            btn.FitToText();
+            btn.Location = new Point(Math.Max(16, parent.ClientSize.Width - btn.Width - rightMargin), y);
+            btn.Anchor = AnchorStyles.Bottom | AnchorStyles.Right;
         }
 
         public static ErpCard WrapGridInCard(DataGridView grid)
@@ -169,20 +185,21 @@ namespace AquaBill.WinForms.Forms
 
         public static ErpCard CreateInputWrapper(TextBox txt, int width, Padding margin, bool readOnlyStyle = false)
         {
+            txt.BorderStyle = BorderStyle.None;
+            txt.Font = FontBody;
+            txt.ForeColor = TextPrimary;
+            txt.BackColor = readOnlyStyle ? Background : Surface;
+            int boxH = Math.Max(36, txt.PreferredHeight + 16);
             ErpCard box = new ErpCard
             {
                 CornerRadius = 7,
                 BorderColor = Border,
                 FillColor = readOnlyStyle ? Background : Surface,
                 BackColor = Surface,
-                Size = new Size(width, 36),
+                Size = new Size(width, boxH),
                 Margin = margin
             };
-            txt.BorderStyle = BorderStyle.None;
-            txt.Font = FontBody;
-            txt.ForeColor = TextPrimary;
-            txt.BackColor = readOnlyStyle ? Background : Surface;
-            txt.Location = new Point(10, 9);
+            txt.Location = new Point(10, Math.Max(5, (boxH - txt.PreferredHeight) / 2));
             txt.Width = Math.Max(40, width - 20);
             txt.Anchor = AnchorStyles.Left | AnchorStyles.Right | AnchorStyles.Top;
             txt.Enter += delegate { box.BorderColor = Primary; box.Invalidate(); };

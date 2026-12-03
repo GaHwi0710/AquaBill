@@ -185,8 +185,8 @@ namespace AquaBill.WinForms.Forms
             using (Form dlg = new Form())
             {
                 dlg.Text = isNew ? "Thêm khách hàng mới" : "Cập nhật khách hàng " + existing.CustomerCode;
-                dlg.Width = 460;
-                dlg.Height = 395;
+                dlg.Width = 510;
+                dlg.Height = 405;
                 UiTheme.StyleModalDialog(dlg);
 
                 TextBox tCode = AddField(dlg, "Mã khách hàng *", 20, isNew ? "KH-" + new Random().Next(100, 999) : existing.CustomerCode);
@@ -197,10 +197,11 @@ namespace AquaBill.WinForms.Forms
                 TextBox tAddr = AddField(dlg, "Địa chỉ *", 220, isNew ? "" : existing.Address);
 
                 Label lblType = new Label { Text = "Nhóm khách hàng", Location = new Point(20, 274), AutoSize = true, Font = UiTheme.FontBold };
-                ComboBox cboType = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Location = new Point(150, 270), Width = 274, DataSource = types, DisplayMember = "Name", ValueMember = "Id" };
+                ComboBox cboType = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Location = new Point(180, 270), Width = 290, DataSource = types, DisplayMember = "Name", ValueMember = "Id" };
                 if (!isNew) cboType.SelectedValue = existing.CustomerTypeId;
 
-                ErpButton btnSave = new ErpButton { Text = "Lưu thông tin", Kind = ErpButtonKind.Primary, Location = new Point(294, 314), Width = 130 };
+                ErpButton btnSave = new ErpButton { Text = "Lưu thông tin", Kind = ErpButtonKind.Primary, Width = 140 };
+                UiTheme.AlignBottomRight(dlg, btnSave, 316, 24);
                 btnSave.Click += delegate
                 {
                     if (string.IsNullOrWhiteSpace(tCode.Text) || string.IsNullOrWhiteSpace(tName.Text) || string.IsNullOrWhiteSpace(tPhone.Text) || string.IsNullOrWhiteSpace(tAddr.Text))
@@ -242,10 +243,12 @@ namespace AquaBill.WinForms.Forms
 
         private TextBox AddField(Form dlg, string label, int y, string val)
         {
-            Label lbl = new Label { Text = label, Location = new Point(20, y + 4), AutoSize = true, Font = UiTheme.FontBold };
-            TextBox txt = new TextBox { Location = new Point(150, y), Width = 274, Text = val ?? string.Empty, BorderStyle = BorderStyle.FixedSingle };
+            Label lbl = new Label { Text = label, Location = new Point(20, y + 8), AutoSize = true, Font = UiTheme.FontBold };
+            TextBox txt = new TextBox { Text = val ?? string.Empty };
+            ErpCard wrap = UiTheme.CreateInputWrapper(txt, 290, new Padding(0));
+            wrap.Location = new Point(180, y);
             dlg.Controls.Add(lbl);
-            dlg.Controls.Add(txt);
+            dlg.Controls.Add(wrap);
             return txt;
         }
 
@@ -369,7 +372,7 @@ namespace AquaBill.WinForms.Forms
                     pvGrid.Rows[idx].Cells["Check"].Style.ForeColor = row.IsValid ? UiTheme.Success : UiTheme.Danger;
                 }
 
-                ErpButton btnTemplate = new ErpButton { Text = "Tải file mẫu .xlsx", Kind = ErpButtonKind.Secondary, Location = new Point(16, 428), Width = 148 };
+                ErpButton btnTemplate = new ErpButton { Text = "Tải file mẫu .xlsx", Kind = ErpButtonKind.Secondary, Location = new Point(16, 428), Width = 156, Anchor = AnchorStyles.Bottom | AnchorStyles.Left };
                 btnTemplate.Click += delegate
                 {
                     using (SaveFileDialog sfd = new SaveFileDialog { Filter = "Excel (*.xlsx)|*.xlsx", FileName = "Mau_Nhap_KhachHang.xlsx" })
@@ -397,7 +400,8 @@ namespace AquaBill.WinForms.Forms
                     }
                 };
 
-                ErpButton btnConfirm = new ErpButton { Text = string.Format("Nhập {0} dòng hợp lệ", validCount), Kind = ErpButtonKind.Primary, Location = new Point(638, 428), Width = 190 };
+                ErpButton btnConfirm = new ErpButton { Text = string.Format("Nhập {0} dòng hợp lệ", validCount), Kind = ErpButtonKind.Primary, Width = 190 };
+                UiTheme.AlignBottomRight(dlg, btnConfirm, 428, 16);
                 btnConfirm.Enabled = validCount > 0;
                 btnConfirm.Click += delegate
                 {

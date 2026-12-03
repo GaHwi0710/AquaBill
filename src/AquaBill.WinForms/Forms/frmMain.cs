@@ -28,7 +28,7 @@ namespace AquaBill.WinForms.Forms
         public frmMain()
         {
             Name = "frmMain";
-            AutoScaleMode = AutoScaleMode.Dpi;
+            AutoScaleMode = AutoScaleMode.None;
             Text = "AquaBill ERP – Quản lý & Tính tiền Nước Sạch (.NET Framework 4.8 + SQL Server 2022)";
             WindowState = FormWindowState.Maximized;
             MinimumSize = new Size(1180, 720);
@@ -136,15 +136,16 @@ namespace AquaBill.WinForms.Forms
 
             ErpButton btnCollapse = new ErpButton
             {
+                AutoFitWidth = false,
                 Text = string.Empty,
                 Kind = ErpButtonKind.Ghost,
                 Icon = ErpIcon.Menu,
-                Location = new Point(10, 13),
+                Location = new Point(10, 14),
                 Size = new Size(36, 36)
             };
             btnCollapse.Click += delegate { ToggleSidebar(); };
 
-            Panel logoMark = new Panel { Location = new Point(54, 13), Size = new Size(36, 36), BackColor = UiTheme.Surface };
+            Panel logoMark = new Panel { Location = new Point(54, 14), Size = new Size(36, 36), BackColor = UiTheme.Surface };
             logoMark.Paint += delegate(object s, PaintEventArgs e)
             {
                 Graphics g = e.Graphics;
@@ -162,7 +163,7 @@ namespace AquaBill.WinForms.Forms
                 Text = "AquaBill",
                 Font = new Font("Segoe UI", 12.5f, FontStyle.Bold),
                 ForeColor = UiTheme.TextPrimary,
-                Location = new Point(98, 11),
+                Location = new Point(98, 9),
                 AutoSize = true
             };
             Label lblAppSub = new Label
@@ -170,7 +171,7 @@ namespace AquaBill.WinForms.Forms
                 Text = "SQL Server 2022  •  .NET 4.8",
                 Font = new Font("Segoe UI", 8.2f),
                 ForeColor = UiTheme.Primary,
-                Location = new Point(99, 35),
+                Location = new Point(99, lblAppTitle.Top + lblAppTitle.PreferredHeight + 1),
                 AutoSize = true
             };
 
@@ -181,7 +182,7 @@ namespace AquaBill.WinForms.Forms
                 AutoSizeMode = AutoSizeMode.GrowAndShrink,
                 FlowDirection = FlowDirection.RightToLeft,
                 WrapContents = false,
-                Padding = new Padding(0, 12, 0, 0),
+                Padding = new Padding(6, 12, 0, 0),
                 BackColor = UiTheme.Surface
             };
 
@@ -190,8 +191,6 @@ namespace AquaBill.WinForms.Forms
                 Text = "Thoát",
                 Kind = ErpButtonKind.Danger,
                 Icon = ErpIcon.Exit,
-                Width = 90,
-                Height = 36,
                 Margin = new Padding(8, 0, 0, 0)
             };
             btnExit.Click += delegate { this.Close(); };
@@ -201,18 +200,21 @@ namespace AquaBill.WinForms.Forms
                 Text = "Đăng xuất",
                 Kind = ErpButtonKind.Secondary,
                 Icon = ErpIcon.Logout,
-                Width = 112,
-                Height = 36,
                 Margin = new Padding(8, 0, 0, 0)
             };
             btnLogout.Click += delegate { PerformLogout(); };
 
             UserInfo user = AuthService.CurrentUser;
             string chipLabelText = user != null ? string.Format("{0}  •  {1}", user.FullName, user.RoleLabel) : "Khách";
-            int chipTextWidth = TextRenderer.MeasureText(chipLabelText, new Font("Segoe UI", 8.8f, FontStyle.Bold)).Width;
+            int chipTextWidth;
+            using (Font chipFont = new Font("Segoe UI", 8.8f, FontStyle.Bold))
+            {
+                chipTextWidth = TextRenderer.MeasureText(chipLabelText, chipFont).Width;
+            }
+            int chipH = Math.Max(36, btnLogout.Height);
             Panel userChip = new Panel
             {
-                Height = 36,
+                Height = chipH,
                 Width = Math.Max(220, chipTextWidth + 56),
                 BackColor = UiTheme.Background,
                 Margin = new Padding(0, 0, 4, 0)
@@ -227,22 +229,25 @@ namespace AquaBill.WinForms.Forms
                 {
                     g.DrawPath(pen, gp);
                 }
+                float avTop = (userChip.Height - 24f) / 2f;
                 using (SolidBrush av = new SolidBrush(UiTheme.Primary))
                 {
-                    g.FillEllipse(av, 8f, 6f, 24f, 24f);
+                    g.FillEllipse(av, 8f, avTop, 24f, 24f);
                 }
                 string initial = user != null && !string.IsNullOrEmpty(user.FullName) ? user.FullName.Substring(0, 1).ToUpperInvariant() : "U";
                 using (Font af = new Font("Segoe UI", 8.8f, FontStyle.Bold))
                 {
-                    TextRenderer.DrawText(g, initial, af, new Rectangle(8, 6, 24, 24), Color.White,
+                    TextRenderer.DrawText(g, initial, af, new Rectangle(8, (int)Math.Round(avTop), 24, 24), Color.White,
                         TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
                 }
                 using (Font uf = new Font("Segoe UI", 8.8f, FontStyle.Bold))
                 {
-                    TextRenderer.DrawText(g, chipLabelText, uf, new Rectangle(40, 0, userChip.Width - 50, userChip.Height), UiTheme.TextPrimary,
+                    TextRenderer.DrawText(g, chipLabelText, uf, new Rectangle(40, 0, userChip.Width - 48, userChip.Height), UiTheme.TextPrimary,
                         TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
                 }
             };
+
+            topHeaderPanel.Height = Math.Max(64, Math.Max(lblAppSub.Top + lblAppSub.PreferredHeight + 10, chipH + 24));
 
             rightHeader.Controls.Add(btnExit);
             rightHeader.Controls.Add(btnLogout);
@@ -257,7 +262,7 @@ namespace AquaBill.WinForms.Forms
             sidebarPanel = new Panel
             {
                 Dock = DockStyle.Left,
-                Width = 248,
+                Width = 258,
                 BackColor = UiTheme.Secondary
             };
 
@@ -334,8 +339,7 @@ namespace AquaBill.WinForms.Forms
                 NavKey = key,
                 LabelText = label,
                 Icon = icon,
-                Width = 228,
-                Height = 36
+                Width = 238
             };
             navTooltip.SetToolTip(item, label);
             item.Click += delegate
@@ -356,7 +360,7 @@ namespace AquaBill.WinForms.Forms
         private void ToggleSidebar()
         {
             sidebarCollapsed = !sidebarCollapsed;
-            sidebarPanel.Width = sidebarCollapsed ? 68 : 248;
+            sidebarPanel.Width = sidebarCollapsed ? 68 : 258;
 
             foreach (Label gh in groupHeaders)
             {
@@ -365,7 +369,7 @@ namespace AquaBill.WinForms.Forms
             foreach (SidebarNavItem item in navItems)
             {
                 item.Collapsed = sidebarCollapsed;
-                item.Width = sidebarCollapsed ? 50 : 228;
+                item.Width = sidebarCollapsed ? 50 : 238;
                 item.Invalidate();
             }
         }

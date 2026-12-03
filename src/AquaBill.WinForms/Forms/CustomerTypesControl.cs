@@ -119,20 +119,21 @@ namespace AquaBill.WinForms.Forms
             using (Form dlg = new Form())
             {
                 dlg.Text = isNew ? "Thêm nhóm khách hàng mới" : "Chỉnh sửa nhóm " + existing.Code;
-                dlg.Width = 440;
+                dlg.Width = 470;
                 dlg.Height = 250;
                 UiTheme.StyleModalDialog(dlg);
 
                 Label l1 = new Label { Text = "Mã nhóm *", Location = new Point(20, 24), AutoSize = true, Font = UiTheme.FontBold };
-                TextBox tCode = new TextBox { Location = new Point(140, 20), Width = 264, Text = isNew ? "" : existing.Code, ReadOnly = !isNew, BorderStyle = BorderStyle.FixedSingle };
+                TextBox tCode = new TextBox { Location = new Point(155, 20), Width = 280, Text = isNew ? "" : existing.Code, ReadOnly = !isNew, BorderStyle = BorderStyle.FixedSingle };
 
                 Label l2 = new Label { Text = "Tên nhóm *", Location = new Point(20, 64), AutoSize = true, Font = UiTheme.FontBold };
-                TextBox tName = new TextBox { Location = new Point(140, 60), Width = 264, Text = isNew ? "" : existing.Name, BorderStyle = BorderStyle.FixedSingle };
+                TextBox tName = new TextBox { Location = new Point(155, 60), Width = 280, Text = isNew ? "" : existing.Name, BorderStyle = BorderStyle.FixedSingle };
 
                 Label l3 = new Label { Text = "Mô tả", Location = new Point(20, 104), AutoSize = true, Font = UiTheme.FontBold };
-                TextBox tDesc = new TextBox { Location = new Point(140, 100), Width = 264, Text = isNew ? "" : existing.Description, BorderStyle = BorderStyle.FixedSingle };
+                TextBox tDesc = new TextBox { Location = new Point(155, 100), Width = 280, Text = isNew ? "" : existing.Description, BorderStyle = BorderStyle.FixedSingle };
 
-                ErpButton btnSave = new ErpButton { Text = "Lưu thông tin", Kind = ErpButtonKind.Primary, Location = new Point(274, 152), Width = 130 };
+                ErpButton btnSave = new ErpButton { Text = "Lưu thông tin", Kind = ErpButtonKind.Primary, Width = 140 };
+                UiTheme.AlignBottomRight(dlg, btnSave, 152, 20);
                 btnSave.Click += delegate
                 {
                     if (string.IsNullOrWhiteSpace(tCode.Text) || string.IsNullOrWhiteSpace(tName.Text))

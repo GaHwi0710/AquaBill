@@ -142,26 +142,27 @@ namespace AquaBill.WinForms.Forms
             using (Form dlg = new Form())
             {
                 dlg.Text = "Gắn đồng hồ nước mới";
-                dlg.Width = 440;
-                dlg.Height = 320;
+                dlg.Width = 480;
+                dlg.Height = 325;
                 UiTheme.StyleModalDialog(dlg);
 
                 Label l1 = new Label { Text = "Mã đồng hồ *", Location = new Point(20, 24), AutoSize = true, Font = UiTheme.FontBold };
-                TextBox tCode = new TextBox { Location = new Point(150, 20), Width = 246, Text = "DH-" + new Random().Next(1100, 9999), BorderStyle = BorderStyle.FixedSingle };
+                TextBox tCode = new TextBox { Location = new Point(175, 20), Width = 265, Text = "DH-" + new Random().Next(1100, 9999), BorderStyle = BorderStyle.FixedSingle };
 
                 Label l2 = new Label { Text = "Số Serial *", Location = new Point(20, 64), AutoSize = true, Font = UiTheme.FontBold };
-                TextBox tSerial = new TextBox { Location = new Point(150, 60), Width = 246, Text = "SN-VN-" + new Random().Next(1000, 9999), BorderStyle = BorderStyle.FixedSingle };
+                TextBox tSerial = new TextBox { Location = new Point(175, 60), Width = 265, Text = "SN-VN-" + new Random().Next(1000, 9999), BorderStyle = BorderStyle.FixedSingle };
 
                 Label l3 = new Label { Text = "Khách hàng *", Location = new Point(20, 104), AutoSize = true, Font = UiTheme.FontBold };
-                ComboBox cboCust = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Location = new Point(150, 100), Width = 246, DataSource = customers, DisplayMember = "FullName", ValueMember = "Id" };
+                ComboBox cboCust = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Location = new Point(175, 100), Width = 265, DataSource = customers, DisplayMember = "FullName", ValueMember = "Id" };
 
                 Label l4 = new Label { Text = "Chỉ số ban đầu", Location = new Point(20, 144), AutoSize = true, Font = UiTheme.FontBold };
-                NumericUpDown numInit = new NumericUpDown { Location = new Point(150, 140), Width = 246, Maximum = 999999, DecimalPlaces = 2 };
+                NumericUpDown numInit = new NumericUpDown { Location = new Point(175, 140), Width = 265, Maximum = 999999, DecimalPlaces = 2 };
 
                 Label l5 = new Label { Text = "Ghi chú", Location = new Point(20, 184), AutoSize = true, Font = UiTheme.FontBold };
-                TextBox tNote = new TextBox { Location = new Point(150, 180), Width = 246, BorderStyle = BorderStyle.FixedSingle };
+                TextBox tNote = new TextBox { Location = new Point(175, 180), Width = 265, BorderStyle = BorderStyle.FixedSingle };
 
-                ErpButton btnSave = new ErpButton { Text = "Lưu đồng hồ", Kind = ErpButtonKind.Primary, Location = new Point(266, 224), Width = 130 };
+                ErpButton btnSave = new ErpButton { Text = "Lưu đồng hồ", Kind = ErpButtonKind.Primary, Width = 140 };
+                UiTheme.AlignBottomRight(dlg, btnSave, 224, 24);
                 btnSave.Click += delegate
                 {
                     if (string.IsNullOrWhiteSpace(tCode.Text) || string.IsNullOrWhiteSpace(tSerial.Text) || cboCust.SelectedValue == null)
@@ -218,23 +219,24 @@ namespace AquaBill.WinForms.Forms
             using (Form dlg = new Form())
             {
                 dlg.Text = "Cập nhật đồng hồ " + existing.MeterCode;
-                dlg.Width = 440;
+                dlg.Width = 470;
                 dlg.Height = 265;
                 UiTheme.StyleModalDialog(dlg);
 
                 Label l1 = new Label { Text = "Khách hàng", Location = new Point(20, 24), AutoSize = true, Font = UiTheme.FontBold };
-                ComboBox cboCust = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Location = new Point(150, 20), Width = 246, DataSource = customers, DisplayMember = "FullName", ValueMember = "Id" };
+                ComboBox cboCust = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Location = new Point(160, 20), Width = 270, DataSource = customers, DisplayMember = "FullName", ValueMember = "Id" };
                 cboCust.SelectedValue = existing.CustomerId;
 
                 Label l2 = new Label { Text = "Trạng thái", Location = new Point(20, 64), AutoSize = true, Font = UiTheme.FontBold };
-                ComboBox cboStatusDlg = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Location = new Point(150, 60), Width = 246 };
+                ComboBox cboStatusDlg = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Location = new Point(160, 60), Width = 270 };
                 cboStatusDlg.Items.AddRange(new object[] { "active", "broken", "replaced" });
                 cboStatusDlg.SelectedItem = existing.Status;
 
                 Label l3 = new Label { Text = "Ghi chú", Location = new Point(20, 104), AutoSize = true, Font = UiTheme.FontBold };
-                TextBox tNote = new TextBox { Location = new Point(150, 100), Width = 246, Text = existing.Note, BorderStyle = BorderStyle.FixedSingle };
+                TextBox tNote = new TextBox { Location = new Point(160, 100), Width = 270, Text = existing.Note, BorderStyle = BorderStyle.FixedSingle };
 
-                ErpButton btnSave = new ErpButton { Text = "Lưu thay đổi", Kind = ErpButtonKind.Primary, Location = new Point(266, 154), Width = 130 };
+                ErpButton btnSave = new ErpButton { Text = "Lưu thay đổi", Kind = ErpButtonKind.Primary, Width = 140 };
+                UiTheme.AlignBottomRight(dlg, btnSave, 154, 24);
                 btnSave.Click += delegate
                 {
                     try
@@ -272,26 +274,27 @@ namespace AquaBill.WinForms.Forms
             using (Form dlg = new Form())
             {
                 dlg.Text = "Thay thế đồng hồ " + oldMeter.MeterCode;
-                dlg.Width = 450;
+                dlg.Width = 490;
                 dlg.Height = 315;
                 UiTheme.StyleModalDialog(dlg);
 
                 Label l1 = new Label { Text = "Mã ĐH mới *", Location = new Point(20, 24), AutoSize = true, Font = UiTheme.FontBold };
-                TextBox tCode = new TextBox { Location = new Point(170, 20), Width = 236, Text = oldMeter.MeterCode + "-R", BorderStyle = BorderStyle.FixedSingle };
+                TextBox tCode = new TextBox { Location = new Point(190, 20), Width = 260, Text = oldMeter.MeterCode + "-R", BorderStyle = BorderStyle.FixedSingle };
 
                 Label l2 = new Label { Text = "Serial mới *", Location = new Point(20, 64), AutoSize = true, Font = UiTheme.FontBold };
-                TextBox tSerial = new TextBox { Location = new Point(170, 60), Width = 236, Text = "SN-REP-" + new Random().Next(100, 999), BorderStyle = BorderStyle.FixedSingle };
+                TextBox tSerial = new TextBox { Location = new Point(190, 60), Width = 260, Text = "SN-REP-" + new Random().Next(100, 999), BorderStyle = BorderStyle.FixedSingle };
 
                 Label l3 = new Label { Text = "Chỉ số chốt ĐH cũ", Location = new Point(20, 104), AutoSize = true, Font = UiTheme.FontBold };
-                NumericUpDown numOldFinal = new NumericUpDown { Location = new Point(170, 100), Width = 236, Maximum = 999999, DecimalPlaces = 2, Value = oldMeter.LastReading };
+                NumericUpDown numOldFinal = new NumericUpDown { Location = new Point(190, 100), Width = 260, Maximum = 999999, DecimalPlaces = 2, Value = oldMeter.LastReading };
 
                 Label l4 = new Label { Text = "Chỉ số đầu ĐH mới", Location = new Point(20, 144), AutoSize = true, Font = UiTheme.FontBold };
-                NumericUpDown numNewInit = new NumericUpDown { Location = new Point(170, 140), Width = 236, Maximum = 999999, DecimalPlaces = 2, Value = 0 };
+                NumericUpDown numNewInit = new NumericUpDown { Location = new Point(190, 140), Width = 260, Maximum = 999999, DecimalPlaces = 2, Value = 0 };
 
                 Label l5 = new Label { Text = "Lý do thay", Location = new Point(20, 184), AutoSize = true, Font = UiTheme.FontBold };
-                TextBox tReason = new TextBox { Location = new Point(170, 180), Width = 236, Text = "Thay mới định kỳ / hỏng hóc", BorderStyle = BorderStyle.FixedSingle };
+                TextBox tReason = new TextBox { Location = new Point(190, 180), Width = 260, Text = "Thay mới định kỳ / hỏng hóc", BorderStyle = BorderStyle.FixedSingle };
 
-                ErpButton btnConfirm = new ErpButton { Text = "Xác nhận thay", Kind = ErpButtonKind.Primary, Location = new Point(266, 224), Width = 140 };
+                ErpButton btnConfirm = new ErpButton { Text = "Xác nhận thay", Kind = ErpButtonKind.Primary, Width = 148 };
+                UiTheme.AlignBottomRight(dlg, btnConfirm, 224, 24);
                 btnConfirm.Click += delegate
                 {
                     if (string.IsNullOrWhiteSpace(tCode.Text) || string.IsNullOrWhiteSpace(tSerial.Text))

@@ -134,12 +134,13 @@ namespace AquaBill.WinForms.Forms
         {
             UserInfo u = GetSelected();
             if (u == null) return;
-            using (Form dlg = new Form { Text = "Đặt lại mật khẩu - " + u.Username, Width = 390, Height = 190 })
+            using (Form dlg = new Form { Text = "Đặt lại mật khẩu - " + u.Username, Width = 410, Height = 190 })
             {
                 UiTheme.StyleModalDialog(dlg);
                 Label l = new Label { Text = "Mật khẩu mới (>= 6 ký tự):", Location = new Point(20, 22), AutoSize = true, Font = UiTheme.FontBold };
-                TextBox txt = new TextBox { Location = new Point(20, 48), Width = 334, UseSystemPasswordChar = true, BorderStyle = BorderStyle.FixedSingle };
-                ErpButton btn = new ErpButton { Text = "Cập nhật", Kind = ErpButtonKind.Primary, Location = new Point(240, 96), Width = 114 };
+                TextBox txt = new TextBox { Location = new Point(20, 48), Width = 354, UseSystemPasswordChar = true, BorderStyle = BorderStyle.FixedSingle };
+                ErpButton btn = new ErpButton { Text = "Cập nhật", Kind = ErpButtonKind.Primary, Width = 120 };
+                UiTheme.AlignBottomRight(dlg, btn, 96, 20);
                 btn.Click += delegate
                 {
                     if ((txt.Text ?? "").Length < 6) { MessageBox.Show("Mật khẩu tối thiểu 6 ký tự."); return; }
@@ -173,25 +174,26 @@ namespace AquaBill.WinForms.Forms
                 MessageBox.Show("Chưa có dữ liệu vai trò.", "AquaBill");
                 return;
             }
-            using (Form dlg = new Form { Text = "Tạo tài khoản nhân viên mới", Width = 440, Height = 335 })
+            using (Form dlg = new Form { Text = "Tạo tài khoản nhân viên mới", Width = 475, Height = 335 })
             {
                 UiTheme.StyleModalDialog(dlg);
                 Label l1 = new Label { Text = "Tên đăng nhập *", Location = new Point(20, 24), AutoSize = true, Font = UiTheme.FontBold };
-                TextBox tUser = new TextBox { Location = new Point(150, 20), Width = 250, BorderStyle = BorderStyle.FixedSingle };
+                TextBox tUser = new TextBox { Location = new Point(175, 20), Width = 260, BorderStyle = BorderStyle.FixedSingle };
 
                 Label l2 = new Label { Text = "Mật khẩu *", Location = new Point(20, 64), AutoSize = true, Font = UiTheme.FontBold };
-                TextBox tPass = new TextBox { Location = new Point(150, 60), Width = 250, UseSystemPasswordChar = true, Text = "123456", BorderStyle = BorderStyle.FixedSingle };
+                TextBox tPass = new TextBox { Location = new Point(175, 60), Width = 260, UseSystemPasswordChar = true, Text = "123456", BorderStyle = BorderStyle.FixedSingle };
 
                 Label l3 = new Label { Text = "Họ và tên *", Location = new Point(20, 104), AutoSize = true, Font = UiTheme.FontBold };
-                TextBox tName = new TextBox { Location = new Point(150, 100), Width = 250, BorderStyle = BorderStyle.FixedSingle };
+                TextBox tName = new TextBox { Location = new Point(175, 100), Width = 260, BorderStyle = BorderStyle.FixedSingle };
 
                 Label l4 = new Label { Text = "Email", Location = new Point(20, 144), AutoSize = true, Font = UiTheme.FontBold };
-                TextBox tEmail = new TextBox { Location = new Point(150, 140), Width = 250, BorderStyle = BorderStyle.FixedSingle };
+                TextBox tEmail = new TextBox { Location = new Point(175, 140), Width = 260, BorderStyle = BorderStyle.FixedSingle };
 
                 Label l5 = new Label { Text = "Vai trò", Location = new Point(20, 184), AutoSize = true, Font = UiTheme.FontBold };
-                ComboBox cboRole = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Location = new Point(150, 180), Width = 250, DataSource = rolesDt, DisplayMember = "role_name", ValueMember = "id" };
+                ComboBox cboRole = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Location = new Point(175, 180), Width = 260, DataSource = rolesDt, DisplayMember = "role_name", ValueMember = "id" };
 
-                ErpButton btnSave = new ErpButton { Text = "Tạo tài khoản", Kind = ErpButtonKind.Primary, Location = new Point(260, 236), Width = 140 };
+                ErpButton btnSave = new ErpButton { Text = "Tạo tài khoản", Kind = ErpButtonKind.Primary, Width = 148 };
+                UiTheme.AlignBottomRight(dlg, btnSave, 236, 24);
                 btnSave.Click += delegate
                 {
                     if (string.IsNullOrWhiteSpace(tUser.Text) || string.IsNullOrWhiteSpace(tName.Text) || (tPass.Text ?? "").Length < 6)

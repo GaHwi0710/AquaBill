@@ -60,7 +60,6 @@ namespace AquaBill.WinForms.Forms
             Panel topWrap = new Panel
             {
                 Dock = DockStyle.Top,
-                Height = 80,
                 BackColor = UiTheme.Background
             };
 
@@ -69,6 +68,7 @@ namespace AquaBill.WinForms.Forms
                 "Tổng quan hệ thống",
                 "Theo dõi hiệu suất thu tiền, sản lượng và công nợ trực tiếp từ SQL Server 2022.");
             header.Dock = DockStyle.Fill;
+            topWrap.Height = Math.Max(82, header.Height);
 
             FlowLayoutPanel rightActions = new FlowLayoutPanel
             {
@@ -77,7 +77,7 @@ namespace AquaBill.WinForms.Forms
                 AutoSizeMode = AutoSizeMode.GrowAndShrink,
                 FlowDirection = FlowDirection.RightToLeft,
                 WrapContents = false,
-                Padding = new Padding(12, 22, 0, 0),
+                Padding = new Padding(12, 20, 0, 0),
                 BackColor = UiTheme.Background
             };
 
@@ -86,8 +86,6 @@ namespace AquaBill.WinForms.Forms
                 Text = "Làm mới dữ liệu",
                 Kind = ErpButtonKind.Secondary,
                 Icon = ErpIcon.Refresh,
-                Width = 148,
-                Height = 36,
                 Margin = new Padding(8, 0, 0, 0)
             };
             btnRefresh.Click += delegate { LoadDashboardData(); };
@@ -96,9 +94,10 @@ namespace AquaBill.WinForms.Forms
             {
                 DropDownStyle = ComboBoxStyle.DropDownList,
                 Width = 152,
-                Font = UiTheme.FontBody,
-                Margin = new Padding(4, 7, 0, 0)
+                Font = UiTheme.FontBody
             };
+            int cboTopPad = Math.Max(0, (btnRefresh.Height - cboPeriod.Height) / 2);
+            cboPeriod.Margin = new Padding(4, cboTopPad, 0, 0);
             cboPeriod.SelectedIndexChanged += delegate
             {
                 if (!isInitializing) LoadDashboardData();
@@ -110,7 +109,7 @@ namespace AquaBill.WinForms.Forms
                 Font = UiTheme.FontBold,
                 ForeColor = UiTheme.TextSecondary,
                 AutoSize = true,
-                Padding = new Padding(0, 10, 4, 0)
+                Padding = new Padding(0, Math.Max(4, (btnRefresh.Height - UiTheme.FontBold.Height) / 2), 4, 0)
             };
 
             rightActions.Controls.Add(btnRefresh);
@@ -122,7 +121,7 @@ namespace AquaBill.WinForms.Forms
             TableLayoutPanel kpiGrid = new TableLayoutPanel
             {
                 Dock = DockStyle.Top,
-                Height = 122,
+                Height = Math.Max(124, TextRenderer.MeasureText("Ag", UiTheme.FontTitle).Height * 2 + 64),
                 ColumnCount = 5,
                 RowCount = 1,
                 BackColor = UiTheme.Background,

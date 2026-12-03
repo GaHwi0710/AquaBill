@@ -169,31 +169,31 @@ namespace AquaBill.WinForms.Forms
             using (Form dlg = new Form())
             {
                 dlg.Text = "Ghi nhận chỉ số nước theo kỳ";
-                dlg.Width = 460;
+                dlg.Width = 490;
                 dlg.Height = 360;
                 UiTheme.StyleModalDialog(dlg);
 
                 Label l1 = new Label { Text = "Kỳ ghi (MM/yyyy)", Location = new Point(20, 24), AutoSize = true, Font = UiTheme.FontBold };
-                ComboBox cboPeriod = new ComboBox { Location = new Point(170, 20), Width = 246 };
+                ComboBox cboPeriod = new ComboBox { Location = new Point(190, 20), Width = 260 };
                 cboPeriod.Items.AddRange(periods.ToArray());
                 cboPeriod.Text = periods[0];
 
                 Label l2 = new Label { Text = "Đồng hồ nước *", Location = new Point(20, 64), AutoSize = true, Font = UiTheme.FontBold };
-                ComboBox cboMeter = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Location = new Point(170, 60), Width = 246, DataSource = meters, DisplayMember = "MeterCode", ValueMember = "Id" };
+                ComboBox cboMeter = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Location = new Point(190, 60), Width = 260, DataSource = meters, DisplayMember = "MeterCode", ValueMember = "Id" };
 
                 Label l3 = new Label { Text = "Chỉ số đầu kỳ", Location = new Point(20, 104), AutoSize = true, Font = UiTheme.FontBold };
-                NumericUpDown numPrev = new NumericUpDown { Location = new Point(170, 100), Width = 246, Maximum = 999999, DecimalPlaces = 2 };
+                NumericUpDown numPrev = new NumericUpDown { Location = new Point(190, 100), Width = 260, Maximum = 999999, DecimalPlaces = 2 };
 
                 Label l4 = new Label { Text = "Chỉ số cuối kỳ", Location = new Point(20, 144), AutoSize = true, Font = UiTheme.FontBold };
-                NumericUpDown numCurr = new NumericUpDown { Location = new Point(170, 140), Width = 246, Maximum = 999999, DecimalPlaces = 2 };
+                NumericUpDown numCurr = new NumericUpDown { Location = new Point(190, 140), Width = 260, Maximum = 999999, DecimalPlaces = 2 };
 
                 Label l5 = new Label { Text = "Loại ghi chỉ số", Location = new Point(20, 184), AutoSize = true, Font = UiTheme.FontBold };
-                ComboBox cboType = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Location = new Point(170, 180), Width = 246 };
+                ComboBox cboType = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Location = new Point(190, 180), Width = 260 };
                 cboType.Items.AddRange(new object[] { "normal", "rollover", "replacement", "broken_estimate" });
                 cboType.SelectedIndex = 0;
 
                 Label l6 = new Label { Text = "Ngưỡng quay vòng", Location = new Point(20, 224), AutoSize = true, Font = UiTheme.FontBold };
-                NumericUpDown numMax = new NumericUpDown { Location = new Point(170, 220), Width = 246, Maximum = 999999, DecimalPlaces = 2, Value = 10000 };
+                NumericUpDown numMax = new NumericUpDown { Location = new Point(190, 220), Width = 260, Maximum = 999999, DecimalPlaces = 2, Value = 10000 };
 
                 cboMeter.SelectedIndexChanged += delegate
                 {
@@ -202,7 +202,8 @@ namespace AquaBill.WinForms.Forms
                 };
                 if (meters.Count > 0) { numPrev.Value = meters[0].LastReading; numCurr.Value = meters[0].LastReading; }
 
-                ErpButton btnSave = new ErpButton { Text = "Lưu chỉ số", Kind = ErpButtonKind.Primary, Location = new Point(286, 268), Width = 130 };
+                ErpButton btnSave = new ErpButton { Text = "Lưu chỉ số", Kind = ErpButtonKind.Primary, Width = 140 };
+                UiTheme.AlignBottomRight(dlg, btnSave, 268, 24);
                 btnSave.Click += delegate
                 {
                     if (cboMeter.SelectedValue == null)
@@ -354,7 +355,7 @@ namespace AquaBill.WinForms.Forms
                     pvGrid.Rows[idx].Cells["Check"].Style.ForeColor = row.IsValid ? UiTheme.Success : UiTheme.Danger;
                 }
 
-                ErpButton btnTemplate = new ErpButton { Text = "Tải file mẫu .xlsx", Kind = ErpButtonKind.Secondary, Location = new Point(16, 428), Width = 148 };
+                ErpButton btnTemplate = new ErpButton { Text = "Tải file mẫu .xlsx", Kind = ErpButtonKind.Secondary, Location = new Point(16, 428), Width = 156, Anchor = AnchorStyles.Bottom | AnchorStyles.Left };
                 btnTemplate.Click += delegate
                 {
                     using (SaveFileDialog sfd = new SaveFileDialog { Filter = "Excel (*.xlsx)|*.xlsx", FileName = "Mau_Nhap_ChiSoNuoc.xlsx" })
@@ -383,7 +384,8 @@ namespace AquaBill.WinForms.Forms
                     }
                 };
 
-                ErpButton btnConfirm = new ErpButton { Text = string.Format("Nhập {0} dòng hợp lệ", validCount), Kind = ErpButtonKind.Primary, Location = new Point(678, 428), Width = 190 };
+                ErpButton btnConfirm = new ErpButton { Text = string.Format("Nhập {0} dòng hợp lệ", validCount), Kind = ErpButtonKind.Primary, Width = 190 };
+                UiTheme.AlignBottomRight(dlg, btnConfirm, 428, 16);
                 btnConfirm.Enabled = validCount > 0;
                 btnConfirm.Click += delegate
                 {

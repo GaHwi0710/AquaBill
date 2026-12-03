@@ -124,12 +124,12 @@ namespace AquaBill.WinForms.Forms
             using (Form dlg = new Form())
             {
                 dlg.Text = "Ghi nhận thanh toán hóa đơn";
-                dlg.Width = 480;
+                dlg.Width = 510;
                 dlg.Height = 300;
                 UiTheme.StyleModalDialog(dlg);
 
                 Label l1 = new Label { Text = "Hóa đơn còn nợ *", Location = new Point(20, 24), AutoSize = true, Font = UiTheme.FontBold };
-                ComboBox cboInv = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Location = new Point(160, 20), Width = 284 };
+                ComboBox cboInv = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Location = new Point(185, 20), Width = 285 };
                 foreach (DebtRow d in payable)
                 {
                     cboInv.Items.Add(new InvOption { Id = d.InvoiceId, Remaining = d.RemainingAmount, Label = string.Format("{0} - {1} (Nợ {2:N0}đ)", d.InvoiceCode, d.CustomerName, d.RemainingAmount) });
@@ -138,15 +138,15 @@ namespace AquaBill.WinForms.Forms
                 cboInv.SelectedIndex = 0;
 
                 Label l2 = new Label { Text = "Số tiền thu (đ) *", Location = new Point(20, 64), AutoSize = true, Font = UiTheme.FontBold };
-                NumericUpDown numAmt = new NumericUpDown { Location = new Point(160, 60), Width = 284, Minimum = 1, Maximum = 999999999, ThousandsSeparator = true };
+                NumericUpDown numAmt = new NumericUpDown { Location = new Point(185, 60), Width = 285, Minimum = 1, Maximum = 999999999, ThousandsSeparator = true };
 
                 Label l3 = new Label { Text = "Phương thức", Location = new Point(20, 104), AutoSize = true, Font = UiTheme.FontBold };
-                ComboBox cboMethodDlg = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Location = new Point(160, 100), Width = 284 };
+                ComboBox cboMethodDlg = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Location = new Point(185, 100), Width = 285 };
                 cboMethodDlg.Items.AddRange(new object[] { "bank_transfer", "cash", "e_wallet" });
                 cboMethodDlg.SelectedIndex = 0;
 
                 Label l4 = new Label { Text = "Ghi chú", Location = new Point(20, 144), AutoSize = true, Font = UiTheme.FontBold };
-                TextBox tNote = new TextBox { Location = new Point(160, 140), Width = 284, BorderStyle = BorderStyle.FixedSingle };
+                TextBox tNote = new TextBox { Location = new Point(185, 140), Width = 285, BorderStyle = BorderStyle.FixedSingle };
 
                 cboInv.SelectedIndexChanged += delegate
                 {
@@ -155,7 +155,8 @@ namespace AquaBill.WinForms.Forms
                 };
                 numAmt.Value = Math.Max(1m, ((InvOption)cboInv.SelectedItem).Remaining);
 
-                ErpButton btnSave = new ErpButton { Text = "Xác nhận thu tiền", Kind = ErpButtonKind.Primary, Location = new Point(290, 200), Width = 154 };
+                ErpButton btnSave = new ErpButton { Text = "Xác nhận thu tiền", Kind = ErpButtonKind.Primary, Width = 160 };
+                UiTheme.AlignBottomRight(dlg, btnSave, 200, 24);
                 btnSave.Click += delegate
                 {
                     InvOption opt = cboInv.SelectedItem as InvOption;
