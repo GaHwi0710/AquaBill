@@ -166,6 +166,14 @@ namespace AquaBill.WinForms.Forms
         public static string CsvEscape(string value)
         {
             string s = value ?? string.Empty;
+            if (s.Length > 0)
+            {
+                char first = s[0];
+                if (first == '=' || first == '+' || first == '-' || first == '@' || first == '\t' || first == '\r')
+                {
+                    s = "'" + s;
+                }
+            }
             if (s.Contains(",") || s.Contains("\"") || s.Contains("\n") || s.Contains("\r"))
             {
                 return "\"" + s.Replace("\"", "\"\"") + "\"";
