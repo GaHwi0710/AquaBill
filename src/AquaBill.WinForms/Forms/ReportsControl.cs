@@ -31,33 +31,34 @@ namespace AquaBill.WinForms.Forms
                 "Báo cáo thống kê & Crystal Reports 2022",
                 "Tổng hợp doanh thu, sản lượng, công nợ từ SQL Server Views và xem trước / in ấn qua Crystal Reports Adapter.");
 
-            ErpCard toolbar = new ErpCard { Dock = DockStyle.Top, Height = 56, Padding = new Padding(12, 10, 12, 10) };
+            ErpCard toolbar = new ErpCard { Dock = DockStyle.Top };
             Panel spacer = new Panel { Dock = DockStyle.Top, Height = 10, BackColor = UiTheme.Background };
+            FlowLayoutPanel flow = UiTheme.CreateToolbarFlow(toolbar);
 
-            ErpButton btnCrystalRev = new ErpButton { Text = "In BC Doanh thu", Kind = ErpButtonKind.Primary, Icon = ErpIcon.Printer, Location = new Point(12, 10), Width = 152 };
+            ErpButton btnCrystalRev = new ErpButton { Text = "In BC Doanh thu", Kind = ErpButtonKind.Primary, Icon = ErpIcon.Printer, Width = 152, Margin = new Padding(0, 2, 8, 2) };
             btnCrystalRev.Click += delegate
             {
                 try { CrystalReportService.PreviewRevenueReport(); }
                 catch (Exception ex) { MessageBox.Show("Lỗi mở báo cáo doanh thu: " + ex.Message, "AquaBill", MessageBoxButtons.OK, MessageBoxIcon.Error); }
             };
 
-            ErpButton btnCrystalDebt = new ErpButton { Text = "In BC Công nợ", Kind = ErpButtonKind.Secondary, Icon = ErpIcon.Printer, Location = new Point(172, 10), Width = 144 };
+            ErpButton btnCrystalDebt = new ErpButton { Text = "In BC Công nợ", Kind = ErpButtonKind.Secondary, Icon = ErpIcon.Printer, Width = 144, Margin = new Padding(0, 2, 8, 2) };
             btnCrystalDebt.Click += delegate
             {
                 try { CrystalReportService.PreviewDebtReport(); }
                 catch (Exception ex) { MessageBox.Show("Lỗi mở báo cáo công nợ: " + ex.Message, "AquaBill", MessageBoxButtons.OK, MessageBoxIcon.Error); }
             };
 
-            ErpButton btnExportExcel = new ErpButton { Text = "Xuất Excel (.xlsx)", Kind = ErpButtonKind.Primary, Icon = ErpIcon.BarChart, Location = new Point(324, 10), Width = 156 };
+            ErpButton btnExportExcel = new ErpButton { Text = "Xuất Excel (.xlsx)", Kind = ErpButtonKind.Primary, Icon = ErpIcon.BarChart, Width = 156, Margin = new Padding(0, 2, 8, 2) };
             btnExportExcel.Click += OnExportExcelClick;
 
-            ErpButton btnExportCsv = new ErpButton { Text = "Xuất CSV", Kind = ErpButtonKind.Secondary, Icon = ErpIcon.Invoice, Location = new Point(488, 10), Width = 104 };
+            ErpButton btnExportCsv = new ErpButton { Text = "Xuất CSV", Kind = ErpButtonKind.Secondary, Icon = ErpIcon.Invoice, Width = 104, Margin = new Padding(0, 2, 8, 2) };
             btnExportCsv.Click += OnExportCsvClick;
 
-            ErpButton btnRefresh = new ErpButton { Text = "Làm mới", Kind = ErpButtonKind.Secondary, Icon = ErpIcon.Refresh, Location = new Point(600, 10), Width = 104 };
+            ErpButton btnRefresh = new ErpButton { Text = "Làm mới", Kind = ErpButtonKind.Secondary, Icon = ErpIcon.Refresh, Width = 104, Margin = new Padding(0, 2, 4, 2) };
             btnRefresh.Click += delegate { LoadData(); };
 
-            toolbar.Controls.AddRange(new Control[] { btnCrystalRev, btnCrystalDebt, btnExportExcel, btnExportCsv, btnRefresh });
+            flow.Controls.AddRange(new Control[] { btnCrystalRev, btnCrystalDebt, btnExportExcel, btnExportCsv, btnRefresh });
 
             grid = new DataGridView();
             UiTheme.StyleGrid(grid);

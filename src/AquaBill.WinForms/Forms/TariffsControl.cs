@@ -32,32 +32,34 @@ namespace AquaBill.WinForms.Forms
                 "Quản lý biểu giá bậc thang",
                 "Cấu hình đơn giá lũy tiến theo nhóm khách hàng, thuế VAT (5%) và phí bảo vệ môi trường (10%).");
 
-            ErpCard simCard = new ErpCard { Dock = DockStyle.Top, Height = 64, Padding = new Padding(14, 12, 14, 12) };
+            ErpCard simCard = new ErpCard { Dock = DockStyle.Top };
             Panel spacer1 = new Panel { Dock = DockStyle.Top, Height = 10, BackColor = UiTheme.Background };
+            FlowLayoutPanel simFlow = UiTheme.CreateToolbarFlow(simCard);
 
-            Label lSim = new Label { Text = "Mô phỏng tính tiền (m³):", Location = new Point(14, 21), AutoSize = true, Font = UiTheme.FontBold, ForeColor = UiTheme.TextPrimary };
-            cboSimType = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Location = new Point(182, 18), Width = 175, Font = UiTheme.FontBody };
-            numSimUsage = new NumericUpDown { Location = new Point(368, 18), Width = 90, Maximum = 9999, Value = 25, Font = UiTheme.FontBody };
-            ErpButton btnSim = new ErpButton { Text = "Tính thử", Kind = ErpButtonKind.Primary, Location = new Point(468, 14), Width = 96, Height = 34 };
+            Label lSim = new Label { Text = "Mô phỏng tính tiền (m³):", AutoSize = true, Font = UiTheme.FontBold, ForeColor = UiTheme.TextPrimary, Margin = new Padding(2, 10, 8, 2) };
+            cboSimType = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 175, Font = UiTheme.FontBody, Margin = new Padding(0, 7, 8, 2) };
+            numSimUsage = new NumericUpDown { Width = 90, Maximum = 9999, Value = 25, Font = UiTheme.FontBody, Margin = new Padding(0, 7, 8, 2) };
+            ErpButton btnSim = new ErpButton { Text = "Tính thử", Kind = ErpButtonKind.Primary, Width = 96, Height = 36, Margin = new Padding(0, 2, 12, 2) };
             btnSim.Click += OnSimulateClick;
-            lblSimResult = new Label { Location = new Point(576, 21), AutoSize = true, Font = UiTheme.FontBold, ForeColor = UiTheme.Primary };
-            simCard.Controls.AddRange(new Control[] { lSim, cboSimType, numSimUsage, btnSim, lblSimResult });
+            lblSimResult = new Label { AutoSize = true, Font = UiTheme.FontBold, ForeColor = UiTheme.Primary, Margin = new Padding(0, 10, 4, 2) };
+            simFlow.Controls.AddRange(new Control[] { lSim, cboSimType, numSimUsage, btnSim, lblSimResult });
 
-            ErpCard toolbar = new ErpCard { Dock = DockStyle.Top, Height = 56, Padding = new Padding(12, 10, 12, 10) };
+            ErpCard toolbar = new ErpCard { Dock = DockStyle.Top };
             Panel spacer2 = new Panel { Dock = DockStyle.Top, Height = 10, BackColor = UiTheme.Background };
+            FlowLayoutPanel flow = UiTheme.CreateToolbarFlow(toolbar);
 
-            ErpButton btnAdd = new ErpButton { Text = "Tạo biểu giá mới", Kind = ErpButtonKind.Primary, Icon = ErpIcon.Plus, Location = new Point(12, 10), Width = 154 };
+            ErpButton btnAdd = new ErpButton { Text = "Tạo biểu giá mới", Kind = ErpButtonKind.Primary, Icon = ErpIcon.Plus, Width = 154, Margin = new Padding(0, 2, 8, 2) };
             btnAdd.Enabled = AuthService.HasRole("admin", "accountant");
             btnAdd.Click += delegate { OpenCreateDialog(); };
 
-            ErpButton btnToggle = new ErpButton { Text = "Bật / Ngưng áp dụng", Kind = ErpButtonKind.Secondary, Icon = ErpIcon.Shield, Location = new Point(176, 10), Width = 164 };
+            ErpButton btnToggle = new ErpButton { Text = "Bật / Ngưng áp dụng", Kind = ErpButtonKind.Secondary, Icon = ErpIcon.Shield, Width = 164, Margin = new Padding(0, 2, 8, 2) };
             btnToggle.Enabled = AuthService.HasRole("admin", "accountant");
             btnToggle.Click += OnToggleClick;
 
-            ErpButton btnRefresh = new ErpButton { Text = "Làm mới", Kind = ErpButtonKind.Secondary, Icon = ErpIcon.Refresh, Location = new Point(350, 10), Width = 106 };
+            ErpButton btnRefresh = new ErpButton { Text = "Làm mới", Kind = ErpButtonKind.Secondary, Icon = ErpIcon.Refresh, Width = 106, Margin = new Padding(0, 2, 4, 2) };
             btnRefresh.Click += delegate { LoadData(); };
 
-            toolbar.Controls.AddRange(new Control[] { btnAdd, btnToggle, btnRefresh });
+            flow.Controls.AddRange(new Control[] { btnAdd, btnToggle, btnRefresh });
 
             grid = new DataGridView();
             UiTheme.StyleGrid(grid);

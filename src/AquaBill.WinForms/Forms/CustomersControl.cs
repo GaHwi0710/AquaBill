@@ -31,23 +31,25 @@ namespace AquaBill.WinForms.Forms
                 "Quản lý khách hàng",
                 "Quản lý hồ sơ hộ dân, đơn vị kinh doanh, sản xuất và cơ quan hành chính.");
 
-            ErpCard toolbar = new ErpCard { Dock = DockStyle.Top, Height = 56, Padding = new Padding(12, 10, 12, 10) };
+            ErpCard toolbar = new ErpCard { Dock = DockStyle.Top };
             Panel spacer = new Panel { Dock = DockStyle.Top, Height = 10, BackColor = UiTheme.Background };
+            FlowLayoutPanel flow = UiTheme.CreateToolbarFlow(toolbar);
 
-            txtSearch = new TextBox { Width = 185, Location = new Point(12, 15), Font = UiTheme.FontBody, BorderStyle = BorderStyle.FixedSingle };
+            txtSearch = new TextBox();
             UiTheme.SetPlaceholder(txtSearch, "Tìm mã KH, tên hoặc SĐT...");
             txtSearch.TextChanged += delegate { BindGrid(); };
+            ErpCard searchWrap = UiTheme.CreateInputWrapper(txtSearch, 210, new Padding(0, 2, 8, 2));
 
-            cboStatus = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Location = new Point(204, 14), Width = 122, Font = UiTheme.FontBody };
+            cboStatus = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 122, Font = UiTheme.FontBody, Margin = new Padding(0, 7, 8, 2) };
             cboStatus.Items.AddRange(new object[] { "Tất cả", "active", "inactive" });
             cboStatus.SelectedIndex = 0;
             cboStatus.SelectedIndexChanged += delegate { BindGrid(); };
 
-            ErpButton btnAdd = new ErpButton { Text = "Thêm mới", Kind = ErpButtonKind.Primary, Icon = ErpIcon.Plus, Location = new Point(332, 10), Width = 104 };
+            ErpButton btnAdd = new ErpButton { Text = "Thêm mới", Kind = ErpButtonKind.Primary, Icon = ErpIcon.Plus, Width = 108, Margin = new Padding(0, 2, 8, 2) };
             btnAdd.Enabled = AuthService.HasRole("admin", "staff");
             btnAdd.Click += delegate { OpenDialog(null); };
 
-            ErpButton btnEdit = new ErpButton { Text = "Sửa", Kind = ErpButtonKind.Secondary, Icon = ErpIcon.Edit, Location = new Point(442, 10), Width = 80 };
+            ErpButton btnEdit = new ErpButton { Text = "Sửa", Kind = ErpButtonKind.Secondary, Icon = ErpIcon.Edit, Width = 84, Margin = new Padding(0, 2, 8, 2) };
             btnEdit.Enabled = AuthService.HasRole("admin", "staff");
             btnEdit.Click += delegate
             {
@@ -55,21 +57,21 @@ namespace AquaBill.WinForms.Forms
                 if (sel != null) OpenDialog(sel);
             };
 
-            ErpButton btnToggle = new ErpButton { Text = "Khóa / Mở", Kind = ErpButtonKind.Secondary, Icon = ErpIcon.Shield, Location = new Point(528, 10), Width = 102 };
+            ErpButton btnToggle = new ErpButton { Text = "Khóa / Mở", Kind = ErpButtonKind.Secondary, Icon = ErpIcon.Shield, Width = 108, Margin = new Padding(0, 2, 8, 2) };
             btnToggle.Enabled = AuthService.HasRole("admin", "staff");
             btnToggle.Click += OnToggleClick;
 
-            ErpButton btnImport = new ErpButton { Text = "Nhập Excel", Kind = ErpButtonKind.Secondary, Icon = ErpIcon.Clipboard, Location = new Point(636, 10), Width = 108 };
+            ErpButton btnImport = new ErpButton { Text = "Nhập Excel", Kind = ErpButtonKind.Secondary, Icon = ErpIcon.Clipboard, Width = 112, Margin = new Padding(0, 2, 8, 2) };
             btnImport.Enabled = AuthService.HasRole("admin", "staff");
             btnImport.Click += OnImportExcelClick;
 
-            ErpButton btnExport = new ErpButton { Text = "Xuất Excel", Kind = ErpButtonKind.Secondary, Icon = ErpIcon.BarChart, Location = new Point(750, 10), Width = 108 };
+            ErpButton btnExport = new ErpButton { Text = "Xuất Excel", Kind = ErpButtonKind.Secondary, Icon = ErpIcon.BarChart, Width = 112, Margin = new Padding(0, 2, 8, 2) };
             btnExport.Click += OnExportExcelClick;
 
-            ErpButton btnRefresh = new ErpButton { Text = "Làm mới", Kind = ErpButtonKind.Secondary, Icon = ErpIcon.Refresh, Location = new Point(864, 10), Width = 96 };
+            ErpButton btnRefresh = new ErpButton { Text = "Làm mới", Kind = ErpButtonKind.Secondary, Icon = ErpIcon.Refresh, Width = 100, Margin = new Padding(0, 2, 4, 2) };
             btnRefresh.Click += delegate { LoadData(); };
 
-            toolbar.Controls.AddRange(new Control[] { txtSearch, cboStatus, btnAdd, btnEdit, btnToggle, btnImport, btnExport, btnRefresh });
+            flow.Controls.AddRange(new Control[] { searchWrap, cboStatus, btnAdd, btnEdit, btnToggle, btnImport, btnExport, btnRefresh });
 
             grid = new DataGridView();
             UiTheme.StyleGrid(grid);

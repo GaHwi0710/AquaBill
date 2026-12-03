@@ -28,6 +28,7 @@ namespace AquaBill.WinForms.Forms
         public frmMain()
         {
             Name = "frmMain";
+            AutoScaleMode = AutoScaleMode.Dpi;
             Text = "AquaBill ERP – Quản lý & Tính tiền Nước Sạch (.NET Framework 4.8 + SQL Server 2022)";
             WindowState = FormWindowState.Maximized;
             MinimumSize = new Size(1180, 720);
@@ -126,7 +127,7 @@ namespace AquaBill.WinForms.Forms
 
             topHeaderPanel = new Panel();
             topHeaderPanel.Dock = DockStyle.Top;
-            topHeaderPanel.Height = 58;
+            topHeaderPanel.Height = 62;
             topHeaderPanel.BackColor = UiTheme.Surface;
             topHeaderPanel.Padding = new Padding(12, 0, 16, 0);
 
@@ -138,47 +139,49 @@ namespace AquaBill.WinForms.Forms
                 Text = string.Empty,
                 Kind = ErpButtonKind.Ghost,
                 Icon = ErpIcon.Menu,
-                Location = new Point(10, 11),
+                Location = new Point(10, 13),
                 Size = new Size(36, 36)
             };
             btnCollapse.Click += delegate { ToggleSidebar(); };
 
-            Panel logoMark = new Panel { Location = new Point(54, 12), Size = new Size(34, 34), BackColor = UiTheme.Surface };
+            Panel logoMark = new Panel { Location = new Point(54, 13), Size = new Size(36, 36), BackColor = UiTheme.Surface };
             logoMark.Paint += delegate(object s, PaintEventArgs e)
             {
                 Graphics g = e.Graphics;
                 g.SmoothingMode = SmoothingMode.AntiAlias;
-                using (GraphicsPath gp = VectorIcons.CreateRoundRect(new RectangleF(0, 0, 33, 33), 8f))
+                using (GraphicsPath gp = VectorIcons.CreateRoundRect(new RectangleF(0, 0, 35, 35), 8f))
                 using (SolidBrush br = new SolidBrush(UiTheme.Primary))
                 {
                     g.FillPath(br, gp);
                 }
-                VectorIcons.Draw(g, ErpIcon.Drop, new RectangleF(7f, 7f, 19f, 19f), Color.White, 1.9f);
+                VectorIcons.Draw(g, ErpIcon.Drop, new RectangleF(8f, 8f, 19f, 19f), Color.White, 1.9f);
             };
 
             Label lblAppTitle = new Label
             {
-                Text = "AquaBill ERP",
-                Font = new Font("Segoe UI", 12f, FontStyle.Bold),
+                Text = "AquaBill",
+                Font = new Font("Segoe UI", 12.5f, FontStyle.Bold),
                 ForeColor = UiTheme.TextPrimary,
-                Location = new Point(96, 10),
+                Location = new Point(98, 11),
                 AutoSize = true
             };
             Label lblAppSub = new Label
             {
                 Text = "SQL Server 2022  •  .NET 4.8",
-                Font = new Font("Segoe UI", 8f),
+                Font = new Font("Segoe UI", 8.2f),
                 ForeColor = UiTheme.Primary,
-                Location = new Point(97, 31),
+                Location = new Point(99, 35),
                 AutoSize = true
             };
 
             FlowLayoutPanel rightHeader = new FlowLayoutPanel
             {
                 Dock = DockStyle.Right,
-                Width = 540,
+                AutoSize = true,
+                AutoSizeMode = AutoSizeMode.GrowAndShrink,
                 FlowDirection = FlowDirection.RightToLeft,
-                Padding = new Padding(0, 10, 0, 0),
+                WrapContents = false,
+                Padding = new Padding(0, 12, 0, 0),
                 BackColor = UiTheme.Surface
             };
 
@@ -187,9 +190,9 @@ namespace AquaBill.WinForms.Forms
                 Text = "Thoát",
                 Kind = ErpButtonKind.Danger,
                 Icon = ErpIcon.Exit,
-                Width = 88,
+                Width = 90,
                 Height = 36,
-                Margin = new Padding(6, 0, 0, 0)
+                Margin = new Padding(8, 0, 0, 0)
             };
             btnExit.Click += delegate { this.Close(); };
 
@@ -198,24 +201,27 @@ namespace AquaBill.WinForms.Forms
                 Text = "Đăng xuất",
                 Kind = ErpButtonKind.Secondary,
                 Icon = ErpIcon.Logout,
-                Width = 108,
+                Width = 112,
                 Height = 36,
                 Margin = new Padding(8, 0, 0, 0)
             };
             btnLogout.Click += delegate { PerformLogout(); };
 
             UserInfo user = AuthService.CurrentUser;
+            string chipLabelText = user != null ? string.Format("{0}  •  {1}", user.FullName, user.RoleLabel) : "Khách";
+            int chipTextWidth = TextRenderer.MeasureText(chipLabelText, new Font("Segoe UI", 8.8f, FontStyle.Bold)).Width;
             Panel userChip = new Panel
             {
                 Height = 36,
-                Width = 285,
+                Width = Math.Max(220, chipTextWidth + 56),
                 BackColor = UiTheme.Background,
-                Margin = new Padding(0, 0, 6, 0)
+                Margin = new Padding(0, 0, 4, 0)
             };
             userChip.Paint += delegate(object s, PaintEventArgs e)
             {
                 Graphics g = e.Graphics;
                 g.SmoothingMode = SmoothingMode.AntiAlias;
+                g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.ClearTypeGridFit;
                 using (GraphicsPath gp = VectorIcons.CreateRoundRect(new RectangleF(0.5f, 0.5f, userChip.Width - 2, userChip.Height - 2), 8f))
                 using (Pen pen = new Pen(UiTheme.Border, 1f))
                 {
@@ -226,21 +232,17 @@ namespace AquaBill.WinForms.Forms
                     g.FillEllipse(av, 8f, 6f, 24f, 24f);
                 }
                 string initial = user != null && !string.IsNullOrEmpty(user.FullName) ? user.FullName.Substring(0, 1).ToUpperInvariant() : "U";
-                using (Font af = new Font("Segoe UI", 9f, FontStyle.Bold))
-                using (SolidBrush wb = new SolidBrush(Color.White))
+                using (Font af = new Font("Segoe UI", 8.8f, FontStyle.Bold))
                 {
-                    g.DrawString(initial, af, wb, 14f, 9f);
+                    TextRenderer.DrawText(g, initial, af, new Rectangle(8, 6, 24, 24), Color.White,
+                        TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
+                }
+                using (Font uf = new Font("Segoe UI", 8.8f, FontStyle.Bold))
+                {
+                    TextRenderer.DrawText(g, chipLabelText, uf, new Rectangle(40, 0, userChip.Width - 50, userChip.Height), UiTheme.TextPrimary,
+                        TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
                 }
             };
-            Label lblUserName = new Label
-            {
-                Text = user != null ? string.Format("{0}  •  {1}", user.FullName, user.RoleLabel) : "Khách",
-                Font = new Font("Segoe UI", 8.5f, FontStyle.Bold),
-                ForeColor = UiTheme.TextPrimary,
-                Location = new Point(38, 10),
-                Size = new Size(240, 18)
-            };
-            userChip.Controls.Add(lblUserName);
 
             rightHeader.Controls.Add(btnExit);
             rightHeader.Controls.Add(btnLogout);

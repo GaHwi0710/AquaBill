@@ -1,6 +1,7 @@
 using System;
 using System.Drawing;
 using System.Drawing.Drawing2D;
+using System.Drawing.Text;
 using System.Windows.Forms;
 using AquaBill.WinForms.Forms;
 
@@ -25,20 +26,21 @@ namespace AquaBill.WinForms.Components
             CornerRadius = 10;
             BorderColor = UiTheme.Border;
             FillColor = UiTheme.Surface;
-            BackColor = UiTheme.Background;
+            BackColor = UiTheme.Surface;
             DoubleBuffered = true;
             SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
         }
 
         protected override void OnPaint(PaintEventArgs e)
         {
-            base.OnPaint(e);
             Graphics g = e.Graphics;
+            Color outerBg = Parent != null ? Parent.BackColor : UiTheme.Background;
+            g.Clear(outerBg);
             g.SmoothingMode = SmoothingMode.AntiAlias;
 
             RectangleF shadowRect = new RectangleF(1f, 2f, Math.Max(4, Width - 3), Math.Max(4, Height - 4));
             using (GraphicsPath sp = VectorIcons.CreateRoundRect(shadowRect, CornerRadius))
-            using (SolidBrush sb = new SolidBrush(Color.FromArgb(14, 15, 23, 42)))
+            using (SolidBrush sb = new SolidBrush(Color.FromArgb(12, 15, 23, 42)))
             {
                 g.FillPath(sb, sp);
             }
@@ -84,6 +86,7 @@ namespace AquaBill.WinForms.Components
         {
             Graphics g = e.Graphics;
             g.SmoothingMode = SmoothingMode.AntiAlias;
+            g.TextRenderingHint = TextRenderingHint.ClearTypeGridFit;
 
             Color bg;
             Color fg;
@@ -117,7 +120,7 @@ namespace AquaBill.WinForms.Components
             {
                 bg = pressing ? Color.FromArgb(241, 245, 249) : (hovering ? Color.FromArgb(248, 250, 252) : Color.White);
                 fg = UiTheme.TextPrimary;
-                border = hovering ? Color.FromArgb(203, 213, 225) : UiTheme.Border;
+                border = hovering ? Color.FromArgb(148, 163, 184) : UiTheme.Border;
             }
 
             RectangleF rect = new RectangleF(0.5f, 0.5f, Math.Max(4, Width - 2), Math.Max(4, Height - 2));
@@ -129,22 +132,28 @@ namespace AquaBill.WinForms.Components
                 if (border != Color.Transparent) g.DrawPath(bPen, path);
             }
 
-            SizeF textSize = g.MeasureString(Text ?? string.Empty, Font);
+            string label = Text ?? string.Empty;
+            Size textSize = string.IsNullOrEmpty(label)
+                ? Size.Empty
+                : TextRenderer.MeasureText(g, label, Font, new Size(int.MaxValue, int.MaxValue), TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix);
+
             bool hasIcon = Icon != ErpIcon.None;
             float iconSize = 15f;
-            float gap = hasIcon && !string.IsNullOrEmpty(Text) ? 7f : 0f;
+            float gap = hasIcon && !string.IsNullOrEmpty(label) ? 7f : 0f;
             float totalW = (hasIcon ? iconSize : 0f) + gap + textSize.Width;
             float startX = Math.Max(8f, (Width - totalW) / 2f);
 
             if (hasIcon)
             {
-                VectorIcons.Draw(g, Icon, new RectangleF(startX, (Height - iconSize) / 2f, iconSize, iconSize), fg, 1.7f);
+                VectorIcons.Draw(g, Icon, new RectangleF(startX, (Height - iconSize) / 2f, iconSize, iconSize), fg, 1.75f);
                 startX += iconSize + gap;
             }
 
-            using (SolidBrush tBrush = new SolidBrush(fg))
+            if (!string.IsNullOrEmpty(label))
             {
-                g.DrawString(Text ?? string.Empty, Font, tBrush, startX, (Height - textSize.Height) / 2f);
+                Rectangle textRect = new Rectangle((int)Math.Round(startX), 0, Math.Max(10, Width - (int)Math.Round(startX) - 6), Height);
+                TextRenderer.DrawText(g, label, Font, textRect, fg,
+                    TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix);
             }
         }
     }
@@ -165,7 +174,7 @@ namespace AquaBill.WinForms.Components
 
         public KpiCard()
         {
-            Size = new Size(228, 108);
+            Size = new Size(228, 114);
             Margin = new Padding(0, 0, 12, 10);
         }
 
@@ -174,27 +183,33 @@ namespace AquaBill.WinForms.Components
             base.OnPaint(e);
             Graphics g = e.Graphics;
             g.SmoothingMode = SmoothingMode.AntiAlias;
+            g.TextRenderingHint = TextRenderingHint.ClearTypeGridFit;
 
-            RectangleF badgeRect = new RectangleF(16f, 16f, 34f, 34f);
+            RectangleF badgeRect = new RectangleF(16f, 15f, 34f, 34f);
             using (GraphicsPath bp = VectorIcons.CreateRoundRect(badgeRect, 8f))
             using (SolidBrush bb = new SolidBrush(Color.FromArgb(24, AccentColor)))
             {
                 g.FillPath(bb, bp);
             }
-            VectorIcons.Draw(g, IconType, new RectangleF(24f, 24f, 18f, 18f), AccentColor, 1.8f);
+            VectorIcons.Draw(g, IconType, new RectangleF(24f, 23f, 18f, 18f), AccentColor, 1.8f);
 
-            using (SolidBrush titleBrush = new SolidBrush(UiTheme.TextSecondary))
-            using (SolidBrush valBrush = new SolidBrush(UiTheme.TextPrimary))
-            using (SolidBrush subBrush = new SolidBrush(AccentColor))
-            using (Font fTitle = new Font("Segoe UI", 8.5f, FontStyle.Bold))
+            using (Font fTitle = new Font("Segoe UI", 8.8f, FontStyle.Bold))
             using (Font fVal = new Font("Segoe UI", 15f, FontStyle.Bold))
-            using (Font fSub = new Font("Segoe UI", 8f, FontStyle.Regular))
+            using (Font fSub = new Font("Segoe UI", 8.2f, FontStyle.Regular))
             {
-                g.DrawString(titleText, fTitle, titleBrush, new RectangleF(58f, 16f, Width - 70f, 34f));
-                g.DrawString(valueText, fVal, valBrush, new RectangleF(16f, 54f, Width - 28f, 28f));
+                Rectangle titleRect = new Rectangle(58, 15, Math.Max(40, Width - 72), 34);
+                TextRenderer.DrawText(g, titleText ?? string.Empty, fTitle, titleRect, UiTheme.TextSecondary,
+                    TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.WordBreak | TextFormatFlags.NoPrefix);
+
+                Rectangle valRect = new Rectangle(16, 55, Math.Max(40, Width - 32), 28);
+                TextRenderer.DrawText(g, valueText ?? string.Empty, fVal, valRect, UiTheme.TextPrimary,
+                    TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
+
                 if (!string.IsNullOrEmpty(subtitleText))
                 {
-                    g.DrawString(subtitleText, fSub, subBrush, new RectangleF(16f, 82f, Width - 28f, 18f));
+                    Rectangle subRect = new Rectangle(16, 86, Math.Max(40, Width - 32), 18);
+                    TextRenderer.DrawText(g, subtitleText, fSub, subRect, AccentColor,
+                        TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
                 }
             }
         }
@@ -205,30 +220,35 @@ namespace AquaBill.WinForms.Components
         public ScreenHeader(string breadcrumb, string title, string subtitle)
         {
             Dock = DockStyle.Top;
-            Height = 76;
+            Height = 78;
             BackColor = UiTheme.Background;
-            Padding = new Padding(0, 2, 0, 10);
+            Padding = new Padding(0, 2, 0, 8);
 
             Label lblCrumb = new Label();
             lblCrumb.Text = breadcrumb;
             lblCrumb.Font = new Font("Segoe UI", 8.5f, FontStyle.Bold);
             lblCrumb.ForeColor = UiTheme.Primary;
-            lblCrumb.Location = new Point(0, 0);
+            lblCrumb.Location = new Point(0, 2);
             lblCrumb.AutoSize = true;
+            lblCrumb.UseMnemonic = false;
 
             Label lblTitle = new Label();
             lblTitle.Text = title;
             lblTitle.Font = UiTheme.FontTitle;
             lblTitle.ForeColor = UiTheme.TextPrimary;
-            lblTitle.Location = new Point(0, 17);
+            lblTitle.Location = new Point(0, 19);
             lblTitle.AutoSize = true;
+            lblTitle.UseMnemonic = false;
 
             Label lblSub = new Label();
             lblSub.Text = subtitle;
             lblSub.Font = UiTheme.FontSubtitle;
             lblSub.ForeColor = UiTheme.TextSecondary;
-            lblSub.Location = new Point(0, 47);
-            lblSub.AutoSize = true;
+            lblSub.Location = new Point(0, 50);
+            lblSub.Size = new Size(Math.Max(200, Width - 8), 20);
+            lblSub.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
+            lblSub.AutoEllipsis = true;
+            lblSub.UseMnemonic = false;
 
             Controls.Add(lblCrumb);
             Controls.Add(lblTitle);
@@ -250,7 +270,7 @@ namespace AquaBill.WinForms.Components
             Height = 36;
             Width = 224;
             Cursor = Cursors.Hand;
-            Margin = new Padding(0, 1, 0, 1);
+            Margin = new Padding(0, 2, 0, 2);
             SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
         }
 
@@ -261,6 +281,7 @@ namespace AquaBill.WinForms.Components
         {
             Graphics g = e.Graphics;
             g.SmoothingMode = SmoothingMode.AntiAlias;
+            g.TextRenderingHint = TextRenderingHint.ClearTypeGridFit;
 
             Color bg = Active
                 ? Color.FromArgb(15, 118, 110)
@@ -281,7 +302,7 @@ namespace AquaBill.WinForms.Components
                 }
             }
 
-            Color fg = Active ? Color.White : (hovering ? Color.White : Color.FromArgb(203, 213, 225));
+            Color fg = Active ? Color.White : (hovering ? Color.White : Color.FromArgb(215, 224, 234));
             Color iconColor = Active ? Color.FromArgb(204, 251, 241) : fg;
             float iconX = Collapsed ? (Width - 16f) / 2f : 16f;
             VectorIcons.Draw(g, Icon, new RectangleF(iconX, (Height - 16f) / 2f, 16f, 16f), iconColor, 1.75f);
@@ -289,10 +310,10 @@ namespace AquaBill.WinForms.Components
             if (!Collapsed && !string.IsNullOrEmpty(LabelText))
             {
                 using (Font f = Active ? new Font("Segoe UI", 9.5f, FontStyle.Bold) : new Font("Segoe UI", 9.5f, FontStyle.Regular))
-                using (SolidBrush tb = new SolidBrush(fg))
                 {
-                    SizeF sz = g.MeasureString(LabelText, f);
-                    g.DrawString(LabelText, f, tb, 40f, (Height - sz.Height) / 2f);
+                    Rectangle textRect = new Rectangle(40, 0, Math.Max(20, Width - 48), Height);
+                    TextRenderer.DrawText(g, LabelText, f, textRect, fg,
+                        TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
                 }
             }
         }

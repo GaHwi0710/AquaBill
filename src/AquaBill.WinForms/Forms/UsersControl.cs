@@ -31,26 +31,28 @@ namespace AquaBill.WinForms.Forms
                 "Quản lý người dùng & Phân quyền",
                 "Tạo tài khoản nhân sự, phân công 5 vai trò nghiệp vụ, khóa/mở khóa và đặt lại mật khẩu (PBKDF2).");
 
-            ErpCard toolbar = new ErpCard { Dock = DockStyle.Top, Height = 56, Padding = new Padding(12, 10, 12, 10) };
+            ErpCard toolbar = new ErpCard { Dock = DockStyle.Top };
             Panel spacer = new Panel { Dock = DockStyle.Top, Height = 10, BackColor = UiTheme.Background };
+            FlowLayoutPanel flow = UiTheme.CreateToolbarFlow(toolbar);
 
-            txtSearch = new TextBox { Width = 220, Location = new Point(12, 15), Font = UiTheme.FontBody, BorderStyle = BorderStyle.FixedSingle };
+            txtSearch = new TextBox();
             UiTheme.SetPlaceholder(txtSearch, "Tìm tên đăng nhập, họ tên...");
             txtSearch.TextChanged += delegate { BindGrid(); };
+            ErpCard searchWrap = UiTheme.CreateInputWrapper(txtSearch, 225, new Padding(0, 2, 8, 2));
 
-            ErpButton btnAdd = new ErpButton { Text = "Tạo tài khoản", Kind = ErpButtonKind.Primary, Icon = ErpIcon.Plus, Location = new Point(242, 10), Width = 138 };
+            ErpButton btnAdd = new ErpButton { Text = "Tạo tài khoản", Kind = ErpButtonKind.Primary, Icon = ErpIcon.Plus, Width = 138, Margin = new Padding(0, 2, 8, 2) };
             btnAdd.Click += delegate { OpenCreateDialog(); };
 
-            ErpButton btnToggle = new ErpButton { Text = "Khóa / Mở khóa", Kind = ErpButtonKind.Secondary, Icon = ErpIcon.Shield, Location = new Point(388, 10), Width = 142 };
+            ErpButton btnToggle = new ErpButton { Text = "Khóa / Mở khóa", Kind = ErpButtonKind.Secondary, Icon = ErpIcon.Shield, Width = 142, Margin = new Padding(0, 2, 8, 2) };
             btnToggle.Click += OnToggleStatusClick;
 
-            ErpButton btnReset = new ErpButton { Text = "Đặt lại mật khẩu", Kind = ErpButtonKind.Secondary, Icon = ErpIcon.Edit, Location = new Point(538, 10), Width = 148 };
+            ErpButton btnReset = new ErpButton { Text = "Đặt lại mật khẩu", Kind = ErpButtonKind.Secondary, Icon = ErpIcon.Edit, Width = 148, Margin = new Padding(0, 2, 8, 2) };
             btnReset.Click += OnResetPasswordClick;
 
-            ErpButton btnRefresh = new ErpButton { Text = "Làm mới", Kind = ErpButtonKind.Secondary, Icon = ErpIcon.Refresh, Location = new Point(694, 10), Width = 106 };
+            ErpButton btnRefresh = new ErpButton { Text = "Làm mới", Kind = ErpButtonKind.Secondary, Icon = ErpIcon.Refresh, Width = 106, Margin = new Padding(0, 2, 4, 2) };
             btnRefresh.Click += delegate { LoadData(); };
 
-            toolbar.Controls.AddRange(new Control[] { txtSearch, btnAdd, btnToggle, btnReset, btnRefresh });
+            flow.Controls.AddRange(new Control[] { searchWrap, btnAdd, btnToggle, btnReset, btnRefresh });
 
             grid = new DataGridView();
             UiTheme.StyleGrid(grid);

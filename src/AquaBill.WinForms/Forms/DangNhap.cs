@@ -22,7 +22,8 @@ namespace AquaBill.WinForms.Forms
         public DangNhap()
         {
             Name = "DangNhap";
-            Text = "AquaBill ERP - Đăng nhập hệ thống";
+            AutoScaleMode = AutoScaleMode.Dpi;
+            Text = "AquaBill - Đăng nhập hệ thống";
             Width = 860;
             Height = 540;
             FormBorderStyle = FormBorderStyle.FixedDialog;
@@ -142,13 +143,12 @@ namespace AquaBill.WinForms.Forms
             };
             txtUsername = new TextBox
             {
-                Font = new Font("Segoe UI", 10.5f),
-                Location = new Point(28, 126),
-                Width = 360,
-                Text = "kieugiahuy",
-                BorderStyle = BorderStyle.FixedSingle
+                Text = "kieugiahuy"
             };
             UiTheme.SetPlaceholder(txtUsername, "Nhập tên đăng nhập...");
+            ErpCard userWrap = UiTheme.CreateInputWrapper(txtUsername, 360, new Padding(0));
+            userWrap.Location = new Point(28, 125);
+            userWrap.Height = 34;
 
             Label lblPass = new Label
             {
@@ -160,21 +160,20 @@ namespace AquaBill.WinForms.Forms
             };
             txtPassword = new TextBox
             {
-                Font = new Font("Segoe UI", 10.5f),
-                Location = new Point(28, 192),
-                Width = 360,
                 UseSystemPasswordChar = true,
-                Text = "123456",
-                BorderStyle = BorderStyle.FixedSingle
+                Text = "123456"
             };
             UiTheme.SetPlaceholder(txtPassword, "Nhập mật khẩu...");
+            ErpCard passWrap = UiTheme.CreateInputWrapper(txtPassword, 360, new Padding(0));
+            passWrap.Location = new Point(28, 191);
+            passWrap.Height = 34;
 
             chkShowPass = new CheckBox
             {
                 Text = "Hiển thị mật khẩu",
                 Font = new Font("Segoe UI", 8.5f),
                 ForeColor = UiTheme.TextSecondary,
-                Location = new Point(28, 224),
+                Location = new Point(28, 232),
                 AutoSize = true
             };
             chkShowPass.CheckedChanged += delegate
@@ -230,7 +229,7 @@ namespace AquaBill.WinForms.Forms
 
             card.Controls.AddRange(new Control[]
             {
-                lblWelcome, lblDesc, lblUser, txtUsername, lblPass, txtPassword,
+                lblWelcome, lblDesc, lblUser, userWrap, lblPass, passWrap,
                 chkShowPass, lblError, btnLogin, btnExit, hintBox
             });
 

@@ -167,6 +167,74 @@ namespace AquaBill.WinForms.Forms
             return card;
         }
 
+        public static ErpCard CreateInputWrapper(TextBox txt, int width, Padding margin, bool readOnlyStyle = false)
+        {
+            ErpCard box = new ErpCard
+            {
+                CornerRadius = 7,
+                BorderColor = Border,
+                FillColor = readOnlyStyle ? Background : Surface,
+                BackColor = Surface,
+                Size = new Size(width, 36),
+                Margin = margin
+            };
+            txt.BorderStyle = BorderStyle.None;
+            txt.Font = FontBody;
+            txt.ForeColor = TextPrimary;
+            txt.BackColor = readOnlyStyle ? Background : Surface;
+            txt.Location = new Point(10, 9);
+            txt.Width = Math.Max(40, width - 20);
+            txt.Anchor = AnchorStyles.Left | AnchorStyles.Right | AnchorStyles.Top;
+            txt.Enter += delegate { box.BorderColor = Primary; box.Invalidate(); };
+            txt.Leave += delegate { box.BorderColor = Border; box.Invalidate(); };
+            box.Click += delegate { txt.Focus(); };
+            box.Controls.Add(txt);
+            return box;
+        }
+
+        public static FlowLayoutPanel CreateToolbarFlow(ErpCard toolbarCard)
+        {
+            toolbarCard.Padding = new Padding(10, 8, 10, 8);
+            toolbarCard.AutoSize = false;
+            toolbarCard.Height = 56;
+            FlowLayoutPanel flow = new FlowLayoutPanel
+            {
+                Dock = DockStyle.Top,
+                AutoSize = true,
+                AutoSizeMode = AutoSizeMode.GrowAndShrink,
+                FlowDirection = FlowDirection.LeftToRight,
+                WrapContents = true,
+                BackColor = Surface,
+                Margin = new Padding(0)
+            };
+            Action syncHeight = delegate
+            {
+                int avail = Math.Max(260, toolbarCard.ClientSize.Width - toolbarCard.Padding.Horizontal);
+                if (flow.MaximumSize.Width != avail)
+                {
+                    flow.MaximumSize = new Size(avail, 0);
+                }
+                int extraH = 0;
+                foreach (Control child in toolbarCard.Controls)
+                {
+                    if (child != flow && child.Dock == DockStyle.Top && child.Visible)
+                    {
+                        extraH += child.Height;
+                    }
+                }
+                int flowH = flow.GetPreferredSize(new Size(avail, 0)).Height;
+                int targetH = Math.Max(56, flowH + extraH + toolbarCard.Padding.Vertical + 2);
+                if (toolbarCard.Height != targetH)
+                {
+                    toolbarCard.Height = targetH;
+                }
+            };
+            toolbarCard.SizeChanged += delegate { syncHeight(); };
+            flow.ControlAdded += delegate { syncHeight(); };
+            toolbarCard.Controls.Add(flow);
+            return flow;
+        }
+
         public static string CsvEscape(string value)
         {
             string s = value ?? string.Empty;

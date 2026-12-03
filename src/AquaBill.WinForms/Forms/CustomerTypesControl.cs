@@ -29,18 +29,20 @@ namespace AquaBill.WinForms.Forms
                 "Quản lý nhóm khách hàng",
                 "Phân loại đối tượng sử dụng nước (Hộ sinh hoạt, Kinh doanh, Sản xuất, Hành chính) để áp biểu giá tương ứng.");
 
-            ErpCard toolbarCard = new ErpCard { Dock = DockStyle.Top, Height = 56, Padding = new Padding(12, 10, 12, 10) };
+            ErpCard toolbarCard = new ErpCard { Dock = DockStyle.Top };
             Panel toolbarSpacer = new Panel { Dock = DockStyle.Top, Height = 10, BackColor = UiTheme.Background };
+            FlowLayoutPanel flow = UiTheme.CreateToolbarFlow(toolbarCard);
 
-            txtSearch = new TextBox { Width = 240, Location = new Point(12, 15), Font = UiTheme.FontBody, BorderStyle = BorderStyle.FixedSingle };
+            txtSearch = new TextBox();
             UiTheme.SetPlaceholder(txtSearch, "Tìm mã nhóm, tên nhóm khách hàng...");
             txtSearch.TextChanged += delegate { BindGrid(); };
+            ErpCard searchWrap = UiTheme.CreateInputWrapper(txtSearch, 245, new Padding(0, 2, 8, 2));
 
-            ErpButton btnAdd = new ErpButton { Text = "Thêm nhóm mới", Kind = ErpButtonKind.Primary, Icon = ErpIcon.Plus, Location = new Point(264, 10), Width = 148 };
+            ErpButton btnAdd = new ErpButton { Text = "Thêm nhóm mới", Kind = ErpButtonKind.Primary, Icon = ErpIcon.Plus, Width = 148, Margin = new Padding(0, 2, 8, 2) };
             btnAdd.Enabled = AuthService.HasRole("admin", "staff");
             btnAdd.Click += delegate { OpenDialog(null); };
 
-            ErpButton btnEdit = new ErpButton { Text = "Chỉnh sửa", Kind = ErpButtonKind.Secondary, Icon = ErpIcon.Edit, Location = new Point(422, 10), Width = 116 };
+            ErpButton btnEdit = new ErpButton { Text = "Chỉnh sửa", Kind = ErpButtonKind.Secondary, Icon = ErpIcon.Edit, Width = 116, Margin = new Padding(0, 2, 8, 2) };
             btnEdit.Enabled = AuthService.HasRole("admin", "staff");
             btnEdit.Click += delegate
             {
@@ -48,10 +50,10 @@ namespace AquaBill.WinForms.Forms
                 if (sel != null) OpenDialog(sel);
             };
 
-            ErpButton btnRefresh = new ErpButton { Text = "Làm mới", Kind = ErpButtonKind.Secondary, Icon = ErpIcon.Refresh, Location = new Point(548, 10), Width = 108 };
+            ErpButton btnRefresh = new ErpButton { Text = "Làm mới", Kind = ErpButtonKind.Secondary, Icon = ErpIcon.Refresh, Width = 108, Margin = new Padding(0, 2, 4, 2) };
             btnRefresh.Click += delegate { LoadData(); };
 
-            toolbarCard.Controls.AddRange(new Control[] { txtSearch, btnAdd, btnEdit, btnRefresh });
+            flow.Controls.AddRange(new Control[] { searchWrap, btnAdd, btnEdit, btnRefresh });
 
             grid = new DataGridView();
             UiTheme.StyleGrid(grid);

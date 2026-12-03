@@ -33,40 +33,42 @@ namespace AquaBill.WinForms.Forms
                 "Quản lý hóa đơn tiền nước",
                 "Lập hóa đơn từ chỉ số chờ xử lý, phát hành, hủy và in hóa đơn qua Crystal Reports 2022.");
 
-            ErpCard toolbar = new ErpCard { Dock = DockStyle.Top, Height = 56, Padding = new Padding(12, 10, 12, 10) };
+            ErpCard toolbar = new ErpCard { Dock = DockStyle.Top };
             Panel spacer = new Panel { Dock = DockStyle.Top, Height = 10, BackColor = UiTheme.Background };
+            FlowLayoutPanel flow = UiTheme.CreateToolbarFlow(toolbar);
 
-            txtSearch = new TextBox { Width = 175, Location = new Point(12, 15), Font = UiTheme.FontBody, BorderStyle = BorderStyle.FixedSingle };
+            txtSearch = new TextBox();
             UiTheme.SetPlaceholder(txtSearch, "Tìm mã hóa đơn, khách hàng...");
             txtSearch.TextChanged += delegate { BindGrid(); };
+            ErpCard searchWrap = UiTheme.CreateInputWrapper(txtSearch, 200, new Padding(0, 2, 8, 2));
 
-            cboStatus = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Location = new Point(195, 14), Width = 112, Font = UiTheme.FontBody };
+            cboStatus = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 114, Font = UiTheme.FontBody, Margin = new Padding(0, 7, 8, 2) };
             cboStatus.Items.AddRange(new object[] { "Tất cả", "draft", "issued", "unpaid", "partial", "paid", "overdue", "cancelled" });
             cboStatus.SelectedIndex = 0;
             cboStatus.SelectedIndexChanged += delegate { BindGrid(); };
 
-            ErpButton btnCreate = new ErpButton { Text = "Lập HĐ", Kind = ErpButtonKind.Primary, Icon = ErpIcon.Plus, Location = new Point(315, 10), Width = 102 };
+            ErpButton btnCreate = new ErpButton { Text = "Lập HĐ", Kind = ErpButtonKind.Primary, Icon = ErpIcon.Plus, Width = 104, Margin = new Padding(0, 2, 8, 2) };
             btnCreate.Enabled = AuthService.HasRole("admin", "accountant");
             btnCreate.Click += delegate { OpenCreateDialog(); };
 
-            ErpButton btnPrint = new ErpButton { Text = "Xem & In", Kind = ErpButtonKind.Secondary, Icon = ErpIcon.Printer, Location = new Point(423, 10), Width = 102 };
+            ErpButton btnPrint = new ErpButton { Text = "Xem & In", Kind = ErpButtonKind.Secondary, Icon = ErpIcon.Printer, Width = 106, Margin = new Padding(0, 2, 8, 2) };
             btnPrint.Click += OnPrintClick;
 
-            ErpButton btnExcel = new ErpButton { Text = "Xuất Excel", Kind = ErpButtonKind.Secondary, Icon = ErpIcon.BarChart, Location = new Point(531, 10), Width = 110 };
+            ErpButton btnExcel = new ErpButton { Text = "Xuất Excel", Kind = ErpButtonKind.Secondary, Icon = ErpIcon.BarChart, Width = 112, Margin = new Padding(0, 2, 8, 2) };
             btnExcel.Click += OnExportExcelClick;
 
-            ErpButton btnIssue = new ErpButton { Text = "Phát hành", Kind = ErpButtonKind.Secondary, Icon = ErpIcon.Invoice, Location = new Point(647, 10), Width = 102 };
+            ErpButton btnIssue = new ErpButton { Text = "Phát hành", Kind = ErpButtonKind.Secondary, Icon = ErpIcon.Invoice, Width = 106, Margin = new Padding(0, 2, 8, 2) };
             btnIssue.Enabled = AuthService.HasRole("admin", "accountant");
             btnIssue.Click += OnIssueClick;
 
-            ErpButton btnCancel = new ErpButton { Text = "Hủy HĐ", Kind = ErpButtonKind.Danger, Icon = ErpIcon.Trash, Location = new Point(755, 10), Width = 92 };
+            ErpButton btnCancel = new ErpButton { Text = "Hủy HĐ", Kind = ErpButtonKind.Danger, Icon = ErpIcon.Trash, Width = 96, Margin = new Padding(0, 2, 8, 2) };
             btnCancel.Enabled = AuthService.HasRole("admin", "accountant");
             btnCancel.Click += OnCancelClick;
 
-            ErpButton btnRefresh = new ErpButton { Text = "Làm mới", Kind = ErpButtonKind.Secondary, Icon = ErpIcon.Refresh, Location = new Point(853, 10), Width = 96 };
+            ErpButton btnRefresh = new ErpButton { Text = "Làm mới", Kind = ErpButtonKind.Secondary, Icon = ErpIcon.Refresh, Width = 100, Margin = new Padding(0, 2, 4, 2) };
             btnRefresh.Click += delegate { LoadData(); };
 
-            toolbar.Controls.AddRange(new Control[] { txtSearch, cboStatus, btnCreate, btnPrint, btnExcel, btnIssue, btnCancel, btnRefresh });
+            flow.Controls.AddRange(new Control[] { searchWrap, cboStatus, btnCreate, btnPrint, btnExcel, btnIssue, btnCancel, btnRefresh });
 
             grid = new DataGridView();
             UiTheme.StyleGrid(grid);

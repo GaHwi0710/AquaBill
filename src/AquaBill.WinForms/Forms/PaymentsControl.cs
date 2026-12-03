@@ -31,26 +31,28 @@ namespace AquaBill.WinForms.Forms
                 "Quản lý thanh toán",
                 "Ghi nhận thu đủ hoặc một phần qua Stored Procedure sp_RecordPayment, tự động cập nhật trạng thái hóa đơn.");
 
-            ErpCard toolbar = new ErpCard { Dock = DockStyle.Top, Height = 56, Padding = new Padding(12, 10, 12, 10) };
+            ErpCard toolbar = new ErpCard { Dock = DockStyle.Top };
             Panel spacer = new Panel { Dock = DockStyle.Top, Height = 10, BackColor = UiTheme.Background };
+            FlowLayoutPanel flow = UiTheme.CreateToolbarFlow(toolbar);
 
-            txtSearch = new TextBox { Width = 230, Location = new Point(12, 15), Font = UiTheme.FontBody, BorderStyle = BorderStyle.FixedSingle };
+            txtSearch = new TextBox();
             UiTheme.SetPlaceholder(txtSearch, "Tìm mã GD, mã HĐ, khách hàng...");
             txtSearch.TextChanged += delegate { BindGrid(); };
+            ErpCard searchWrap = UiTheme.CreateInputWrapper(txtSearch, 235, new Padding(0, 2, 8, 2));
 
-            cboMethod = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Location = new Point(252, 14), Width = 140, Font = UiTheme.FontBody };
+            cboMethod = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 142, Font = UiTheme.FontBody, Margin = new Padding(0, 7, 8, 2) };
             cboMethod.Items.AddRange(new object[] { "Mọi phương thức", "bank_transfer", "cash", "e_wallet" });
             cboMethod.SelectedIndex = 0;
             cboMethod.SelectedIndexChanged += delegate { BindGrid(); };
 
-            ErpButton btnAdd = new ErpButton { Text = "Ghi nhận thanh toán", Kind = ErpButtonKind.Primary, Icon = ErpIcon.Plus, Location = new Point(404, 10), Width = 172 };
+            ErpButton btnAdd = new ErpButton { Text = "Ghi nhận thanh toán", Kind = ErpButtonKind.Primary, Icon = ErpIcon.Plus, Width = 174, Margin = new Padding(0, 2, 8, 2) };
             btnAdd.Enabled = AuthService.HasRole("admin", "accountant");
             btnAdd.Click += delegate { OpenPayDialog(); };
 
-            ErpButton btnRefresh = new ErpButton { Text = "Làm mới", Kind = ErpButtonKind.Secondary, Icon = ErpIcon.Refresh, Location = new Point(584, 10), Width = 106 };
+            ErpButton btnRefresh = new ErpButton { Text = "Làm mới", Kind = ErpButtonKind.Secondary, Icon = ErpIcon.Refresh, Width = 106, Margin = new Padding(0, 2, 4, 2) };
             btnRefresh.Click += delegate { LoadData(); };
 
-            toolbar.Controls.AddRange(new Control[] { txtSearch, cboMethod, btnAdd, btnRefresh });
+            flow.Controls.AddRange(new Control[] { searchWrap, cboMethod, btnAdd, btnRefresh });
 
             grid = new DataGridView();
             UiTheme.StyleGrid(grid);

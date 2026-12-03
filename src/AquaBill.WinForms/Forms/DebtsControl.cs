@@ -34,36 +34,42 @@ namespace AquaBill.WinForms.Forms
                 "Theo dõi & Thu hồi công nợ",
                 "Tổng hợp hóa đơn còn dư nợ từ SQL View vw_DebtAging, thu nợ nhanh và in báo cáo công nợ.");
 
-            ErpCard toolbar = new ErpCard { Dock = DockStyle.Top, Height = 82, Padding = new Padding(12, 10, 12, 10) };
+            ErpCard toolbar = new ErpCard { Dock = DockStyle.Top };
             Panel spacer = new Panel { Dock = DockStyle.Top, Height = 10, BackColor = UiTheme.Background };
 
-            txtSearch = new TextBox { Width = 240, Location = new Point(12, 14), Font = UiTheme.FontBody, BorderStyle = BorderStyle.FixedSingle };
+            Panel summaryBar = new Panel { Dock = DockStyle.Top, Height = 26, BackColor = UiTheme.Surface };
+            lblSummary = new Label { Location = new Point(2, 4), AutoSize = true, Font = UiTheme.FontBold, ForeColor = UiTheme.Danger };
+            summaryBar.Controls.Add(lblSummary);
+            toolbar.Controls.Add(summaryBar);
+
+            FlowLayoutPanel flow = UiTheme.CreateToolbarFlow(toolbar);
+
+            txtSearch = new TextBox();
             UiTheme.SetPlaceholder(txtSearch, "Tìm mã hóa đơn, khách hàng...");
             txtSearch.TextChanged += delegate { BindGrid(); };
+            ErpCard searchWrap = UiTheme.CreateInputWrapper(txtSearch, 230, new Padding(0, 2, 8, 2));
 
-            ErpButton btnCollect = new ErpButton { Text = "Thu nợ hóa đơn chọn", Kind = ErpButtonKind.Primary, Icon = ErpIcon.CreditCard, Location = new Point(260, 10), Width = 166 };
+            ErpButton btnCollect = new ErpButton { Text = "Thu nợ hóa đơn chọn", Kind = ErpButtonKind.Primary, Icon = ErpIcon.CreditCard, Width = 170, Margin = new Padding(0, 2, 8, 2) };
             btnCollect.Enabled = AuthService.HasRole("admin", "accountant");
             btnCollect.Click += OnCollectClick;
 
-            ErpButton btnPrint = new ErpButton { Text = "In BC công nợ", Kind = ErpButtonKind.Secondary, Icon = ErpIcon.Printer, Location = new Point(434, 10), Width = 132 };
+            ErpButton btnPrint = new ErpButton { Text = "In BC công nợ", Kind = ErpButtonKind.Secondary, Icon = ErpIcon.Printer, Width = 136, Margin = new Padding(0, 2, 8, 2) };
             btnPrint.Click += delegate
             {
                 try { CrystalReportService.PreviewDebtReport(); }
                 catch (Exception ex) { MessageBox.Show("Lỗi mở báo cáo: " + ex.Message, "AquaBill", MessageBoxButtons.OK, MessageBoxIcon.Error); }
             };
 
-            ErpButton btnExcel = new ErpButton { Text = "Xuất Excel", Kind = ErpButtonKind.Secondary, Icon = ErpIcon.BarChart, Location = new Point(574, 10), Width = 114 };
+            ErpButton btnExcel = new ErpButton { Text = "Xuất Excel", Kind = ErpButtonKind.Secondary, Icon = ErpIcon.BarChart, Width = 114, Margin = new Padding(0, 2, 8, 2) };
             btnExcel.Click += OnExportExcelClick;
 
-            ErpButton btnCsv = new ErpButton { Text = "Xuất CSV", Kind = ErpButtonKind.Secondary, Icon = ErpIcon.Invoice, Location = new Point(696, 10), Width = 96 };
+            ErpButton btnCsv = new ErpButton { Text = "Xuất CSV", Kind = ErpButtonKind.Secondary, Icon = ErpIcon.Invoice, Width = 100, Margin = new Padding(0, 2, 8, 2) };
             btnCsv.Click += OnExportCsvClick;
 
-            ErpButton btnRefresh = new ErpButton { Text = "Làm mới", Kind = ErpButtonKind.Secondary, Icon = ErpIcon.Refresh, Location = new Point(800, 10), Width = 98 };
+            ErpButton btnRefresh = new ErpButton { Text = "Làm mới", Kind = ErpButtonKind.Secondary, Icon = ErpIcon.Refresh, Width = 100, Margin = new Padding(0, 2, 4, 2) };
             btnRefresh.Click += delegate { LoadData(); };
 
-            lblSummary = new Label { Location = new Point(12, 52), AutoSize = true, Font = UiTheme.FontBold, ForeColor = UiTheme.Danger };
-
-            toolbar.Controls.AddRange(new Control[] { txtSearch, btnCollect, btnPrint, btnExcel, btnCsv, btnRefresh, lblSummary });
+            flow.Controls.AddRange(new Control[] { searchWrap, btnCollect, btnPrint, btnExcel, btnCsv, btnRefresh });
 
             grid = new DataGridView();
             UiTheme.StyleGrid(grid);

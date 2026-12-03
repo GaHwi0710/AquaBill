@@ -31,37 +31,39 @@ namespace AquaBill.WinForms.Forms
                 "Ghi nhận chỉ số nước",
                 "Ghi chỉ số theo kỳ, hỗ trợ quay vòng / thay thế đồng hồ và kiểm tra chống ghi trùng kỳ.");
 
-            ErpCard toolbar = new ErpCard { Dock = DockStyle.Top, Height = 56, Padding = new Padding(12, 10, 12, 10) };
+            ErpCard toolbar = new ErpCard { Dock = DockStyle.Top };
             Panel spacer = new Panel { Dock = DockStyle.Top, Height = 10, BackColor = UiTheme.Background };
+            FlowLayoutPanel flow = UiTheme.CreateToolbarFlow(toolbar);
 
-            txtSearch = new TextBox { Width = 175, Location = new Point(12, 15), Font = UiTheme.FontBody, BorderStyle = BorderStyle.FixedSingle };
+            txtSearch = new TextBox();
             UiTheme.SetPlaceholder(txtSearch, "Tìm mã đồng hồ, khách hàng...");
             txtSearch.TextChanged += delegate { BindGrid(); };
+            ErpCard searchWrap = UiTheme.CreateInputWrapper(txtSearch, 210, new Padding(0, 2, 8, 2));
 
-            cboInvoiceFilter = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Location = new Point(195, 14), Width = 128, Font = UiTheme.FontBody };
+            cboInvoiceFilter = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 132, Font = UiTheme.FontBody, Margin = new Padding(0, 7, 8, 2) };
             cboInvoiceFilter.Items.AddRange(new object[] { "Mọi trạng thái", "Chờ lập HĐ", "Đã lập HĐ" });
             cboInvoiceFilter.SelectedIndex = 0;
             cboInvoiceFilter.SelectedIndexChanged += delegate { BindGrid(); };
 
-            ErpButton btnAdd = new ErpButton { Text = "Ghi chỉ số", Kind = ErpButtonKind.Primary, Icon = ErpIcon.Plus, Location = new Point(331, 10), Width = 112 };
+            ErpButton btnAdd = new ErpButton { Text = "Ghi chỉ số", Kind = ErpButtonKind.Primary, Icon = ErpIcon.Plus, Width = 116, Margin = new Padding(0, 2, 8, 2) };
             btnAdd.Enabled = AuthService.HasRole("admin", "staff", "reader");
             btnAdd.Click += delegate { OpenRecordDialog(); };
 
-            ErpButton btnDelete = new ErpButton { Text = "Xóa", Kind = ErpButtonKind.Danger, Icon = ErpIcon.Trash, Location = new Point(451, 10), Width = 78 };
+            ErpButton btnDelete = new ErpButton { Text = "Xóa", Kind = ErpButtonKind.Danger, Icon = ErpIcon.Trash, Width = 84, Margin = new Padding(0, 2, 8, 2) };
             btnDelete.Enabled = AuthService.HasRole("admin", "staff", "reader");
             btnDelete.Click += OnDeleteClick;
 
-            ErpButton btnImport = new ErpButton { Text = "Nhập Excel", Kind = ErpButtonKind.Secondary, Icon = ErpIcon.Clipboard, Location = new Point(537, 10), Width = 108 };
+            ErpButton btnImport = new ErpButton { Text = "Nhập Excel", Kind = ErpButtonKind.Secondary, Icon = ErpIcon.Clipboard, Width = 112, Margin = new Padding(0, 2, 8, 2) };
             btnImport.Enabled = AuthService.HasRole("admin", "staff", "reader");
             btnImport.Click += OnImportExcelClick;
 
-            ErpButton btnExport = new ErpButton { Text = "Xuất Excel", Kind = ErpButtonKind.Secondary, Icon = ErpIcon.BarChart, Location = new Point(653, 10), Width = 108 };
+            ErpButton btnExport = new ErpButton { Text = "Xuất Excel", Kind = ErpButtonKind.Secondary, Icon = ErpIcon.BarChart, Width = 112, Margin = new Padding(0, 2, 8, 2) };
             btnExport.Click += OnExportExcelClick;
 
-            ErpButton btnRefresh = new ErpButton { Text = "Làm mới", Kind = ErpButtonKind.Secondary, Icon = ErpIcon.Refresh, Location = new Point(769, 10), Width = 98 };
+            ErpButton btnRefresh = new ErpButton { Text = "Làm mới", Kind = ErpButtonKind.Secondary, Icon = ErpIcon.Refresh, Width = 102, Margin = new Padding(0, 2, 4, 2) };
             btnRefresh.Click += delegate { LoadData(); };
 
-            toolbar.Controls.AddRange(new Control[] { txtSearch, cboInvoiceFilter, btnAdd, btnDelete, btnImport, btnExport, btnRefresh });
+            flow.Controls.AddRange(new Control[] { searchWrap, cboInvoiceFilter, btnAdd, btnDelete, btnImport, btnExport, btnRefresh });
 
             grid = new DataGridView();
             UiTheme.StyleGrid(grid);
