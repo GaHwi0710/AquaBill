@@ -46,15 +46,15 @@ namespace AquaBill.WinForms.Forms
             cboInvoiceFilter.SelectedIndexChanged += delegate { BindGrid(); };
 
             ErpButton btnAdd = new ErpButton { Text = "Ghi chỉ số", Kind = ErpButtonKind.Primary, Icon = ErpIcon.Plus, Width = 116, Margin = new Padding(0, 2, 8, 2) };
-            btnAdd.Enabled = AuthService.HasRole("admin", "staff", "reader");
+            btnAdd.Enabled = AuthService.HasRole("admin", "reader");
             btnAdd.Click += delegate { OpenRecordDialog(); };
 
             ErpButton btnDelete = new ErpButton { Text = "Xóa", Kind = ErpButtonKind.Danger, Icon = ErpIcon.Trash, Width = 84, Margin = new Padding(0, 2, 8, 2) };
-            btnDelete.Enabled = AuthService.HasRole("admin", "staff", "reader");
+            btnDelete.Enabled = AuthService.HasRole("admin", "reader");
             btnDelete.Click += OnDeleteClick;
 
             ErpButton btnImport = new ErpButton { Text = "Nhập Excel", Kind = ErpButtonKind.Secondary, Icon = ErpIcon.Clipboard, Width = 112, Margin = new Padding(0, 2, 8, 2) };
-            btnImport.Enabled = AuthService.HasRole("admin", "staff", "reader");
+            btnImport.Enabled = AuthService.HasRole("admin", "reader");
             btnImport.Click += OnImportExcelClick;
 
             ErpButton btnExport = new ErpButton { Text = "Xuất Excel", Kind = ErpButtonKind.Secondary, Icon = ErpIcon.BarChart, Width = 112, Margin = new Padding(0, 2, 8, 2) };

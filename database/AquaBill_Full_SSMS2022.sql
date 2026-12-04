@@ -229,11 +229,11 @@ GO
 
 SET IDENTITY_INSERT dbo.roles ON;
 INSERT INTO dbo.roles (id, role_code, role_name, description) VALUES
-(1, 'admin',      N'Quản trị viên',         N'Toàn quyền quản trị hệ thống'),
-(2, 'staff',      N'Nhân viên quản lý',     N'Quản lý khách hàng, đồng hồ, ghi chỉ số'),
-(3, 'reader',     N'Nhân viên ghi chỉ số',  N'Ghi nhận chỉ số nước hàng kỳ'),
-(4, 'accountant', N'Nhân viên kế toán',     N'Thiết lập biểu giá, lập hóa đơn và thanh toán'),
-(5, 'manager',    N'Người quản lý',         N'Xem báo cáo doanh thu, sản lượng và công nợ');
+(1, 'admin',      N'Quản trị hệ thống',    N'Toàn quyền quản trị hệ thống, phân quyền, cấu hình và điều hành mọi nghiệp vụ'),
+(2, 'staff',      N'Nhân viên CSKH',       N'Quản lý hồ sơ khách hàng, nhóm khách hàng và đồng hồ nước'),
+(3, 'reader',     N'Nhân viên ghi chỉ số', N'Ghi nhận và nhập chỉ số tiêu thụ nước định kỳ'),
+(4, 'accountant', N'Nhân viên kế toán',   N'Soạn biểu giá, lập/phát hành hóa đơn, thu tiền và thu nợ'),
+(5, 'manager',    N'Ban quản lý',         N'Giám sát vận hành toàn hệ thống (11/13 màn hình), phê duyệt biểu giá/hủy HĐ và báo cáo (dưới quyền Admin)');
 SET IDENTITY_INSERT dbo.roles OFF;
 GO
 
@@ -243,7 +243,7 @@ SET IDENTITY_INSERT dbo.users ON;
 INSERT INTO dbo.users (id, username, password_hash, full_name, email, role_id, status, last_login) VALUES
 (1, 'ngogiahuy',      @SeedHash, N'Ngô Gia Huy',      'huy.ngo@aquabill.vn',     4, 'active', '2026-12-02 07:45:00'),
 (2, 'kieugiahuy',     @SeedHash, N'Kiều Gia Huy',     'kieugiahuy0710@gmail.com', 1, 'active', '2026-12-02 08:00:00'),
-(3, 'nguyenduyan',    @SeedHash, N'Nguyễn Duy An',    'an.nguyen@aquabill.vn',   5, 'active', '2026-12-01 17:20:00'),
+(3, 'nguyenduyanh',   @SeedHash, N'Nguyễn Duy Anh',   'anh.nguyen@aquabill.vn',  5, 'active', '2026-12-01 17:20:00'),
 (4, 'nguyentrungduc', @SeedHash, N'Nguyễn Trung Đức', 'duc.nguyen@aquabill.vn',  2, 'active', '2026-12-01 16:05:00'),
 (5, 'dinhtiendat',    @SeedHash, N'Đinh Tiến Đạt',    'dat.dinh@aquabill.vn',    3, 'active', '2026-12-02 06:55:00');
 SET IDENTITY_INSERT dbo.users OFF;

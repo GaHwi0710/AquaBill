@@ -36,7 +36,27 @@ namespace AquaBill.WinForms.Forms
             DoubleBuffered = true;
 
             BuildUi();
-            NavigateTo("dashboard", delegate { return new DashboardControl(); });
+            NavigateToDefaultScreen();
+        }
+
+        private void NavigateToDefaultScreen()
+        {
+            if (AuthService.HasRole("staff"))
+            {
+                NavigateTo("customers", delegate { return new CustomersControl(); });
+            }
+            else if (AuthService.HasRole("reader"))
+            {
+                NavigateTo("readings", delegate { return new ReadingsControl(); });
+            }
+            else if (AuthService.HasRole("accountant"))
+            {
+                NavigateTo("invoices", delegate { return new InvoicesControl(); });
+            }
+            else
+            {
+                NavigateTo("dashboard", delegate { return new DashboardControl(); });
+            }
         }
 
         private void BuildUi()
@@ -75,45 +95,64 @@ namespace AquaBill.WinForms.Forms
             mnuSystem.DropDownItems.Add(mnuExit);
 
             ToolStripMenuItem mnuManage = new ToolStripMenuItem("Quản lý");
-            ToolStripMenuItem mnuDash = new ToolStripMenuItem("Dashboard");
-            mnuDash.Click += delegate { NavigateTo("dashboard", delegate { return new DashboardControl(); }); };
-            ToolStripMenuItem mnuCust = new ToolStripMenuItem("Khách hàng");
-            mnuCust.Click += delegate { NavigateTo("customers", delegate { return new CustomersControl(); }); };
-            ToolStripMenuItem mnuMeters = new ToolStripMenuItem("Đồng hồ nước");
-            mnuMeters.Click += delegate { NavigateTo("meters", delegate { return new MetersControl(); }); };
-            ToolStripMenuItem mnuCustTypes = new ToolStripMenuItem("Nhóm khách hàng");
-            mnuCustTypes.Click += delegate { NavigateTo("customer_types", delegate { return new CustomerTypesControl(); }); };
-            mnuManage.DropDownItems.AddRange(new ToolStripItem[] { mnuDash, mnuCust, mnuMeters, mnuCustTypes });
+            if (AuthService.HasRole("admin", "manager"))
+            {
+                ToolStripMenuItem mnuDash = new ToolStripMenuItem("Dashboard");
+                mnuDash.Click += delegate { NavigateTo("dashboard", delegate { return new DashboardControl(); }); };
+                mnuManage.DropDownItems.Add(mnuDash);
+            }
+            if (AuthService.HasRole("admin", "manager", "staff"))
+            {
+                ToolStripMenuItem mnuCust = new ToolStripMenuItem("Khách hàng");
+                mnuCust.Click += delegate { NavigateTo("customers", delegate { return new CustomersControl(); }); };
+                ToolStripMenuItem mnuMeters = new ToolStripMenuItem("Đồng hồ nước");
+                mnuMeters.Click += delegate { NavigateTo("meters", delegate { return new MetersControl(); }); };
+                ToolStripMenuItem mnuCustTypes = new ToolStripMenuItem("Nhóm khách hàng");
+                mnuCustTypes.Click += delegate { NavigateTo("customer_types", delegate { return new CustomerTypesControl(); }); };
+                mnuManage.DropDownItems.AddRange(new ToolStripItem[] { mnuCust, mnuMeters, mnuCustTypes });
+            }
 
             ToolStripMenuItem mnuBiz = new ToolStripMenuItem("Nghiệp vụ");
-            ToolStripMenuItem mnuReadings = new ToolStripMenuItem("Ghi chỉ số nước");
-            mnuReadings.Click += delegate { NavigateTo("readings", delegate { return new ReadingsControl(); }); };
-            ToolStripMenuItem mnuTariffs = new ToolStripMenuItem("Biểu giá bậc thang");
-            mnuTariffs.Click += delegate { NavigateTo("tariffs", delegate { return new TariffsControl(); }); };
-            ToolStripMenuItem mnuInvoices = new ToolStripMenuItem("Hóa đơn tiền nước");
-            mnuInvoices.Click += delegate { NavigateTo("invoices", delegate { return new InvoicesControl(); }); };
-            ToolStripMenuItem mnuPayments = new ToolStripMenuItem("Thanh toán");
-            mnuPayments.Click += delegate { NavigateTo("payments", delegate { return new PaymentsControl(); }); };
-            ToolStripMenuItem mnuDebts = new ToolStripMenuItem("Công nợ quá hạn");
-            mnuDebts.Click += delegate { NavigateTo("debts", delegate { return new DebtsControl(); }); };
-            mnuBiz.DropDownItems.AddRange(new ToolStripItem[] { mnuReadings, mnuTariffs, mnuInvoices, mnuPayments, mnuDebts });
+            if (AuthService.HasRole("admin", "manager", "reader"))
+            {
+                ToolStripMenuItem mnuReadings = new ToolStripMenuItem("Ghi chỉ số nước");
+                mnuReadings.Click += delegate { NavigateTo("readings", delegate { return new ReadingsControl(); }); };
+                mnuBiz.DropDownItems.Add(mnuReadings);
+            }
+            if (AuthService.HasRole("admin", "manager", "accountant"))
+            {
+                ToolStripMenuItem mnuTariffs = new ToolStripMenuItem("Biểu giá bậc thang");
+                mnuTariffs.Click += delegate { NavigateTo("tariffs", delegate { return new TariffsControl(); }); };
+                ToolStripMenuItem mnuInvoices = new ToolStripMenuItem("Hóa đơn tiền nước");
+                mnuInvoices.Click += delegate { NavigateTo("invoices", delegate { return new InvoicesControl(); }); };
+                ToolStripMenuItem mnuPayments = new ToolStripMenuItem("Thanh toán");
+                mnuPayments.Click += delegate { NavigateTo("payments", delegate { return new PaymentsControl(); }); };
+                ToolStripMenuItem mnuDebts = new ToolStripMenuItem("Công nợ quá hạn");
+                mnuDebts.Click += delegate { NavigateTo("debts", delegate { return new DebtsControl(); }); };
+                mnuBiz.DropDownItems.AddRange(new ToolStripItem[] { mnuTariffs, mnuInvoices, mnuPayments, mnuDebts });
+            }
 
             ToolStripMenuItem mnuReports = new ToolStripMenuItem("Thống kê - Báo cáo");
-            ToolStripMenuItem mnuRepStats = new ToolStripMenuItem("Thống kê tổng hợp");
-            mnuRepStats.Click += delegate { NavigateTo("reports", delegate { return new ReportsControl(); }); };
-            ToolStripMenuItem mnuCrystalRev = new ToolStripMenuItem("Báo cáo doanh thu (Crystal Reports)");
-            mnuCrystalRev.Click += delegate
+            if (AuthService.HasRole("admin", "manager", "accountant"))
             {
-                try { CrystalReportService.PreviewRevenueReport(); }
-                catch (Exception ex) { MessageBox.Show(ex.Message, "Lỗi báo cáo"); }
-            };
-            ToolStripMenuItem mnuCrystalDebt = new ToolStripMenuItem("Báo cáo công nợ (Crystal Reports)");
-            mnuCrystalDebt.Click += delegate
-            {
-                try { CrystalReportService.PreviewDebtReport(); }
-                catch (Exception ex) { MessageBox.Show(ex.Message, "Lỗi báo cáo"); }
-            };
-            mnuReports.DropDownItems.AddRange(new ToolStripItem[] { mnuRepStats, new ToolStripSeparator(), mnuCrystalRev, mnuCrystalDebt });
+                ToolStripMenuItem mnuRepStats = new ToolStripMenuItem("Thống kê doanh thu");
+                mnuRepStats.Click += delegate { NavigateTo("reports", delegate { return new ReportsControl(); }); };
+                ToolStripMenuItem mnuCrystalCenter = new ToolStripMenuItem("Trung tâm Crystal Reports 2022");
+                mnuCrystalCenter.Click += delegate { NavigateTo("crystal", delegate { return new CrystalReportsControl(); }); };
+                ToolStripMenuItem mnuCrystalRev = new ToolStripMenuItem("In nhanh BC doanh thu (Crystal Reports)");
+                mnuCrystalRev.Click += delegate
+                {
+                    try { CrystalReportService.PreviewRevenueReport(); }
+                    catch (Exception ex) { MessageBox.Show(ex.Message, "Lỗi báo cáo"); }
+                };
+                ToolStripMenuItem mnuCrystalDebt = new ToolStripMenuItem("In nhanh BC công nợ (Crystal Reports)");
+                mnuCrystalDebt.Click += delegate
+                {
+                    try { CrystalReportService.PreviewDebtReport(); }
+                    catch (Exception ex) { MessageBox.Show(ex.Message, "Lỗi báo cáo"); }
+                };
+                mnuReports.DropDownItems.AddRange(new ToolStripItem[] { mnuRepStats, mnuCrystalCenter, new ToolStripSeparator(), mnuCrystalRev, mnuCrystalDebt });
+            }
 
             ToolStripMenuItem mnuHelp = new ToolStripMenuItem("Trợ giúp");
             ToolStripMenuItem mnuGuide = new ToolStripMenuItem("Hướng dẫn quy trình");
@@ -122,7 +161,11 @@ namespace AquaBill.WinForms.Forms
             mnuAbout.Click += OnAboutClick;
             mnuHelp.DropDownItems.AddRange(new ToolStripItem[] { mnuGuide, mnuAbout });
 
-            menuStripMain.Items.AddRange(new ToolStripItem[] { mnuSystem, mnuManage, mnuBiz, mnuReports, mnuHelp });
+            menuStripMain.Items.Add(mnuSystem);
+            if (mnuManage.DropDownItems.Count > 0) menuStripMain.Items.Add(mnuManage);
+            if (mnuBiz.DropDownItems.Count > 0) menuStripMain.Items.Add(mnuBiz);
+            if (mnuReports.DropDownItems.Count > 0) menuStripMain.Items.Add(mnuReports);
+            menuStripMain.Items.Add(mnuHelp);
             MainMenuStrip = menuStripMain;
 
             topHeaderPanel = new Panel();
@@ -276,24 +319,42 @@ namespace AquaBill.WinForms.Forms
                 BackColor = UiTheme.Secondary
             };
 
-            AddGroupHeader("TỔNG QUAN");
-            AddSidebarItem("dashboard", "Dashboard", ErpIcon.Dashboard, delegate { return new DashboardControl(); });
+            if (AuthService.HasRole("admin", "manager"))
+            {
+                AddGroupHeader("TỔNG QUAN");
+                AddSidebarItem("dashboard", "Dashboard", ErpIcon.Dashboard, delegate { return new DashboardControl(); });
+            }
 
-            AddGroupHeader("QUẢN LÝ");
-            AddSidebarItem("customers", "Khách hàng", ErpIcon.Users, delegate { return new CustomersControl(); });
-            AddSidebarItem("meters", "Đồng hồ nước", ErpIcon.Gauge, delegate { return new MetersControl(); });
-            AddSidebarItem("customer_types", "Nhóm khách hàng", ErpIcon.CustomerGroup, delegate { return new CustomerTypesControl(); });
+            if (AuthService.HasRole("admin", "manager", "staff"))
+            {
+                AddGroupHeader("QUẢN LÝ");
+                AddSidebarItem("customers", "Khách hàng", ErpIcon.Users, delegate { return new CustomersControl(); });
+                AddSidebarItem("meters", "Đồng hồ nước", ErpIcon.Gauge, delegate { return new MetersControl(); });
+                AddSidebarItem("customer_types", "Nhóm khách hàng", ErpIcon.CustomerGroup, delegate { return new CustomerTypesControl(); });
+            }
 
-            AddGroupHeader("NGHIỆP VỤ");
-            AddSidebarItem("readings", "Ghi chỉ số nước", ErpIcon.Clipboard, delegate { return new ReadingsControl(); });
-            AddSidebarItem("tariffs", "Biểu giá bậc thang", ErpIcon.Layers, delegate { return new TariffsControl(); });
-            AddSidebarItem("invoices", "Hóa đơn tiền nước", ErpIcon.Invoice, delegate { return new InvoicesControl(); });
-            AddSidebarItem("payments", "Thanh toán", ErpIcon.CreditCard, delegate { return new PaymentsControl(); });
-            AddSidebarItem("debts", "Công nợ quá hạn", ErpIcon.AlertClock, delegate { return new DebtsControl(); });
+            if (AuthService.HasRole("admin", "manager", "reader", "accountant"))
+            {
+                AddGroupHeader("NGHIỆP VỤ");
+                if (AuthService.HasRole("admin", "manager", "reader"))
+                {
+                    AddSidebarItem("readings", "Ghi chỉ số nước", ErpIcon.Clipboard, delegate { return new ReadingsControl(); });
+                }
+                if (AuthService.HasRole("admin", "manager", "accountant"))
+                {
+                    AddSidebarItem("tariffs", "Biểu giá bậc thang", ErpIcon.Layers, delegate { return new TariffsControl(); });
+                    AddSidebarItem("invoices", "Hóa đơn tiền nước", ErpIcon.Invoice, delegate { return new InvoicesControl(); });
+                    AddSidebarItem("payments", "Thanh toán", ErpIcon.CreditCard, delegate { return new PaymentsControl(); });
+                    AddSidebarItem("debts", "Công nợ quá hạn", ErpIcon.AlertClock, delegate { return new DebtsControl(); });
+                }
+            }
 
-            AddGroupHeader("BÁO CÁO");
-            AddSidebarItem("reports", "Thống kê doanh thu", ErpIcon.BarChart, delegate { return new ReportsControl(); });
-            AddSidebarItem("crystal", "Báo cáo Crystal Reports", ErpIcon.Printer, delegate { return new ReportsControl(); });
+            if (AuthService.HasRole("admin", "manager", "accountant"))
+            {
+                AddGroupHeader("BÁO CÁO");
+                AddSidebarItem("reports", "Thống kê doanh thu", ErpIcon.BarChart, delegate { return new ReportsControl(); });
+                AddSidebarItem("crystal", "Báo cáo Crystal Reports", ErpIcon.Printer, delegate { return new CrystalReportsControl(); });
+            }
 
             if (AuthService.HasRole("admin"))
             {

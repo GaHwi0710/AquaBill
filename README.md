@@ -21,13 +21,13 @@
 
 ## 1. Thành viên thực hiện & Phân công nhiệm vụ
 
-| STT | Họ và tên | Mã sinh viên | Nhiệm vụ chính | Phần báo cáo phụ trách |
-|---|---|---|---|---|
-| 1 | **Kiều Gia Huy** | `2354800081` | Lập trình toàn bộ ứng dụng C# WinForms & cơ sở dữ liệu SQL Server; hỗ trợ nhóm chạy phần mềm | **Phần Phụ lục** (Link GitHub + giải thích code chính) |
-| 2 | **Ngô Gia Huy** | `2354800106` | Thiết kế sơ đồ ERD 12 bảng; chạy CSDL trên SQL Server 2022 Express | **Phần 2 – CSDL** (Hình ERD + mô tả 12 bảng, khóa chính/ngoại) |
-| 3 | **Nguyễn Duy Anh** | `2354800063` | Phân tích nghiệp vụ và thuật toán tính tiền nước bậc thang (`25 m³ = 166.750 đ`) | **Phần 1** (Đặt bài toán) + **Phần 2** (Use Case, Flowchart & Thuật toán) |
-| 4 | **Nguyễn Trung Đức** | `2354800027` | Chạy phần mềm, chụp ảnh và viết hướng dẫn **8 màn hình đầu** (*Đăng nhập → Biểu giá nước*) | **Nửa đầu Phần 3** (Cài đặt phần mềm) |
-| 5 | **Đinh Tiến Đạt** | `2354800079` | Chụp ảnh và viết hướng dẫn **6 màn hình cuối** (*Hóa đơn → Thoát*); làm bìa và ghép Word | **Nửa sau Phần 3** + **Trang bìa, Bảng phân công & Ghép file Word** |
+| STT | Họ và tên | Mã sinh viên | Vai trò phần mềm (Actor) | Chức năng phần mềm phụ trách | Phần báo cáo phụ trách |
+|---|---|---|---|---|---|
+| 1 | **Kiều Gia Huy** | `2354800081` | **Quản trị hệ thống** (`admin` / `kieugiahuy`) | **Toàn quyền 13/13 màn hình**: Quản lý tài khoản & phân quyền, Cấu hình hệ thống (DPAPI), và quyền điều hành toàn bộ nghiệp vụ | Toàn bộ code C# WinForms & SQL Server; **Phần Phụ lục** (Link GitHub + giải thích code chính) |
+| 2 | **Ngô Gia Huy** | `2354800106` | **Nhân viên kế toán** (`accountant` / `ngogiahuy`) | Soạn biểu giá & Tính thử; Lập & Phát hành hóa đơn; Thu tiền & Thu nợ quá hạn; In hóa đơn & Báo cáo tài chính | Thiết kế ERD 12 bảng; Chạy SQL Server 2022; **Phần 2 – CSDL** (ERD + mô tả 12 bảng, PK/FK) |
+| 3 | **Nguyễn Duy Anh** | `2354800063` | **Ban quản lý** (`manager` / `nguyenduyanh`) | **Giám sát 11/13 màn hình** (trừ Hệ thống): Dashboard KPI, xem toàn bộ KH/Đồng hồ/Chỉ số/Thanh toán, **Phê duyệt biểu giá & Hủy HĐ**, Báo cáo | Phân tích nghiệp vụ, thuật toán bậc thang (`25 m³ = 166.750 đ`); **Phần 1** + **Phần 2** (Use Case, Flowchart) |
+| 4 | **Nguyễn Trung Đức** | `2354800027` | **Nhân viên CSKH** (`staff` / `nguyentrungduc`) | Quản lý Nhóm khách hàng; Quản lý Hồ sơ khách hàng (Thêm/Sửa/Khóa/Nhập Excel); Lắp đặt & Thay thế đồng hồ | Chạy phần mềm, chụp ảnh & viết hướng dẫn **nửa đầu Phần 3** (*Đăng nhập → Biểu giá nước*) |
+| 5 | **Đinh Tiến Đạt** | `2354800079` | **Nhân viên ghi chỉ số** (`reader` / `dinhtiendat`) | Ghi chỉ số nước định kỳ (Thường, Quay vòng, Thay đồng hồ, Ước tính); Xóa nháp; Nhập Excel chỉ số | Viết hướng dẫn **nửa sau Phần 3** (*Hóa đơn → Thoát*); Trang bìa, Bảng phân công & Ghép file Word |
 
 ---
 
@@ -119,13 +119,32 @@ CSDL `AquaBill` được chuẩn hóa gồm **12 bảng**, **4 SQL Views** và *
 
 ## 6. Sơ đồ phân tích & thiết kế hệ thống
 
-### 6.1. Sơ đồ Ca sử dụng (Use Case Diagram)
+### 6.1. Sơ đồ Ca sử dụng tổng quát (Use Case Diagram)
 ![Sơ đồ Ca sử dụng AquaBill](docs/diagrams/use-case/aquabill-use-case.png)
 
-### 6.2. Sơ đồ Thực thể Liên kết (ERD – 12 bảng SQL Server)
+### 6.2. Phân rã Ca sử dụng theo 3 phân hệ nghiệp vụ
+![Phân rã Ca sử dụng AquaBill](docs/diagrams/use-case/aquabill-use-case-decomposed.png)
+
+- Chi tiết 6 kịch bản Use Case chuẩn xem tại: [docs/diagrams/use-case/kich-ban-use-case.md](docs/diagrams/use-case/kich-ban-use-case.md)
+
+### 6.3. Sơ đồ Tuần tự (Sequence Diagrams)
+![Biểu đồ Tuần tự - Đăng nhập và Ghi chỉ số](docs/diagrams/sequence/seq-01-dang-nhap-ghi-chi-so.png)
+![Biểu đồ Tuần tự - Lập hóa đơn và Thanh toán](docs/diagrams/sequence/seq-02-lap-hoa-don-thanh-toan.png)
+
+### 6.4. Sơ đồ Hoạt động theo Swimlanes (Activity Diagram)
+![Biểu đồ Hoạt động AquaBill](docs/diagrams/activity/aquabill-activity-billing-workflow.png)
+
+### 6.5. Biểu đồ Lớp phân tích & Lớp thiết kế (Analysis & Design Class Diagrams)
+![Biểu đồ Lớp phân tích AquaBill](docs/diagrams/class/aquabill-analysis-class.png)
+![Biểu đồ Lớp thiết kế AquaBill](docs/diagrams/class/aquabill-design-class.png)
+
+### 6.6. Biểu đồ Triển khai vật lý (Deployment Diagram)
+![Biểu đồ Triển khai AquaBill](docs/diagrams/deployment/aquabill-deployment.png)
+
+### 6.7. Sơ đồ Thực thể Liên kết (ERD – 12 bảng SQL Server)
 ![Sơ đồ ERD 12 bảng AquaBill](docs/diagrams/erd/aquabill-erd-12-tables.png)
 
-### 6.3. Lưu đồ thuật toán tính tiền nước bậc thang (`25 m³ = 166.750 đ`)
+### 6.8. Lưu đồ thuật toán tính tiền nước bậc thang (`25 m³ = 166.750 đ`)
 ![Lưu đồ thuật toán tính tiền nước](docs/diagrams/flowchart/aquabill-flowchart-billing.png)
 
 ---
@@ -146,11 +165,21 @@ AquaBill/
 │   └── AquaBill_Full_SSMS2022.sql
 ├── docs/
 │   ├── diagrams/
+│   │   ├── activity/aquabill-activity-billing-workflow.png
+│   │   ├── class/aquabill-analysis-class.png
+│   │   ├── class/aquabill-design-class.png
+│   │   ├── deployment/aquabill-deployment.png
 │   │   ├── erd/aquabill-erd-12-tables.png
 │   │   ├── flowchart/aquabill-flowchart-billing.png
-│   │   └── use-case/aquabill-use-case.png
+│   │   ├── sequence/seq-01-dang-nhap-ghi-chi-so.png
+│   │   ├── sequence/seq-02-lap-hoa-don-thanh-toan.png
+│   │   └── use-case/
+│   │       ├── aquabill-use-case.png
+│   │       ├── aquabill-use-case-decomposed.png
+│   │       └── kich-ban-use-case.md
 │   └── reports/
-│       └── Bang-Phan-Cong-Nhiem-Vu-Moi.docx
+│       ├── Bang-Phan-Cong-Nhiem-Vu-Moi.docx
+│       └── bang-phan-cong-nhiem-vu.png
 └── src/
     └── AquaBill.WinForms/
         ├── App.config
@@ -167,7 +196,8 @@ AquaBill/
         ├── Services/
         │   ├── AppRepositories.cs
         │   ├── AuthService.cs
-        │   └── BillingCalculator.cs
+        │   ├── BillingCalculator.cs
+        │   └── ExcelService.cs
         ├── Reports/
         │   ├── AquaBillReportDataSet.xsd
         │   └── CrystalReportService.cs
@@ -184,6 +214,7 @@ AquaBill/
             ├── PaymentsControl.cs
             ├── DebtsControl.cs
             ├── ReportsControl.cs
+            ├── CrystalReportsControl.cs
             ├── UsersControl.cs
             ├── SettingsControl.cs
             └── UiTheme.cs
@@ -228,10 +259,10 @@ AquaBill/
 
 Tất cả tài khoản dữ liệu mẫu đều dùng mật khẩu chung **`123456`** (lưu bằng hàm băm `SHA256` kèm salt trong `dbo.users`):
 
-| Tên đăng nhập | Họ và tên | Vai trò | Quyền thao tác chính |
+| Tên đăng nhập | Họ và tên | Vai trò (Actor) | Quyền thao tác chính (RBAC chuẩn doanh nghiệp) |
 |---|---|---|---|
-| `kieugiahuy` | Kiều Gia Huy | `admin` (Quản trị viên) | Toàn quyền toàn bộ chức năng + Người dùng & Cài đặt hệ thống |
-| `ngogiahuy` | Ngô Gia Huy | `accountant` (Nhân viên kế toán) | Quản lý biểu giá, lập hóa đơn, thanh toán, công nợ và báo cáo |
-| `nguyenduyan` | Nguyễn Duy An | `manager` (Người quản lý) | Xem Dashboard, thống kê doanh thu và báo cáo tổng hợp |
-| `nguyentrungduc` | Nguyễn Trung Đức | `staff` (Nhân viên quản lý) | Quản lý khách hàng, nhóm khách hàng, đồng hồ nước và chỉ số |
-| `dinhtiendat` | Đinh Tiến Đạt | `reader` (Nhân viên ghi chỉ số) | Xem danh sách đồng hồ và ghi chỉ số tiêu thụ hàng kỳ |
+| `kieugiahuy` | Kiều Gia Huy | `admin` (**Quản trị hệ thống**) | **Toàn quyền (13/13 màn hình)**: Toàn bộ thao tác nghiệp vụ + Người dùng & Phân quyền + Cài đặt hệ thống (DPAPI) |
+| `ngogiahuy` | Ngô Gia Huy | `accountant` (**Nhân viên kế toán**) | Soạn biểu giá & Mô phỏng tính thử, Lập/Phát hành hóa đơn, Thu tiền, Thu nợ quá hạn & In báo cáo tài chính |
+| `nguyenduyanh` | Nguyễn Duy Anh | `manager` (**Ban quản lý**) | **11/13 màn hình (dưới Admin)**: Xem toàn bộ nghiệp vụ + Dashboard KPI, Phê duyệt Bật/Ngưng biểu giá, Duyệt hủy HĐ & Báo cáo |
+| `nguyentrungduc` | Nguyễn Trung Đức | `staff` (**Nhân viên CSKH**) | Quản lý nhóm khách hàng, Hồ sơ khách hàng (Thêm/Sửa/Khóa/Nhập Excel) & Lắp đặt/Thay thế đồng hồ nước |
+| `dinhtiendat` | Đinh Tiến Đạt | `reader` (**Nhân viên ghi chỉ số**) | Ghi chỉ số nước định kỳ (Thường/Quay vòng/Thay thế/Ước tính), Xóa nháp & Nhập Excel chỉ số |

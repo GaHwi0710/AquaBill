@@ -225,7 +225,7 @@ namespace AquaBill.WinForms.Forms
             };
             Label lblHint = new Label
             {
-                Text = "Tài khoản mẫu (MK: 123456): kieugiahuy (Admin) | ngogiahuy (Kế toán)\nnguyentrungduc (NV) | dinhtiendat (Ghi số) | nguyenduyan (Quản lý)",
+                Text = "Tài khoản mẫu (MK: 123456): kieugiahuy (QT Hệ thống) | nguyentrungduc (CSKH)\ndinhtiendat (Ghi chỉ số) | ngogiahuy (Kế toán) | nguyenduyanh (Ban quản lý)",
                 Font = new Font("Segoe UI", 7.8f),
                 ForeColor = UiTheme.TextSecondary,
                 Location = new Point(10, 8),

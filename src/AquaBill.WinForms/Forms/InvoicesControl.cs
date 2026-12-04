@@ -61,8 +61,8 @@ namespace AquaBill.WinForms.Forms
             btnIssue.Enabled = AuthService.HasRole("admin", "accountant");
             btnIssue.Click += OnIssueClick;
 
-            ErpButton btnCancel = new ErpButton { Text = "Hủy HĐ", Kind = ErpButtonKind.Danger, Icon = ErpIcon.Trash, Width = 96, Margin = new Padding(0, 2, 8, 2) };
-            btnCancel.Enabled = AuthService.HasRole("admin", "accountant");
+            ErpButton btnCancel = new ErpButton { Text = "Duyệt hủy HĐ", Kind = ErpButtonKind.Danger, Icon = ErpIcon.Trash, Width = 122, Margin = new Padding(0, 2, 8, 2) };
+            btnCancel.Enabled = AuthService.HasRole("admin", "manager");
             btnCancel.Click += OnCancelClick;
 
             ErpButton btnRefresh = new ErpButton { Text = "Làm mới", Kind = ErpButtonKind.Secondary, Icon = ErpIcon.Refresh, Width = 100, Margin = new Padding(0, 2, 4, 2) };

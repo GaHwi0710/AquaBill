@@ -456,7 +456,7 @@ namespace AquaBill.WinForms.Services
 
         public static int RecordReading(string periodCode, int meterId, decimal prev, decimal curr, string readingType, decimal? maxScale, DateTime readingDate, int? recordedBy, string note)
         {
-            RequireRole("admin", "staff", "reader");
+            RequireRole("admin", "reader");
             string normPeriod = (periodCode ?? string.Empty).Trim();
             DateTime parsedPeriod;
             if (!DateTime.TryParseExact(normPeriod, "MM/yyyy", CultureInfo.InvariantCulture, DateTimeStyles.None, out parsedPeriod))
@@ -562,7 +562,7 @@ namespace AquaBill.WinForms.Services
 
         public static void DeleteReading(int readingId)
         {
-            RequireRole("admin", "staff", "reader");
+            RequireRole("admin", "reader");
 
             using (SqlConnection conn = DbHelper.CreateConnection())
             using (SqlTransaction tx = conn.BeginTransaction())
@@ -766,7 +766,7 @@ namespace AquaBill.WinForms.Services
 
         public static void ToggleTariffStatus(int id, string nextStatus)
         {
-            RequireRole("admin", "accountant");
+            RequireRole("admin", "manager");
             if (nextStatus != "active" && nextStatus != "inactive")
                 throw new ArgumentException("Trạng thái biểu giá không hợp lệ.");
             DbHelper.ExecuteNonQuery("UPDATE dbo.water_tariffs SET status = @status WHERE id = @id",
@@ -989,7 +989,10 @@ namespace AquaBill.WinForms.Services
 
         public static void UpdateInvoiceStatus(int invoiceId, string nextStatus)
         {
-            RequireRole("admin", "accountant");
+            if (nextStatus == "cancelled")
+                RequireRole("admin", "manager");
+            else
+                RequireRole("admin", "accountant");
             if (nextStatus != "issued" && nextStatus != "cancelled" && nextStatus != "unpaid" && nextStatus != "overdue")
                 throw new ArgumentException("Trạng thái hóa đơn không hợp lệ.");
 

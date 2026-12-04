@@ -47,7 +47,7 @@ namespace AquaBill.WinForms.Services
 
             if (!string.Equals(status, "active", StringComparison.OrdinalIgnoreCase))
             {
-                errorMessage = "Tài khoản này đã bị khóa. Vui lòng liên hệ Quản trị viên.";
+                errorMessage = "Tài khoản này đã bị khóa. Vui lòng liên hệ Quản trị hệ thống.";
                 return false;
             }
 

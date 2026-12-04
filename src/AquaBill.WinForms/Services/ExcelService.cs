@@ -1199,7 +1199,7 @@ namespace AquaBill.WinForms.Services
 
         public static int ImportReadingsTransactional(List<ReadingImportPreviewRow> rows, int? recordedBy)
         {
-            if (AuthService.CurrentUser == null || !AuthService.HasRole("admin", "staff", "reader"))
+            if (AuthService.CurrentUser == null || !AuthService.HasRole("admin", "reader"))
                 throw new UnauthorizedAccessException("Tài khoản hiện tại không có quyền nhập chỉ số nước.");
 
             List<ReadingImportPreviewRow> validRows = rows.Where(x => x.IsValid).ToList();

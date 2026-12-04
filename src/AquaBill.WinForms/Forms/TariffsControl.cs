@@ -52,8 +52,8 @@ namespace AquaBill.WinForms.Forms
             btnAdd.Enabled = AuthService.HasRole("admin", "accountant");
             btnAdd.Click += delegate { OpenCreateDialog(); };
 
-            ErpButton btnToggle = new ErpButton { Text = "Bật / Ngưng áp dụng", Kind = ErpButtonKind.Secondary, Icon = ErpIcon.Shield, Width = 164, Margin = new Padding(0, 2, 8, 2) };
-            btnToggle.Enabled = AuthService.HasRole("admin", "accountant");
+            ErpButton btnToggle = new ErpButton { Text = "Duyệt / Ngưng áp dụng", Kind = ErpButtonKind.Secondary, Icon = ErpIcon.Shield, Width = 182, Margin = new Padding(0, 2, 8, 2) };
+            btnToggle.Enabled = AuthService.HasRole("admin", "manager");
             btnToggle.Click += OnToggleClick;
 
             ErpButton btnRefresh = new ErpButton { Text = "Làm mới", Kind = ErpButtonKind.Secondary, Icon = ErpIcon.Refresh, Width = 106, Margin = new Padding(0, 2, 4, 2) };
