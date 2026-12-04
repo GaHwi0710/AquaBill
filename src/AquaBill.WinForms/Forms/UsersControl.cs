@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Data;
 using System.Drawing;
@@ -76,7 +76,7 @@ namespace AquaBill.WinForms.Forms
                 },
                 delegate(Exception ex)
                 {
-                    MessageBox.Show("Lỗi tải danh sách người dùng: " + ex.Message, "AquaBill", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                    UiTheme.ShowMessage("Lỗi tải danh sách người dùng: " + ex.Message, "AquaBill", MessageBoxButtons.OK, MessageBoxIcon.Error);
                 });
         }
 
@@ -106,7 +106,7 @@ namespace AquaBill.WinForms.Forms
 
         private UserInfo GetSelected()
         {
-            if (grid.SelectedRows.Count == 0) { MessageBox.Show("Vui lòng chọn một tài khoản.", "AquaBill"); return null; }
+            if (grid.SelectedRows.Count == 0) { UiTheme.ShowMessage("Vui lòng chọn một tài khoản.", "AquaBill"); return null; }
             int id = Convert.ToInt32(grid.SelectedRows[0].Cells["Id"].Value);
             return users.FirstOrDefault(u => u.Id == id);
         }
@@ -117,17 +117,17 @@ namespace AquaBill.WinForms.Forms
             if (u == null) return;
             if (AuthService.CurrentUser != null && u.Id == AuthService.CurrentUser.Id)
             {
-                MessageBox.Show("Không thể tự khóa tài khoản đang đăng nhập.", "AquaBill");
+                UiTheme.ShowMessage("Không thể tự khóa tài khoản đang đăng nhập.", "AquaBill");
                 return;
             }
             try
             {
                 string next = u.Status == "active" ? "inactive" : "active";
                 AppRepositories.UpdateUser(u.Id, u.FullName, u.Email, u.RoleId, next);
-                MessageBox.Show("Đã cập nhật trạng thái tài khoản " + u.Username + " -> " + UiTheme.TranslateUserStatus(next) + ".", "AquaBill", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                UiTheme.ShowMessage("Đã cập nhật trạng thái tài khoản " + u.Username + " -> " + UiTheme.TranslateUserStatus(next) + ".", "AquaBill", MessageBoxButtons.OK, MessageBoxIcon.Information);
                 LoadData();
             }
-            catch (Exception ex) { MessageBox.Show("Lỗi cập nhật tài khoản: " + ex.Message, "AquaBill", MessageBoxButtons.OK, MessageBoxIcon.Error); }
+            catch (Exception ex) { UiTheme.ShowMessage("Lỗi cập nhật tài khoản: " + ex.Message, "AquaBill", MessageBoxButtons.OK, MessageBoxIcon.Error); }
         }
 
         private void OnResetPasswordClick(object sender, EventArgs e)
@@ -143,14 +143,14 @@ namespace AquaBill.WinForms.Forms
                 UiTheme.AlignBottomRight(dlg, btn, 96, 20);
                 btn.Click += delegate
                 {
-                    if ((txt.Text ?? "").Length < 6) { MessageBox.Show("Mật khẩu tối thiểu 6 ký tự."); return; }
+                    if ((txt.Text ?? "").Length < 6) { UiTheme.ShowMessage("Mật khẩu tối thiểu 6 ký tự."); return; }
                     try
                     {
                         AppRepositories.ResetUserPassword(u.Id, txt.Text);
-                        MessageBox.Show("Đặt lại mật khẩu thành công.", "AquaBill", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                        UiTheme.ShowMessage("Đặt lại mật khẩu thành công.", "AquaBill", MessageBoxButtons.OK, MessageBoxIcon.Information);
                         dlg.Close();
                     }
-                    catch (Exception ex) { MessageBox.Show("Lỗi đặt lại mật khẩu: " + ex.Message, "AquaBill", MessageBoxButtons.OK, MessageBoxIcon.Error); }
+                    catch (Exception ex) { UiTheme.ShowMessage("Lỗi đặt lại mật khẩu: " + ex.Message, "AquaBill", MessageBoxButtons.OK, MessageBoxIcon.Error); }
                 };
                 dlg.Controls.AddRange(new Control[] { l, txt, btn });
                 dlg.ShowDialog();
@@ -166,12 +166,12 @@ namespace AquaBill.WinForms.Forms
             }
             catch (Exception ex)
             {
-                MessageBox.Show("Lỗi tải danh sách vai trò: " + ex.Message, "AquaBill", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                UiTheme.ShowMessage("Lỗi tải danh sách vai trò: " + ex.Message, "AquaBill", MessageBoxButtons.OK, MessageBoxIcon.Error);
                 return;
             }
             if (rolesDt.Rows.Count == 0)
             {
-                MessageBox.Show("Chưa có dữ liệu vai trò.", "AquaBill");
+                UiTheme.ShowMessage("Chưa có dữ liệu vai trò.", "AquaBill");
                 return;
             }
             using (Form dlg = new Form { Text = "Tạo tài khoản nhân viên mới", Width = 475, Height = 335 })
@@ -198,7 +198,7 @@ namespace AquaBill.WinForms.Forms
                 {
                     if (string.IsNullOrWhiteSpace(tUser.Text) || string.IsNullOrWhiteSpace(tName.Text) || (tPass.Text ?? "").Length < 6)
                     {
-                        MessageBox.Show("Nhập đủ tên đăng nhập, họ tên và mật khẩu >= 6 ký tự.");
+                        UiTheme.ShowMessage("Nhập đủ tên đăng nhập, họ tên và mật khẩu >= 6 ký tự.");
                         return;
                     }
                     try
@@ -207,13 +207,13 @@ namespace AquaBill.WinForms.Forms
                         dlg.DialogResult = DialogResult.OK;
                         dlg.Close();
                     }
-                    catch (Exception ex) { MessageBox.Show(ex.Message, "Lỗi"); }
+                    catch (Exception ex) { UiTheme.ShowMessage(ex.Message, "Lỗi"); }
                 };
 
                 dlg.Controls.AddRange(new Control[] { l1, tUser, l2, tPass, l3, tName, l4, tEmail, l5, cboRole, btnSave });
                 if (dlg.ShowDialog() == DialogResult.OK)
                 {
-                    MessageBox.Show("Đã tạo tài khoản thành công.", "AquaBill", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    UiTheme.ShowMessage("Đã tạo tài khoản thành công.", "AquaBill", MessageBoxButtons.OK, MessageBoxIcon.Information);
                     LoadData();
                 }
             }

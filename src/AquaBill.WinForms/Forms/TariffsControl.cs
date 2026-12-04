@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.Linq;
@@ -127,7 +127,7 @@ namespace AquaBill.WinForms.Forms
                 },
                 delegate(Exception ex)
                 {
-                    MessageBox.Show("Lỗi tải biểu giá: " + ex.Message, "AquaBill", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                    UiTheme.ShowMessage("Lỗi tải biểu giá: " + ex.Message, "AquaBill", MessageBoxButtons.OK, MessageBoxIcon.Error);
                 });
         }
 
@@ -152,7 +152,7 @@ namespace AquaBill.WinForms.Forms
 
         private void OnToggleClick(object sender, EventArgs e)
         {
-            if (grid.SelectedRows.Count == 0) { MessageBox.Show("Vui lòng chọn biểu giá cần thay đổi trạng thái.", "AquaBill"); return; }
+            if (grid.SelectedRows.Count == 0) { UiTheme.ShowMessage("Vui lòng chọn biểu giá cần thay đổi trạng thái.", "AquaBill"); return; }
             int id = Convert.ToInt32(grid.SelectedRows[0].Cells["Id"].Value);
             WaterTariff t = allTariffs.FirstOrDefault(x => x.Id == id);
             if (t == null) return;
@@ -160,10 +160,10 @@ namespace AquaBill.WinForms.Forms
             {
                 string next = t.Status == "active" ? "inactive" : "active";
                 AppRepositories.ToggleTariffStatus(id, next);
-                MessageBox.Show("Đã chuyển biểu giá " + t.TariffCode + " sang trạng thái: " + UiTheme.TranslateTariffStatus(next) + ".", "AquaBill", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                UiTheme.ShowMessage("Đã chuyển biểu giá " + t.TariffCode + " sang trạng thái: " + UiTheme.TranslateTariffStatus(next) + ".", "AquaBill", MessageBoxButtons.OK, MessageBoxIcon.Information);
                 LoadData();
             }
-            catch (Exception ex) { MessageBox.Show("Lỗi cập nhật biểu giá: " + ex.Message, "AquaBill", MessageBoxButtons.OK, MessageBoxIcon.Error); }
+            catch (Exception ex) { UiTheme.ShowMessage("Lỗi cập nhật biểu giá: " + ex.Message, "AquaBill", MessageBoxButtons.OK, MessageBoxIcon.Error); }
         }
 
         private void OpenCreateDialog()
@@ -177,13 +177,13 @@ namespace AquaBill.WinForms.Forms
             }
             catch (Exception ex)
             {
-                MessageBox.Show("Lỗi tải nhóm khách hàng: " + ex.Message, "AquaBill", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                UiTheme.ShowMessage("Lỗi tải nhóm khách hàng: " + ex.Message, "AquaBill", MessageBoxButtons.OK, MessageBoxIcon.Error);
                 return;
             }
 
             if (types.Count == 0)
             {
-                MessageBox.Show("Chưa có nhóm khách hàng nào. Vui lòng tạo nhóm khách hàng trước.", "AquaBill");
+                UiTheme.ShowMessage("Chưa có nhóm khách hàng nào. Vui lòng tạo nhóm khách hàng trước.", "AquaBill");
                 return;
             }
 
@@ -218,7 +218,7 @@ namespace AquaBill.WinForms.Forms
                 {
                     if (string.IsNullOrWhiteSpace(tCode.Text) || string.IsNullOrWhiteSpace(tName.Text) || cboType.SelectedValue == null)
                     {
-                        MessageBox.Show("Vui lòng nhập đầy đủ mã biểu giá, tên biểu giá và nhóm khách hàng.", "Lỗi nhập liệu");
+                        UiTheme.ShowMessage("Vui lòng nhập đầy đủ mã biểu giá, tên biểu giá và nhóm khách hàng.", "Lỗi nhập liệu");
                         return;
                     }
                     try
@@ -242,13 +242,13 @@ namespace AquaBill.WinForms.Forms
                         dlg.DialogResult = DialogResult.OK;
                         dlg.Close();
                     }
-                    catch (Exception ex) { MessageBox.Show(ex.Message, "Lỗi"); }
+                    catch (Exception ex) { UiTheme.ShowMessage(ex.Message, "Lỗi"); }
                 };
 
                 dlg.Controls.AddRange(new Control[] { l1, tCode, l2, tName, l3, cboType, l4, nP1, l5, nP2, l6, nP3, btnSave });
                 if (dlg.ShowDialog() == DialogResult.OK)
                 {
-                    MessageBox.Show("Đã tạo biểu giá mới thành công.", "AquaBill", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    UiTheme.ShowMessage("Đã tạo biểu giá mới thành công.", "AquaBill", MessageBoxButtons.OK, MessageBoxIcon.Information);
                     LoadData();
                 }
             }

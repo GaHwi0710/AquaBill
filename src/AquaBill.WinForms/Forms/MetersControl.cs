@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.Linq;
@@ -90,7 +90,7 @@ namespace AquaBill.WinForms.Forms
                 },
                 delegate(Exception ex)
                 {
-                    MessageBox.Show("Lỗi tải danh sách đồng hồ: " + ex.Message, "AquaBill", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                    UiTheme.ShowMessage("Lỗi tải danh sách đồng hồ: " + ex.Message, "AquaBill", MessageBoxButtons.OK, MessageBoxIcon.Error);
                 });
         }
 
@@ -136,12 +136,12 @@ namespace AquaBill.WinForms.Forms
             }
             catch (Exception ex)
             {
-                MessageBox.Show("Lỗi tải danh sách khách hàng: " + ex.Message, "AquaBill", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                UiTheme.ShowMessage("Lỗi tải danh sách khách hàng: " + ex.Message, "AquaBill", MessageBoxButtons.OK, MessageBoxIcon.Error);
                 return;
             }
             if (customers.Count == 0)
             {
-                MessageBox.Show("Chưa có khách hàng đang hoạt động để gắn đồng hồ.", "AquaBill");
+                UiTheme.ShowMessage("Chưa có khách hàng đang hoạt động để gắn đồng hồ.", "AquaBill");
                 return;
             }
 
@@ -173,7 +173,7 @@ namespace AquaBill.WinForms.Forms
                 {
                     if (string.IsNullOrWhiteSpace(tCode.Text) || string.IsNullOrWhiteSpace(tSerial.Text) || cboCust.SelectedValue == null)
                     {
-                        MessageBox.Show("Vui lòng nhập đầy đủ mã đồng hồ, số sê-ri và khách hàng.", "Lỗi nhập liệu");
+                        UiTheme.ShowMessage("Vui lòng nhập đầy đủ mã đồng hồ, số sê-ri và khách hàng.", "Lỗi nhập liệu");
                         return;
                     }
                     try
@@ -191,13 +191,13 @@ namespace AquaBill.WinForms.Forms
                         dlg.DialogResult = DialogResult.OK;
                         dlg.Close();
                     }
-                    catch (Exception ex) { MessageBox.Show(ex.Message, "Lỗi"); }
+                    catch (Exception ex) { UiTheme.ShowMessage(ex.Message, "Lỗi"); }
                 };
 
                 dlg.Controls.AddRange(new Control[] { l1, tCode, l2, tSerial, l3, cboCust, l4, numInit, l5, tNote, btnSave });
                 if (dlg.ShowDialog() == DialogResult.OK)
                 {
-                    MessageBox.Show("Đã gắn đồng hồ mới thành công.", "AquaBill", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    UiTheme.ShowMessage("Đã gắn đồng hồ mới thành công.", "AquaBill", MessageBoxButtons.OK, MessageBoxIcon.Information);
                     LoadData();
                 }
             }
@@ -205,7 +205,7 @@ namespace AquaBill.WinForms.Forms
 
         private void OpenEditDialog()
         {
-            if (grid.SelectedRows.Count == 0) { MessageBox.Show("Vui lòng chọn đồng hồ cần sửa.", "AquaBill"); return; }
+            if (grid.SelectedRows.Count == 0) { UiTheme.ShowMessage("Vui lòng chọn đồng hồ cần sửa.", "AquaBill"); return; }
             int id = Convert.ToInt32(grid.SelectedRows[0].Cells["Id"].Value);
             WaterMeter existing = allMeters.FirstOrDefault(m => m.Id == id);
             if (existing == null) return;
@@ -217,10 +217,10 @@ namespace AquaBill.WinForms.Forms
             }
             catch (Exception ex)
             {
-                MessageBox.Show("Lỗi tải danh sách khách hàng: " + ex.Message, "AquaBill", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                UiTheme.ShowMessage("Lỗi tải danh sách khách hàng: " + ex.Message, "AquaBill", MessageBoxButtons.OK, MessageBoxIcon.Error);
                 return;
             }
-            if (customers.Count == 0) { MessageBox.Show("Chưa có dữ liệu khách hàng.", "AquaBill"); return; }
+            if (customers.Count == 0) { UiTheme.ShowMessage("Chưa có dữ liệu khách hàng.", "AquaBill"); return; }
 
             using (Form dlg = new Form())
             {
@@ -262,13 +262,13 @@ namespace AquaBill.WinForms.Forms
                         dlg.DialogResult = DialogResult.OK;
                         dlg.Close();
                     }
-                    catch (Exception ex) { MessageBox.Show(ex.Message, "Lỗi"); }
+                    catch (Exception ex) { UiTheme.ShowMessage(ex.Message, "Lỗi"); }
                 };
 
                 dlg.Controls.AddRange(new Control[] { l1, cboCust, l2, cboStatusDlg, l3, tNote, btnSave });
                 if (dlg.ShowDialog() == DialogResult.OK)
                 {
-                    MessageBox.Show("Cập nhật đồng hồ thành công.", "AquaBill", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    UiTheme.ShowMessage("Cập nhật đồng hồ thành công.", "AquaBill", MessageBoxButtons.OK, MessageBoxIcon.Information);
                     LoadData();
                 }
             }
@@ -276,10 +276,10 @@ namespace AquaBill.WinForms.Forms
 
         private void OpenReplaceDialog()
         {
-            if (grid.SelectedRows.Count == 0) { MessageBox.Show("Chọn đồng hồ cần thay thế trong danh sách."); return; }
+            if (grid.SelectedRows.Count == 0) { UiTheme.ShowMessage("Chọn đồng hồ cần thay thế trong danh sách."); return; }
             int id = Convert.ToInt32(grid.SelectedRows[0].Cells["Id"].Value);
             WaterMeter oldMeter = allMeters.FirstOrDefault(m => m.Id == id);
-            if (oldMeter == null || oldMeter.Status == "replaced") { MessageBox.Show("Đồng hồ này đã được thay thế trước đó."); return; }
+            if (oldMeter == null || oldMeter.Status == "replaced") { UiTheme.ShowMessage("Đồng hồ này đã được thay thế trước đó."); return; }
 
             using (Form dlg = new Form())
             {
@@ -309,7 +309,7 @@ namespace AquaBill.WinForms.Forms
                 {
                     if (string.IsNullOrWhiteSpace(tCode.Text) || string.IsNullOrWhiteSpace(tSerial.Text))
                     {
-                        MessageBox.Show("Vui lòng nhập mã đồng hồ mới và số sê-ri mới.", "Lỗi nhập liệu");
+                        UiTheme.ShowMessage("Vui lòng nhập mã đồng hồ mới và số sê-ri mới.", "Lỗi nhập liệu");
                         return;
                     }
                     try
@@ -319,13 +319,13 @@ namespace AquaBill.WinForms.Forms
                         dlg.DialogResult = DialogResult.OK;
                         dlg.Close();
                     }
-                    catch (Exception ex) { MessageBox.Show(ex.Message, "Lỗi"); }
+                    catch (Exception ex) { UiTheme.ShowMessage(ex.Message, "Lỗi"); }
                 };
 
                 dlg.Controls.AddRange(new Control[] { l1, tCode, l2, tSerial, l3, numOldFinal, l4, numNewInit, l5, tReason, btnConfirm });
                 if (dlg.ShowDialog() == DialogResult.OK)
                 {
-                    MessageBox.Show("Đã thay thế đồng hồ thành công!", "AquaBill", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    UiTheme.ShowMessage("Đã thay thế đồng hồ thành công!", "AquaBill", MessageBoxButtons.OK, MessageBoxIcon.Information);
                     LoadData();
                 }
             }

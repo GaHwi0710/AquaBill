@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.Linq;
@@ -100,7 +100,7 @@ namespace AquaBill.WinForms.Forms
                 },
                 delegate(Exception ex)
                 {
-                    MessageBox.Show("Lỗi tải danh sách khách hàng: " + ex.Message, "AquaBill", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                    UiTheme.ShowMessage("Lỗi tải danh sách khách hàng: " + ex.Message, "AquaBill", MessageBoxButtons.OK, MessageBoxIcon.Error);
                 });
         }
 
@@ -142,7 +142,7 @@ namespace AquaBill.WinForms.Forms
         {
             if (grid.SelectedRows.Count == 0)
             {
-                MessageBox.Show("Vui lòng chọn một khách hàng trong bảng.", "AquaBill");
+                UiTheme.ShowMessage("Vui lòng chọn một khách hàng trong bảng.", "AquaBill");
                 return null;
             }
             int id = Convert.ToInt32(grid.SelectedRows[0].Cells["Id"].Value);
@@ -159,12 +159,12 @@ namespace AquaBill.WinForms.Forms
                 AppRepositories.ToggleCustomerStatus(sel.Id, next);
                 string actor = AuthService.CurrentUser != null ? AuthService.CurrentUser.FullName : "Hệ thống";
                 AppRepositories.LogActivity(actor, "Đổi trạng thái KH " + sel.CustomerCode + " -> " + UiTheme.TranslateActiveStatus(next), "customer", sel.Id);
-                MessageBox.Show("Đã cập nhật trạng thái khách hàng " + sel.CustomerCode + ".", "AquaBill", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                UiTheme.ShowMessage("Đã cập nhật trạng thái khách hàng " + sel.CustomerCode + ".", "AquaBill", MessageBoxButtons.OK, MessageBoxIcon.Information);
                 LoadData();
             }
             catch (Exception ex)
             {
-                MessageBox.Show("Không thể cập nhật trạng thái: " + ex.Message, "AquaBill", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                UiTheme.ShowMessage("Không thể cập nhật trạng thái: " + ex.Message, "AquaBill", MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
         }
 
@@ -178,12 +178,12 @@ namespace AquaBill.WinForms.Forms
             }
             catch (Exception ex)
             {
-                MessageBox.Show("Lỗi tải nhóm khách hàng: " + ex.Message, "AquaBill", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                UiTheme.ShowMessage("Lỗi tải nhóm khách hàng: " + ex.Message, "AquaBill", MessageBoxButtons.OK, MessageBoxIcon.Error);
                 return;
             }
             if (types.Count == 0)
             {
-                MessageBox.Show("Chưa có nhóm khách hàng nào.", "AquaBill");
+                UiTheme.ShowMessage("Chưa có nhóm khách hàng nào.", "AquaBill");
                 return;
             }
 
@@ -211,7 +211,7 @@ namespace AquaBill.WinForms.Forms
                 {
                     if (string.IsNullOrWhiteSpace(tCode.Text) || string.IsNullOrWhiteSpace(tName.Text) || string.IsNullOrWhiteSpace(tPhone.Text) || string.IsNullOrWhiteSpace(tAddr.Text))
                     {
-                        MessageBox.Show("Vui lòng điền đầy đủ các trường bắt buộc (*).", "Lỗi nhập liệu");
+                        UiTheme.ShowMessage("Vui lòng điền đầy đủ các trường bắt buộc (*).", "Lỗi nhập liệu");
                         return;
                     }
                     try
@@ -234,13 +234,13 @@ namespace AquaBill.WinForms.Forms
                         dlg.DialogResult = DialogResult.OK;
                         dlg.Close();
                     }
-                    catch (Exception ex) { MessageBox.Show(ex.Message, "AquaBill", MessageBoxButtons.OK, MessageBoxIcon.Error); }
+                    catch (Exception ex) { UiTheme.ShowMessage(ex.Message, "AquaBill", MessageBoxButtons.OK, MessageBoxIcon.Error); }
                 };
 
                 dlg.Controls.AddRange(new Control[] { lblType, cboType, btnSave });
                 if (dlg.ShowDialog() == DialogResult.OK)
                 {
-                    MessageBox.Show("Đã lưu khách hàng thành công.", "AquaBill", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    UiTheme.ShowMessage("Đã lưu khách hàng thành công.", "AquaBill", MessageBoxButtons.OK, MessageBoxIcon.Information);
                     LoadData();
                 }
             }
@@ -261,7 +261,7 @@ namespace AquaBill.WinForms.Forms
         {
             if (allItems == null || allItems.Count == 0)
             {
-                MessageBox.Show("Không có khách hàng để xuất Excel.", "AquaBill");
+                UiTheme.ShowMessage("Không có khách hàng để xuất Excel.", "AquaBill");
                 return;
             }
             string q = (txtSearch.Text ?? string.Empty).Trim().ToLowerInvariant();
@@ -270,7 +270,7 @@ namespace AquaBill.WinForms.Forms
                 (string.IsNullOrEmpty(q) || c.CustomerCode.ToLowerInvariant().Contains(q) || c.FullName.ToLowerInvariant().Contains(q) || c.Phone.Contains(q)) &&
                 (st == "all" || c.Status == st)
             ).ToList();
-            if (snapshot.Count == 0) { MessageBox.Show("Không có khách hàng phù hợp bộ lọc.", "AquaBill"); return; }
+            if (snapshot.Count == 0) { UiTheme.ShowMessage("Không có khách hàng phù hợp bộ lọc.", "AquaBill"); return; }
 
             using (SaveFileDialog sfd = new SaveFileDialog { Filter = "Excel Workbook (*.xlsx)|*.xlsx", FileName = "AquaBill_KhachHang.xlsx" })
             {
@@ -298,11 +298,11 @@ namespace AquaBill.WinForms.Forms
                     },
                     delegate
                     {
-                        MessageBox.Show("Đã xuất file Excel khách hàng (.xlsx) thành công!\n" + path, "AquaBill", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                        UiTheme.ShowMessage("Đã xuất file Excel khách hàng (.xlsx) thành công!\n" + path, "AquaBill", MessageBoxButtons.OK, MessageBoxIcon.Information);
                     },
                     delegate(Exception ex)
                     {
-                        MessageBox.Show(ex.Message, "Lỗi xuất Excel", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                        UiTheme.ShowMessage(ex.Message, "Lỗi xuất Excel", MessageBoxButtons.OK, MessageBoxIcon.Error);
                     });
             }
         }
@@ -327,7 +327,7 @@ namespace AquaBill.WinForms.Forms
                     },
                     delegate(Exception ex)
                     {
-                        MessageBox.Show(ex.Message, "Lỗi đọc file Excel", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                        UiTheme.ShowMessage(ex.Message, "Lỗi đọc file Excel", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                     });
             }
         }
@@ -399,9 +399,9 @@ namespace AquaBill.WinForms.Forms
                         try
                         {
                             ExcelService.ExportWorkbook(sfd.FileName, "MẪU NHẬP KHÁCH HÀNG", "Điền dữ liệu từ dòng 4 trở xuống", cols, sample);
-                            MessageBox.Show("Đã lưu file mẫu thành công!", "AquaBill");
+                            UiTheme.ShowMessage("Đã lưu file mẫu thành công!", "AquaBill");
                         }
-                        catch (Exception ex) { MessageBox.Show(ex.Message, "Lỗi"); }
+                        catch (Exception ex) { UiTheme.ShowMessage(ex.Message, "Lỗi"); }
                     }
                 };
 
@@ -416,14 +416,14 @@ namespace AquaBill.WinForms.Forms
                         delegate { return ExcelService.ImportCustomersTransactional(preview); },
                         delegate(int count)
                         {
-                            MessageBox.Show(string.Format("Đã nhập thành công {0} khách hàng vào SQL Server!", count), "AquaBill", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                            UiTheme.ShowMessage(string.Format("Đã nhập thành công {0} khách hàng vào SQL Server!", count), "AquaBill", MessageBoxButtons.OK, MessageBoxIcon.Information);
                             dlg.DialogResult = DialogResult.OK;
                             dlg.Close();
                         },
                         delegate(Exception ex)
                         {
                             btnConfirm.Enabled = true;
-                            MessageBox.Show("Nhập dữ liệu thất bại (đã hoàn tác): " + ex.Message, "Lỗi nhập dữ liệu", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                            UiTheme.ShowMessage("Nhập dữ liệu thất bại (đã hoàn tác): " + ex.Message, "Lỗi nhập dữ liệu", MessageBoxButtons.OK, MessageBoxIcon.Error);
                         });
                 };
 

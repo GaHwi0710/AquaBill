@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.Drawing.Printing;
@@ -361,7 +361,7 @@ namespace AquaBill.WinForms.Forms
                 },
                 delegate(Exception ex)
                 {
-                    MessageBox.Show("Lỗi tải dữ liệu in ấn: " + ex.Message, "AquaBill", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                    UiTheme.ShowMessage("Lỗi tải dữ liệu in ấn: " + ex.Message, "AquaBill", MessageBoxButtons.OK, MessageBoxIcon.Error);
                 });
         }
 
@@ -396,7 +396,7 @@ namespace AquaBill.WinForms.Forms
             }
             catch (Exception ex)
             {
-                MessageBox.Show("Không thể tạo bản xem trước: " + ex.Message, "AquaBill", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                UiTheme.ShowMessage("Không thể tạo bản xem trước: " + ex.Message, "AquaBill", MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
         }
 
@@ -427,7 +427,7 @@ namespace AquaBill.WinForms.Forms
                 {
                     if (doc == null)
                     {
-                        MessageBox.Show("Chưa có dữ liệu chứng từ để in.", "AquaBill", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                        UiTheme.ShowMessage("Chưa có dữ liệu chứng từ để in.", "AquaBill", MessageBoxButtons.OK, MessageBoxIcon.Information);
                         return;
                     }
                     using (PrintDialog pd = new PrintDialog { Document = doc, UseEXDialog = true })
@@ -441,7 +441,7 @@ namespace AquaBill.WinForms.Forms
             }
             catch (Exception ex)
             {
-                MessageBox.Show("Lỗi khi in: " + ex.Message, "AquaBill", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                UiTheme.ShowMessage("Lỗi khi in: " + ex.Message, "AquaBill", MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
         }
 
@@ -454,7 +454,7 @@ namespace AquaBill.WinForms.Forms
                     InvoiceOption opt = cboInvoice.SelectedItem as InvoiceOption;
                     if (opt == null)
                     {
-                        MessageBox.Show("Vui lòng chọn một hóa đơn để xem trước.", "AquaBill", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                        UiTheme.ShowMessage("Vui lòng chọn một hóa đơn để xem trước.", "AquaBill", MessageBoxButtons.OK, MessageBoxIcon.Information);
                         return;
                     }
                     CrystalReportService.PreviewInvoice(opt.Id);
@@ -470,7 +470,7 @@ namespace AquaBill.WinForms.Forms
             }
             catch (Exception ex)
             {
-                MessageBox.Show("Lỗi mở bản in: " + ex.Message, "AquaBill", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                UiTheme.ShowMessage("Lỗi mở bản in: " + ex.Message, "AquaBill", MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
         }
 

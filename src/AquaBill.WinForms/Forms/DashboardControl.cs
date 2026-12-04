@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.Drawing.Drawing2D;
@@ -429,7 +429,7 @@ namespace AquaBill.WinForms.Forms
                 delegate(Exception ex)
                 {
                     isLoadingData = false;
-                    MessageBox.Show("Lỗi tải Dashboard: " + ex.Message, "AquaBill", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                    UiTheme.ShowMessage("Lỗi tải Dashboard: " + ex.Message, "AquaBill", MessageBoxButtons.OK, MessageBoxIcon.Error);
                 });
         }
 

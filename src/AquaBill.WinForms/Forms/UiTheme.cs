@@ -1,5 +1,7 @@
 using System;
+using System.Collections.Generic;
 using System.Drawing;
+using System.Drawing.Drawing2D;
 using System.Runtime.InteropServices;
 using System.Threading;
 using System.Threading.Tasks;
@@ -251,7 +253,7 @@ namespace AquaBill.WinForms.Forms
         public static void StyleModalDialog(Form dlg)
         {
             dlg.AutoScaleMode = AutoScaleMode.None;
-            dlg.BackColor = Background;
+            dlg.BackColor = Surface;
             dlg.Font = FontBody;
             dlg.ForeColor = TextPrimary;
             dlg.FormBorderStyle = FormBorderStyle.FixedDialog;
@@ -266,34 +268,423 @@ namespace AquaBill.WinForms.Forms
                     dlg.Close();
                 }
             };
+            bool chromed = false;
             dlg.Load += delegate
             {
+                if (chromed) return;
+                chromed = true;
                 StyleDialogInputsRecursive(dlg);
+                ApplyModernModalChrome(dlg);
             };
+        }
+
+        private static void ApplyModernModalChrome(Form dlg)
+        {
+            if (dlg.FormBorderStyle == FormBorderStyle.None) return;
+            Size oldClient = dlg.ClientSize;
+            const int hdrH = 48;
+
+            dlg.FormBorderStyle = FormBorderStyle.None;
+            dlg.BackColor = Surface;
+            dlg.Padding = new Padding(1);
+
+            foreach (Control c in dlg.Controls)
+            {
+                c.Top += hdrH;
+            }
+
+            dlg.Size = new Size(oldClient.Width + 2, oldClient.Height + hdrH + 4);
+
+            Panel headerBar = new Panel
+            {
+                Location = new Point(1, 1),
+                Size = new Size(dlg.Width - 2, hdrH),
+                Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right,
+                BackColor = PrimaryDark
+            };
+
+            Label lblTitle = new Label
+            {
+                Text = string.IsNullOrWhiteSpace(dlg.Text) ? "AquaBill" : dlg.Text,
+                Font = new Font("Segoe UI", 10.5f, FontStyle.Bold),
+                ForeColor = Color.White,
+                AutoSize = true,
+                UseMnemonic = false,
+                Location = new Point(16, (hdrH - 20) / 2)
+            };
+
+            Button btnClose = new Button
+            {
+                Text = "✕",
+                FlatStyle = FlatStyle.Flat,
+                Font = new Font("Segoe UI", 10f, FontStyle.Bold),
+                ForeColor = Color.FromArgb(203, 229, 235),
+                BackColor = PrimaryDark,
+                Size = new Size(40, hdrH - 2),
+                Location = new Point(headerBar.Width - 42, 1),
+                Anchor = AnchorStyles.Top | AnchorStyles.Right,
+                Cursor = Cursors.Hand,
+                TabStop = false
+            };
+            btnClose.FlatAppearance.BorderSize = 0;
+            btnClose.FlatAppearance.MouseOverBackColor = Danger;
+            btnClose.MouseEnter += delegate { btnClose.ForeColor = Color.White; };
+            btnClose.MouseLeave += delegate { btnClose.ForeColor = Color.FromArgb(203, 229, 235); };
+            btnClose.Click += delegate { dlg.Close(); };
+
+            EnableWindowDrag(headerBar, dlg);
+            EnableWindowDrag(lblTitle, dlg);
+
+            headerBar.Controls.Add(lblTitle);
+            headerBar.Controls.Add(btnClose);
+            dlg.Controls.Add(headerBar);
+
+            dlg.Paint += delegate(object s, PaintEventArgs e)
+            {
+                e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
+                using (Pen p = new Pen(Color.FromArgb(148, 163, 184), 1.5f))
+                {
+                    e.Graphics.DrawRectangle(p, 0, 0, dlg.Width - 1, dlg.Height - 1);
+                }
+            };
+            dlg.CenterToParentPublic();
+        }
+
+        private static void CenterToParentPublic(this Form dlg)
+        {
+            Form owner = dlg.Owner ?? Form.ActiveForm;
+            if (owner != null && owner.Visible)
+            {
+                dlg.Location = new Point(
+                    owner.Left + Math.Max(0, (owner.Width - dlg.Width) / 2),
+                    owner.Top + Math.Max(0, (owner.Height - dlg.Height) / 2));
+            }
+            else
+            {
+                Rectangle wa = Screen.PrimaryScreen.WorkingArea;
+                dlg.Location = new Point(
+                    wa.Left + (wa.Width - dlg.Width) / 2,
+                    wa.Top + (wa.Height - dlg.Height) / 2);
+            }
+        }
+
+        private static void EnableWindowDrag(Control handle, Form target)
+        {
+            Point dragStart = Point.Empty;
+            bool dragging = false;
+            handle.MouseDown += delegate(object s, MouseEventArgs e)
+            {
+                if (e.Button == MouseButtons.Left)
+                {
+                    dragging = true;
+                    dragStart = e.Location;
+                }
+            };
+            handle.MouseMove += delegate(object s, MouseEventArgs e)
+            {
+                if (dragging)
+                {
+                    target.Location = new Point(target.Left + e.X - dragStart.X, target.Top + e.Y - dragStart.Y);
+                }
+            };
+            handle.MouseUp += delegate { dragging = false; };
         }
 
         private static void StyleDialogInputsRecursive(Control parent)
         {
+            if (parent is ErpCard) return;
+
+            List<Control> snapshot = new List<Control>();
             foreach (Control c in parent.Controls)
             {
+                snapshot.Add(c);
+            }
+
+            foreach (Control c in snapshot)
+            {
+                TextBox txt = c as TextBox;
+                if (txt != null && !txt.Multiline)
+                {
+                    WrapSingleLineTextBoxInPlace(parent, txt);
+                    continue;
+                }
+
                 ComboBox cbo = c as ComboBox;
                 if (cbo != null && cbo.DropDownStyle == ComboBoxStyle.DropDownList && cbo.DrawMode == DrawMode.Normal)
                 {
-                    StyleComboBox(cbo);
+                    WrapComboBoxInPlace(parent, cbo);
+                    continue;
                 }
-                else
+
+                NumericUpDown num = c as NumericUpDown;
+                if (num != null)
                 {
-                    NumericUpDown num = c as NumericUpDown;
-                    if (num != null)
-                    {
-                        num.Font = FontBody;
-                        num.ForeColor = TextPrimary;
-                    }
+                    WrapNumericInPlace(parent, num);
+                    continue;
                 }
-                if (c.HasChildren)
+
+                if (c.HasChildren && !(c is DataGridView) && !(c is DateTimePicker))
                 {
                     StyleDialogInputsRecursive(c);
                 }
+            }
+        }
+
+        private static void WrapSingleLineTextBoxInPlace(Control parent, TextBox txt)
+        {
+            int idx = parent.Controls.IndexOf(txt);
+            int origLeft = txt.Left;
+            int origTop = txt.Top;
+            int origWidth = Math.Max(60, txt.Width);
+            AnchorStyles origAnchor = txt.Anchor;
+            int origTab = txt.TabIndex;
+
+            parent.Controls.Remove(txt);
+            ErpCard box = CreateInputWrapper(txt, origWidth, new Padding(0), txt.ReadOnly);
+            box.Location = new Point(origLeft, Math.Max(4, origTop - 5));
+            box.Anchor = origAnchor;
+            box.TabIndex = origTab;
+            parent.Controls.Add(box);
+            if (idx >= 0 && idx < parent.Controls.Count) parent.Controls.SetChildIndex(box, idx);
+        }
+
+        private static void WrapComboBoxInPlace(Control parent, ComboBox cbo)
+        {
+            int idx = parent.Controls.IndexOf(cbo);
+            int origLeft = cbo.Left;
+            int origTop = cbo.Top;
+            int origWidth = Math.Max(80, cbo.Width);
+            AnchorStyles origAnchor = cbo.Anchor;
+            int origTab = cbo.TabIndex;
+
+            parent.Controls.Remove(cbo);
+            ErpCard box = CreateComboWrapper(cbo, origWidth, new Padding(0));
+            box.Location = new Point(origLeft, Math.Max(4, origTop - 5));
+            box.Anchor = origAnchor;
+            box.TabIndex = origTab;
+            parent.Controls.Add(box);
+            if (idx >= 0 && idx < parent.Controls.Count) parent.Controls.SetChildIndex(box, idx);
+        }
+
+        private static void WrapNumericInPlace(Control parent, NumericUpDown num)
+        {
+            int idx = parent.Controls.IndexOf(num);
+            int origLeft = num.Left;
+            int origTop = num.Top;
+            int origWidth = Math.Max(60, num.Width);
+            AnchorStyles origAnchor = num.Anchor;
+            int origTab = num.TabIndex;
+
+            parent.Controls.Remove(num);
+            ErpCard box = CreateNumericWrapper(num, origWidth, new Padding(0));
+            box.Location = new Point(origLeft, Math.Max(4, origTop - 5));
+            box.Anchor = origAnchor;
+            box.TabIndex = origTab;
+            parent.Controls.Add(box);
+            if (idx >= 0 && idx < parent.Controls.Count) parent.Controls.SetChildIndex(box, idx);
+        }
+
+        public static DialogResult ShowMessage(string text)
+        {
+            return ShowMessage(text, "AquaBill", MessageBoxButtons.OK, MessageBoxIcon.Information);
+        }
+
+        public static DialogResult ShowMessage(string text, string caption)
+        {
+            return ShowMessage(text, caption, MessageBoxButtons.OK, MessageBoxIcon.Information);
+        }
+
+        public static DialogResult ShowMessage(string text, string caption, MessageBoxButtons buttons)
+        {
+            return ShowMessage(text, caption, buttons, MessageBoxIcon.Information);
+        }
+
+        public static DialogResult ShowMessage(string text, string caption, MessageBoxButtons buttons, MessageBoxIcon icon)
+        {
+            Color accent = Primary;
+            Color badgeBg = Color.FromArgb(240, 253, 250);
+            string glyph = "i";
+            if (icon == MessageBoxIcon.Error)
+            {
+                accent = Danger;
+                badgeBg = Color.FromArgb(254, 242, 242);
+                glyph = "!";
+            }
+            else if (icon == MessageBoxIcon.Warning)
+            {
+                accent = Warning;
+                badgeBg = Color.FromArgb(255, 247, 237);
+                glyph = "!";
+            }
+            else if (icon == MessageBoxIcon.Question)
+            {
+                accent = Primary;
+                badgeBg = Color.FromArgb(239, 246, 255);
+                glyph = "?";
+            }
+
+            using (Form dlg = new Form())
+            {
+                dlg.FormBorderStyle = FormBorderStyle.None;
+                dlg.StartPosition = FormStartPosition.CenterParent;
+                dlg.ShowInTaskbar = false;
+                dlg.BackColor = Surface;
+                dlg.Font = FontBody;
+                dlg.KeyPreview = true;
+                dlg.Width = 460;
+
+                Panel topAccent = new Panel { Dock = DockStyle.Top, Height = 4, BackColor = accent };
+
+                Panel hdr = new Panel { Dock = DockStyle.Top, Height = 44, BackColor = Surface };
+                Label lblCap = new Label
+                {
+                    Text = string.IsNullOrWhiteSpace(caption) ? "AquaBill" : caption,
+                    Font = new Font("Segoe UI", 10.5f, FontStyle.Bold),
+                    ForeColor = TextPrimary,
+                    AutoSize = true,
+                    UseMnemonic = false,
+                    Location = new Point(18, 12)
+                };
+                Button btnX = new Button
+                {
+                    Text = "✕",
+                    FlatStyle = FlatStyle.Flat,
+                    Font = new Font("Segoe UI", 9.5f, FontStyle.Bold),
+                    ForeColor = TextSecondary,
+                    BackColor = Surface,
+                    Size = new Size(34, 34),
+                    Location = new Point(dlg.Width - 40, 5),
+                    Cursor = Cursors.Hand,
+                    TabStop = false
+                };
+                btnX.FlatAppearance.BorderSize = 0;
+                btnX.FlatAppearance.MouseOverBackColor = Color.FromArgb(241, 245, 249);
+                btnX.Click += delegate
+                {
+                    dlg.DialogResult = buttons == MessageBoxButtons.YesNo ? DialogResult.No : DialogResult.OK;
+                    dlg.Close();
+                };
+                hdr.Controls.Add(lblCap);
+                hdr.Controls.Add(btnX);
+                EnableWindowDrag(hdr, dlg);
+                EnableWindowDrag(lblCap, dlg);
+
+                Panel body = new Panel { Dock = DockStyle.Fill, BackColor = Surface, Padding = new Padding(18, 10, 20, 14) };
+
+                Panel badge = new Panel { Location = new Point(18, 10), Size = new Size(42, 42), BackColor = Surface };
+                badge.Paint += delegate(object s, PaintEventArgs e)
+                {
+                    e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
+                    using (SolidBrush br = new SolidBrush(badgeBg))
+                    {
+                        e.Graphics.FillEllipse(br, 1, 1, 39, 39);
+                    }
+                    using (Pen pen = new Pen(Color.FromArgb(90, accent), 1.5f))
+                    {
+                        e.Graphics.DrawEllipse(pen, 1, 1, 39, 39);
+                    }
+                    TextRenderer.DrawText(e.Graphics, glyph, new Font("Segoe UI", 14f, FontStyle.Bold),
+                        new Rectangle(0, 0, 41, 41), accent, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
+                };
+
+                Label lblMsg = new Label
+                {
+                    Text = text ?? string.Empty,
+                    Font = FontBody,
+                    ForeColor = TextPrimary,
+                    AutoSize = true,
+                    MaximumSize = new Size(360, 0),
+                    Location = new Point(74, 12),
+                    UseMnemonic = false
+                };
+                body.Controls.Add(badge);
+                body.Controls.Add(lblMsg);
+
+                int bodyH = Math.Max(74, lblMsg.PreferredHeight + 34);
+
+                Panel footer = new Panel { Dock = DockStyle.Bottom, Height = 58, BackColor = Color.FromArgb(248, 250, 252) };
+                Panel fLine = new Panel { Dock = DockStyle.Top, Height = 1, BackColor = Border };
+                footer.Controls.Add(fLine);
+
+                FlowLayoutPanel btnFlow = new FlowLayoutPanel
+                {
+                    Dock = DockStyle.Fill,
+                    FlowDirection = FlowDirection.RightToLeft,
+                    WrapContents = false,
+                    Padding = new Padding(16, 11, 16, 10),
+                    BackColor = Color.FromArgb(248, 250, 252)
+                };
+
+                if (buttons == MessageBoxButtons.YesNo)
+                {
+                    ErpButton btnYes = new ErpButton
+                    {
+                        Text = "Xác nhận",
+                        Kind = (icon == MessageBoxIcon.Warning || icon == MessageBoxIcon.Error) ? ErpButtonKind.Danger : ErpButtonKind.Primary,
+                        Width = 112,
+                        Height = 36,
+                        Margin = new Padding(8, 0, 0, 0)
+                    };
+                    btnYes.Click += delegate { dlg.DialogResult = DialogResult.Yes; dlg.Close(); };
+
+                    ErpButton btnNo = new ErpButton
+                    {
+                        Text = "Hủy bỏ",
+                        Kind = ErpButtonKind.Secondary,
+                        Width = 104,
+                        Height = 36,
+                        Margin = new Padding(0)
+                    };
+                    btnNo.Click += delegate { dlg.DialogResult = DialogResult.No; dlg.Close(); };
+
+                    btnFlow.Controls.Add(btnYes);
+                    btnFlow.Controls.Add(btnNo);
+                }
+                else
+                {
+                    ErpButton btnOk = new ErpButton
+                    {
+                        Text = "Đã hiểu",
+                        Kind = icon == MessageBoxIcon.Error ? ErpButtonKind.Danger : ErpButtonKind.Primary,
+                        Width = 110,
+                        Height = 36,
+                        Margin = new Padding(0)
+                    };
+                    btnOk.Click += delegate { dlg.DialogResult = DialogResult.OK; dlg.Close(); };
+                    btnFlow.Controls.Add(btnOk);
+                }
+
+                footer.Controls.Add(btnFlow);
+
+                dlg.Height = topAccent.Height + hdr.Height + bodyH + footer.Height;
+                dlg.Controls.Add(body);
+                dlg.Controls.Add(footer);
+                dlg.Controls.Add(hdr);
+                dlg.Controls.Add(topAccent);
+
+                dlg.KeyDown += delegate(object s, KeyEventArgs e)
+                {
+                    if (e.KeyCode == Keys.Escape)
+                    {
+                        dlg.DialogResult = buttons == MessageBoxButtons.YesNo ? DialogResult.No : DialogResult.OK;
+                        dlg.Close();
+                    }
+                    else if (e.KeyCode == Keys.Enter)
+                    {
+                        dlg.DialogResult = buttons == MessageBoxButtons.YesNo ? DialogResult.Yes : DialogResult.OK;
+                        dlg.Close();
+                    }
+                };
+
+                dlg.Paint += delegate(object s, PaintEventArgs e)
+                {
+                    using (Pen p = new Pen(Color.FromArgb(148, 163, 184), 1.5f))
+                    {
+                        e.Graphics.DrawRectangle(p, 0, 0, dlg.Width - 1, dlg.Height - 1);
+                    }
+                };
+                dlg.CenterToParentPublic();
+                return dlg.ShowDialog();
             }
         }
 

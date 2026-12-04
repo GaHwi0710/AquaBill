@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Drawing;
 using System.Windows.Forms;
 using AquaBill.WinForms.Components;
@@ -87,13 +87,13 @@ namespace AquaBill.WinForms.Forms
             numAnomaly = new NumericUpDown { Width = 110, DecimalPlaces = 1, Minimum = 1, Maximum = 20, Increment = 0.5m, Font = UiTheme.FontBody, Margin = new Padding(0, 4, 0, 10) };
 
             numGrid.Controls.Add(lVat, 0, 0);
-            numGrid.Controls.Add(numVat, 1, 0);
+            numGrid.Controls.Add(UiTheme.CreateNumericWrapper(numVat, 120, new Padding(0, 4, 32, 10)), 1, 0);
             numGrid.Controls.Add(lDue, 2, 0);
-            numGrid.Controls.Add(numDueDays, 3, 0);
+            numGrid.Controls.Add(UiTheme.CreateNumericWrapper(numDueDays, 110, new Padding(0, 4, 0, 10)), 3, 0);
             numGrid.Controls.Add(lEnv, 0, 1);
-            numGrid.Controls.Add(numEnvFee, 1, 1);
+            numGrid.Controls.Add(UiTheme.CreateNumericWrapper(numEnvFee, 120, new Padding(0, 4, 32, 10)), 1, 1);
             numGrid.Controls.Add(lAnom, 2, 1);
-            numGrid.Controls.Add(numAnomaly, 3, 1);
+            numGrid.Controls.Add(UiTheme.CreateNumericWrapper(numAnomaly, 110, new Padding(0, 4, 0, 10)), 3, 1);
 
             tbl.SetColumnSpan(numGrid, 2);
             tbl.Controls.Add(numGrid, 0, 4);
@@ -159,7 +159,7 @@ namespace AquaBill.WinForms.Forms
             }
             catch (Exception ex)
             {
-                MessageBox.Show("Lỗi tải cấu hình: " + ex.Message, "AquaBill", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                UiTheme.ShowMessage("Lỗi tải cấu hình: " + ex.Message, "AquaBill", MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
         }
 
@@ -180,7 +180,7 @@ namespace AquaBill.WinForms.Forms
                 bool current = AppRepositories.IsConnectionStringEncrypted();
                 bool next = AppRepositories.ToggleConnectionStringEncryption(!current);
                 RefreshEncryptionStatus();
-                MessageBox.Show(
+                UiTheme.ShowMessage(
                     next ? "Đã mã hóa cấu hình chuỗi kết nối bằng DPAPI." : "Đã giải mã cấu hình chuỗi kết nối.",
                     "AquaBill",
                     MessageBoxButtons.OK,
@@ -188,7 +188,7 @@ namespace AquaBill.WinForms.Forms
             }
             catch (Exception ex)
             {
-                MessageBox.Show("Không thể thay đổi trạng thái mã hóa: " + ex.Message, "AquaBill", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                UiTheme.ShowMessage("Không thể thay đổi trạng thái mã hóa: " + ex.Message, "AquaBill", MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
         }
 
@@ -209,9 +209,9 @@ namespace AquaBill.WinForms.Forms
                 };
                 int? uid = AuthService.CurrentUser != null ? (int?)AuthService.CurrentUser.Id : null;
                 AppRepositories.SaveSettings(s, uid);
-                MessageBox.Show("Đã lưu cấu hình hệ thống thành công!", "AquaBill", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                UiTheme.ShowMessage("Đã lưu cấu hình hệ thống thành công!", "AquaBill", MessageBoxButtons.OK, MessageBoxIcon.Information);
             }
-            catch (Exception ex) { MessageBox.Show(ex.Message, "Lỗi lưu cấu hình"); }
+            catch (Exception ex) { UiTheme.ShowMessage(ex.Message, "Lỗi lưu cấu hình"); }
         }
     }
 }

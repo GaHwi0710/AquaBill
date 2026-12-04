@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Configuration;
 using System.Data;
 using System.Data.SqlClient;
@@ -64,7 +64,7 @@ namespace AquaBill.WinForms.Reports
             DataTable dt = LoadInvoicePrintTable(invoiceId);
             if (dt.Rows.Count == 0)
             {
-                MessageBox.Show("Không có dữ liệu chi tiết để in hóa đơn.", "AquaBill", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                UiTheme.ShowMessage("Không có dữ liệu chi tiết để in hóa đơn.", "AquaBill", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
             }
 

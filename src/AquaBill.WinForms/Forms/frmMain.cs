@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.Drawing.Drawing2D;
@@ -143,13 +143,13 @@ namespace AquaBill.WinForms.Forms
                 mnuCrystalRev.Click += delegate
                 {
                     try { CrystalReportService.PreviewRevenueReport(); }
-                    catch (Exception ex) { MessageBox.Show(ex.Message, "Lỗi báo cáo"); }
+                    catch (Exception ex) { UiTheme.ShowMessage(ex.Message, "Lỗi báo cáo"); }
                 };
                 ToolStripMenuItem mnuCrystalDebt = new ToolStripMenuItem("In nhanh báo cáo công nợ");
                 mnuCrystalDebt.Click += delegate
                 {
                     try { CrystalReportService.PreviewDebtReport(); }
-                    catch (Exception ex) { MessageBox.Show(ex.Message, "Lỗi báo cáo"); }
+                    catch (Exception ex) { UiTheme.ShowMessage(ex.Message, "Lỗi báo cáo"); }
                 };
                 mnuReports.DropDownItems.AddRange(new ToolStripItem[] { mnuRepStats, mnuCrystalCenter, new ToolStripSeparator(), mnuCrystalRev, mnuCrystalDebt });
             }
@@ -475,7 +475,7 @@ namespace AquaBill.WinForms.Forms
         {
             UserInfo u = AuthService.CurrentUser;
             if (u == null) return;
-            MessageBox.Show(
+            UiTheme.ShowMessage(
                 string.Format("Tên đăng nhập: {0}\nHọ và tên: {1}\nThư điện tử: {2}\nVai trò: {3}",
                     u.Username, u.FullName, string.IsNullOrEmpty(u.Email) ? "(chưa cập nhật)" : u.Email, u.RoleLabel),
                 "Thông tin tài khoản",
@@ -485,7 +485,7 @@ namespace AquaBill.WinForms.Forms
 
         private void OnHelpGuideClick(object sender, EventArgs e)
         {
-            MessageBox.Show(
+            UiTheme.ShowMessage(
                 "QUY TRÌNH NGHIỆP VỤ AQUABILL:\n\n" +
                 "1. Quản lý -> Khách hàng, Đồng hồ nước, Nhóm khách hàng.\n" +
                 "2. Nghiệp vụ -> Ghi chỉ số nước theo kỳ.\n" +
@@ -499,7 +499,7 @@ namespace AquaBill.WinForms.Forms
 
         private void OnAboutClick(object sender, EventArgs e)
         {
-            MessageBox.Show(
+            UiTheme.ShowMessage(
                 "AquaBill – Phần mềm Quản lý & Tính tiền Nước Sạch\n" +
                 "Nền tảng: Ứng dụng máy tính Windows (.NET Framework 4.8)\n" +
                 "Cơ sở dữ liệu: Microsoft SQL Server 2022 Express\n" +

@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.Linq;
@@ -102,7 +102,7 @@ namespace AquaBill.WinForms.Forms
                 },
                 delegate(Exception ex)
                 {
-                    MessageBox.Show("Lỗi tải danh sách hóa đơn: " + ex.Message, "AquaBill", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                    UiTheme.ShowMessage("Lỗi tải danh sách hóa đơn: " + ex.Message, "AquaBill", MessageBoxButtons.OK, MessageBoxIcon.Error);
                 });
         }
 
@@ -155,7 +155,7 @@ namespace AquaBill.WinForms.Forms
 
         private Invoice GetSelected()
         {
-            if (grid.SelectedRows.Count == 0) { MessageBox.Show("Vui lòng chọn một hóa đơn.", "AquaBill"); return null; }
+            if (grid.SelectedRows.Count == 0) { UiTheme.ShowMessage("Vui lòng chọn một hóa đơn.", "AquaBill"); return null; }
             int id = Convert.ToInt32(grid.SelectedRows[0].Cells["Id"].Value);
             return allInvoices.FirstOrDefault(x => x.Id == id);
         }
@@ -165,14 +165,14 @@ namespace AquaBill.WinForms.Forms
             Invoice sel = GetSelected();
             if (sel == null) return;
             try { CrystalReportService.PreviewInvoice(sel.Id); }
-            catch (Exception ex) { MessageBox.Show("Lỗi mở bản in hóa đơn: " + ex.Message, "AquaBill", MessageBoxButtons.OK, MessageBoxIcon.Error); }
+            catch (Exception ex) { UiTheme.ShowMessage("Lỗi mở bản in hóa đơn: " + ex.Message, "AquaBill", MessageBoxButtons.OK, MessageBoxIcon.Error); }
         }
 
         private void OnExportExcelClick(object sender, EventArgs e)
         {
             if (allInvoices == null || allInvoices.Count == 0)
             {
-                MessageBox.Show("Không có hóa đơn để xuất Excel.", "AquaBill");
+                UiTheme.ShowMessage("Không có hóa đơn để xuất Excel.", "AquaBill");
                 return;
             }
             string q = (txtSearch.Text ?? string.Empty).Trim().ToLowerInvariant();
@@ -181,7 +181,7 @@ namespace AquaBill.WinForms.Forms
                 (string.IsNullOrEmpty(q) || i.InvoiceCode.ToLowerInvariant().Contains(q) || i.CustomerName.ToLowerInvariant().Contains(q)) &&
                 (st == "all" || i.Status == st)
             ).ToList();
-            if (snapshot.Count == 0) { MessageBox.Show("Không có dòng nào phù hợp bộ lọc hiện tại.", "AquaBill"); return; }
+            if (snapshot.Count == 0) { UiTheme.ShowMessage("Không có dòng nào phù hợp bộ lọc hiện tại.", "AquaBill"); return; }
 
             using (SaveFileDialog sfd = new SaveFileDialog { Filter = "Excel Workbook (*.xlsx)|*.xlsx", FileName = "AquaBill_BangKeHoaDon.xlsx" })
             {
@@ -214,11 +214,11 @@ namespace AquaBill.WinForms.Forms
                     },
                     delegate
                     {
-                        MessageBox.Show("Đã xuất file Excel hóa đơn (.xlsx) thành công!\n" + path, "AquaBill", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                        UiTheme.ShowMessage("Đã xuất file Excel hóa đơn (.xlsx) thành công!\n" + path, "AquaBill", MessageBoxButtons.OK, MessageBoxIcon.Information);
                     },
                     delegate(Exception ex)
                     {
-                        MessageBox.Show(ex.Message, "Lỗi xuất Excel", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                        UiTheme.ShowMessage(ex.Message, "Lỗi xuất Excel", MessageBoxButtons.OK, MessageBoxIcon.Error);
                     });
             }
         }
@@ -227,30 +227,30 @@ namespace AquaBill.WinForms.Forms
         {
             Invoice sel = GetSelected();
             if (sel == null) return;
-            if (sel.Status != "draft") { MessageBox.Show("Chỉ phát hành được hóa đơn ở trạng thái bản nháp.", "AquaBill"); return; }
+            if (sel.Status != "draft") { UiTheme.ShowMessage("Chỉ phát hành được hóa đơn ở trạng thái bản nháp.", "AquaBill"); return; }
             try
             {
                 AppRepositories.UpdateInvoiceStatus(sel.Id, "issued");
-                MessageBox.Show("Đã phát hành hóa đơn " + sel.InvoiceCode + " thành công.", "AquaBill", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                UiTheme.ShowMessage("Đã phát hành hóa đơn " + sel.InvoiceCode + " thành công.", "AquaBill", MessageBoxButtons.OK, MessageBoxIcon.Information);
                 LoadData();
             }
-            catch (Exception ex) { MessageBox.Show("Không thể phát hành hóa đơn: " + ex.Message, "AquaBill", MessageBoxButtons.OK, MessageBoxIcon.Error); }
+            catch (Exception ex) { UiTheme.ShowMessage("Không thể phát hành hóa đơn: " + ex.Message, "AquaBill", MessageBoxButtons.OK, MessageBoxIcon.Error); }
         }
 
         private void OnCancelClick(object sender, EventArgs e)
         {
             Invoice sel = GetSelected();
             if (sel == null) return;
-            if (sel.Status == "cancelled") { MessageBox.Show("Hóa đơn này đã bị hủy trước đó.", "AquaBill"); return; }
-            if (sel.Status == "paid" || sel.PaidAmount > 0m) { MessageBox.Show("Không thể hủy hóa đơn đã phát sinh thanh toán.", "AquaBill"); return; }
-            if (MessageBox.Show("Xác nhận hủy hóa đơn " + sel.InvoiceCode + "?", "Xác nhận", MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes) return;
+            if (sel.Status == "cancelled") { UiTheme.ShowMessage("Hóa đơn này đã bị hủy trước đó.", "AquaBill"); return; }
+            if (sel.Status == "paid" || sel.PaidAmount > 0m) { UiTheme.ShowMessage("Không thể hủy hóa đơn đã phát sinh thanh toán.", "AquaBill"); return; }
+            if (UiTheme.ShowMessage("Xác nhận hủy hóa đơn " + sel.InvoiceCode + "?", "Xác nhận", MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes) return;
             try
             {
                 AppRepositories.UpdateInvoiceStatus(sel.Id, "cancelled");
-                MessageBox.Show("Đã hủy hóa đơn " + sel.InvoiceCode + ".", "AquaBill", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                UiTheme.ShowMessage("Đã hủy hóa đơn " + sel.InvoiceCode + ".", "AquaBill", MessageBoxButtons.OK, MessageBoxIcon.Information);
                 LoadData();
             }
-            catch (Exception ex) { MessageBox.Show(ex.Message, "Không thể hủy"); }
+            catch (Exception ex) { UiTheme.ShowMessage(ex.Message, "Không thể hủy"); }
         }
 
         private void OpenCreateDialog()
@@ -264,11 +264,11 @@ namespace AquaBill.WinForms.Forms
             }
             catch (Exception ex)
             {
-                MessageBox.Show("Lỗi tải danh sách chỉ số chờ lập hóa đơn: " + ex.Message, "AquaBill", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                UiTheme.ShowMessage("Lỗi tải danh sách chỉ số chờ lập hóa đơn: " + ex.Message, "AquaBill", MessageBoxButtons.OK, MessageBoxIcon.Error);
                 return;
             }
 
-            if (pending.Count == 0) { MessageBox.Show("Hiện không có bản ghi chỉ số nào chờ lập hóa đơn.", "AquaBill"); return; }
+            if (pending.Count == 0) { UiTheme.ShowMessage("Hiện không có bản ghi chỉ số nào chờ lập hóa đơn.", "AquaBill"); return; }
 
             using (Form dlg = new Form())
             {
@@ -339,13 +339,13 @@ namespace AquaBill.WinForms.Forms
                         dlg.DialogResult = DialogResult.OK;
                         dlg.Close();
                     }
-                    catch (Exception ex) { MessageBox.Show(ex.Message, "Lỗi lập hóa đơn"); }
+                    catch (Exception ex) { UiTheme.ShowMessage(ex.Message, "Lỗi lập hóa đơn"); }
                 };
 
                 dlg.Controls.AddRange(new Control[] { l1, cboRead, l2, cboInit, l3, dtDue, txtPreview, btnConfirm });
                 if (dlg.ShowDialog() == DialogResult.OK)
                 {
-                    MessageBox.Show("Đã lập hóa đơn thành công.", "AquaBill", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    UiTheme.ShowMessage("Đã lập hóa đơn thành công.", "AquaBill", MessageBoxButtons.OK, MessageBoxIcon.Information);
                     LoadData();
                 }
             }

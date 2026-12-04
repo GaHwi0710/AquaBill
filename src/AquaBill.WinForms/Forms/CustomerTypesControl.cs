@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.Linq;
@@ -77,7 +77,7 @@ namespace AquaBill.WinForms.Forms
                 },
                 delegate(Exception ex)
                 {
-                    MessageBox.Show("Lỗi tải nhóm khách hàng: " + ex.Message, "AquaBill", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                    UiTheme.ShowMessage("Lỗi tải nhóm khách hàng: " + ex.Message, "AquaBill", MessageBoxButtons.OK, MessageBoxIcon.Error);
                 });
         }
 
@@ -106,7 +106,7 @@ namespace AquaBill.WinForms.Forms
         {
             if (grid.SelectedRows.Count == 0)
             {
-                MessageBox.Show("Vui lòng chọn một nhóm khách hàng.", "AquaBill");
+                UiTheme.ShowMessage("Vui lòng chọn một nhóm khách hàng.", "AquaBill");
                 return null;
             }
             int id = Convert.ToInt32(grid.SelectedRows[0].Cells["Id"].Value);
@@ -138,7 +138,7 @@ namespace AquaBill.WinForms.Forms
                 {
                     if (string.IsNullOrWhiteSpace(tCode.Text) || string.IsNullOrWhiteSpace(tName.Text))
                     {
-                        MessageBox.Show("Mã nhóm và Tên nhóm là bắt buộc.", "Lỗi nhập liệu");
+                        UiTheme.ShowMessage("Mã nhóm và Tên nhóm là bắt buộc.", "Lỗi nhập liệu");
                         return;
                     }
                     try
@@ -153,13 +153,13 @@ namespace AquaBill.WinForms.Forms
                         dlg.DialogResult = DialogResult.OK;
                         dlg.Close();
                     }
-                    catch (Exception ex) { MessageBox.Show(ex.Message, "Lỗi"); }
+                    catch (Exception ex) { UiTheme.ShowMessage(ex.Message, "Lỗi"); }
                 };
 
                 dlg.Controls.AddRange(new Control[] { l1, tCode, l2, tName, l3, tDesc, btnSave });
                 if (dlg.ShowDialog() == DialogResult.OK)
                 {
-                    MessageBox.Show("Đã lưu nhóm khách hàng thành công.", "AquaBill", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    UiTheme.ShowMessage("Đã lưu nhóm khách hàng thành công.", "AquaBill", MessageBoxButtons.OK, MessageBoxIcon.Information);
                     LoadData();
                 }
             }

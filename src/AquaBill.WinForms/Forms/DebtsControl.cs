@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.IO;
@@ -57,7 +57,7 @@ namespace AquaBill.WinForms.Forms
             btnPrint.Click += delegate
             {
                 try { CrystalReportService.PreviewDebtReport(); }
-                catch (Exception ex) { MessageBox.Show("Lỗi mở báo cáo: " + ex.Message, "AquaBill", MessageBoxButtons.OK, MessageBoxIcon.Error); }
+                catch (Exception ex) { UiTheme.ShowMessage("Lỗi mở báo cáo: " + ex.Message, "AquaBill", MessageBoxButtons.OK, MessageBoxIcon.Error); }
             };
 
             ErpButton btnExcel = new ErpButton { Text = "Xuất Excel", Kind = ErpButtonKind.Secondary, Icon = ErpIcon.BarChart, Width = 114, Margin = new Padding(0, 2, 8, 2) };
@@ -96,7 +96,7 @@ namespace AquaBill.WinForms.Forms
                 },
                 delegate(Exception ex)
                 {
-                    MessageBox.Show("Lỗi tải công nợ: " + ex.Message, "AquaBill", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                    UiTheme.ShowMessage("Lỗi tải công nợ: " + ex.Message, "AquaBill", MessageBoxButtons.OK, MessageBoxIcon.Error);
                 });
         }
 
@@ -104,7 +104,7 @@ namespace AquaBill.WinForms.Forms
         {
             if (rows == null || rows.Count == 0)
             {
-                MessageBox.Show("Không có công nợ để xuất Excel.", "AquaBill", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                UiTheme.ShowMessage("Không có công nợ để xuất Excel.", "AquaBill", MessageBoxButtons.OK, MessageBoxIcon.Information);
                 return;
             }
             using (SaveFileDialog sfd = new SaveFileDialog { Filter = "Excel Workbook (*.xlsx)|*.xlsx", FileName = "AquaBill_CongNo.xlsx" })
@@ -136,11 +136,11 @@ namespace AquaBill.WinForms.Forms
                     },
                     delegate
                     {
-                        MessageBox.Show("Đã xuất file Excel công nợ (.xlsx) thành công!\n" + path, "AquaBill", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                        UiTheme.ShowMessage("Đã xuất file Excel công nợ (.xlsx) thành công!\n" + path, "AquaBill", MessageBoxButtons.OK, MessageBoxIcon.Information);
                     },
                     delegate(Exception ex)
                     {
-                        MessageBox.Show(ex.Message, "Lỗi xuất Excel", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                        UiTheme.ShowMessage(ex.Message, "Lỗi xuất Excel", MessageBoxButtons.OK, MessageBoxIcon.Error);
                     });
             }
         }
@@ -149,7 +149,7 @@ namespace AquaBill.WinForms.Forms
         {
             if (rows == null || rows.Count == 0)
             {
-                MessageBox.Show("Không có công nợ để xuất CSV.", "AquaBill", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                UiTheme.ShowMessage("Không có công nợ để xuất CSV.", "AquaBill", MessageBoxButtons.OK, MessageBoxIcon.Information);
                 return;
             }
             using (SaveFileDialog sfd = new SaveFileDialog { Filter = "CSV File (*.csv)|*.csv", FileName = "AquaBill_CongNo.csv" })
@@ -167,11 +167,11 @@ namespace AquaBill.WinForms.Forms
                             r.DueDate.HasValue ? r.DueDate.Value.ToString("dd/MM/yyyy") : "", UiTheme.CsvEscape(r.Status), r.OverdueDays));
                     }
                     File.WriteAllText(sfd.FileName, sb.ToString(), Encoding.UTF8);
-                    MessageBox.Show("Đã xuất báo cáo công nợ CSV thành công!", "AquaBill", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    UiTheme.ShowMessage("Đã xuất báo cáo công nợ CSV thành công!", "AquaBill", MessageBoxButtons.OK, MessageBoxIcon.Information);
                 }
                 catch (Exception ex)
                 {
-                    MessageBox.Show("Không thể ghi file CSV: " + ex.Message, "AquaBill", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                    UiTheme.ShowMessage("Không thể ghi file CSV: " + ex.Message, "AquaBill", MessageBoxButtons.OK, MessageBoxIcon.Error);
                 }
             }
         }
@@ -226,22 +226,22 @@ namespace AquaBill.WinForms.Forms
 
         private void OnCollectClick(object sender, EventArgs e)
         {
-            if (grid.SelectedRows.Count == 0) { MessageBox.Show("Vui lòng chọn hóa đơn cần thu nợ.", "AquaBill"); return; }
+            if (grid.SelectedRows.Count == 0) { UiTheme.ShowMessage("Vui lòng chọn hóa đơn cần thu nợ.", "AquaBill"); return; }
             int invId = Convert.ToInt32(grid.SelectedRows[0].Cells["Id"].Value);
             DebtRow target = rows.FirstOrDefault(r => r.InvoiceId == invId);
             if (target == null) return;
 
-            if (MessageBox.Show(string.Format("Xác nhận thu đủ số tiền còn nợ {0:N0} đ cho hóa đơn {1}?", target.RemainingAmount, target.InvoiceCode),
+            if (UiTheme.ShowMessage(string.Format("Xác nhận thu đủ số tiền còn nợ {0:N0} đ cho hóa đơn {1}?", target.RemainingAmount, target.InvoiceCode),
                 "Thu nợ nhanh", MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes)
             {
                 try
                 {
                     int? uid = AuthService.CurrentUser != null ? (int?)AuthService.CurrentUser.Id : null;
                     string tx = AppRepositories.RecordPayment(target.InvoiceId, target.RemainingAmount, "cash", uid, "Thu nợ nhanh từ màn hình Công nợ");
-                    MessageBox.Show("Thu nợ thành công! Mã GD: " + tx, "AquaBill", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    UiTheme.ShowMessage("Thu nợ thành công! Mã GD: " + tx, "AquaBill", MessageBoxButtons.OK, MessageBoxIcon.Information);
                     LoadData();
                 }
-                catch (Exception ex) { MessageBox.Show(ex.Message, "Lỗi"); }
+                catch (Exception ex) { UiTheme.ShowMessage(ex.Message, "Lỗi"); }
             }
         }
     }

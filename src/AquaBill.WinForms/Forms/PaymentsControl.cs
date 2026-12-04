@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.Linq;
@@ -82,7 +82,7 @@ namespace AquaBill.WinForms.Forms
                 },
                 delegate(Exception ex)
                 {
-                    MessageBox.Show("Lỗi tải danh sách thanh toán: " + ex.Message, "AquaBill", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                    UiTheme.ShowMessage("Lỗi tải danh sách thanh toán: " + ex.Message, "AquaBill", MessageBoxButtons.OK, MessageBoxIcon.Error);
                 });
         }
 
@@ -122,10 +122,10 @@ namespace AquaBill.WinForms.Forms
             }
             catch (Exception ex)
             {
-                MessageBox.Show("Lỗi tải danh sách hóa đơn còn nợ: " + ex.Message, "AquaBill", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                UiTheme.ShowMessage("Lỗi tải danh sách hóa đơn còn nợ: " + ex.Message, "AquaBill", MessageBoxButtons.OK, MessageBoxIcon.Error);
                 return;
             }
-            if (payable.Count == 0) { MessageBox.Show("Tất cả hóa đơn đã phát hành đều đã được thanh toán.", "AquaBill"); return; }
+            if (payable.Count == 0) { UiTheme.ShowMessage("Tất cả hóa đơn đã phát hành đều đã được thanh toán.", "AquaBill"); return; }
 
             using (Form dlg = new Form())
             {
@@ -173,18 +173,18 @@ namespace AquaBill.WinForms.Forms
                     if (opt == null) return;
                     if (numAmt.Value <= 0m || numAmt.Value > opt.Remaining)
                     {
-                        MessageBox.Show(string.Format("Số tiền thu phải lớn hơn 0 và không vượt quá dư nợ {0:N0} đ.", opt.Remaining), "Lỗi nhập liệu");
+                        UiTheme.ShowMessage(string.Format("Số tiền thu phải lớn hơn 0 và không vượt quá dư nợ {0:N0} đ.", opt.Remaining), "Lỗi nhập liệu");
                         return;
                     }
                     try
                     {
                         int? uid = AuthService.CurrentUser != null ? (int?)AuthService.CurrentUser.Id : null;
                         string txCode = AppRepositories.RecordPayment(opt.Id, numAmt.Value, UiTheme.GetOptionValue(cboMethodDlg, "bank_transfer"), uid, tNote.Text);
-                        MessageBox.Show("Đã ghi nhận thanh toán thành công! Mã GD: " + txCode, "AquaBill", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                        UiTheme.ShowMessage("Đã ghi nhận thanh toán thành công! Mã GD: " + txCode, "AquaBill", MessageBoxButtons.OK, MessageBoxIcon.Information);
                         dlg.DialogResult = DialogResult.OK;
                         dlg.Close();
                     }
-                    catch (Exception ex) { MessageBox.Show(ex.Message, "Lỗi thanh toán"); }
+                    catch (Exception ex) { UiTheme.ShowMessage(ex.Message, "Lỗi thanh toán"); }
                 };
 
                 dlg.Controls.AddRange(new Control[] { l1, cboInv, l2, numAmt, l3, cboMethodDlg, l4, tNote, btnSave });

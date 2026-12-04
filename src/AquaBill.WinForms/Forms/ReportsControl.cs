@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.IO;
@@ -117,7 +117,7 @@ namespace AquaBill.WinForms.Forms
                 },
                 delegate(Exception ex)
                 {
-                    MessageBox.Show("Lỗi tải thống kê doanh thu: " + ex.Message, "AquaBill", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                    UiTheme.ShowMessage("Lỗi tải thống kê doanh thu: " + ex.Message, "AquaBill", MessageBoxButtons.OK, MessageBoxIcon.Error);
                 });
         }
 
@@ -219,7 +219,7 @@ namespace AquaBill.WinForms.Forms
         {
             if (filteredRows == null || filteredRows.Count == 0)
             {
-                MessageBox.Show("Không có dữ liệu thống kê doanh thu để xuất Excel.", "AquaBill", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                UiTheme.ShowMessage("Không có dữ liệu thống kê doanh thu để xuất Excel.", "AquaBill", MessageBoxButtons.OK, MessageBoxIcon.Information);
                 return;
             }
 
@@ -252,11 +252,11 @@ namespace AquaBill.WinForms.Forms
                     },
                     delegate
                     {
-                        MessageBox.Show("Đã xuất file Excel (.xlsx) thành công!\n" + path, "AquaBill", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                        UiTheme.ShowMessage("Đã xuất file Excel (.xlsx) thành công!\n" + path, "AquaBill", MessageBoxButtons.OK, MessageBoxIcon.Information);
                     },
                     delegate(Exception ex)
                     {
-                        MessageBox.Show(ex.Message, "Lỗi xuất Excel", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                        UiTheme.ShowMessage(ex.Message, "Lỗi xuất Excel", MessageBoxButtons.OK, MessageBoxIcon.Error);
                     });
             }
         }
@@ -265,7 +265,7 @@ namespace AquaBill.WinForms.Forms
         {
             if (filteredRows == null || filteredRows.Count == 0)
             {
-                MessageBox.Show("Không có dữ liệu thống kê doanh thu để xuất.", "AquaBill", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                UiTheme.ShowMessage("Không có dữ liệu thống kê doanh thu để xuất.", "AquaBill", MessageBoxButtons.OK, MessageBoxIcon.Information);
                 return;
             }
 
@@ -284,11 +284,11 @@ namespace AquaBill.WinForms.Forms
                             r.TotalBilled, r.TotalCollected, r.TotalOutstanding));
                     }
                     File.WriteAllText(sfd.FileName, sb.ToString(), Encoding.UTF8);
-                    MessageBox.Show("Đã xuất file CSV thành công!", "AquaBill", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    UiTheme.ShowMessage("Đã xuất file CSV thành công!", "AquaBill", MessageBoxButtons.OK, MessageBoxIcon.Information);
                 }
                 catch (Exception ex)
                 {
-                    MessageBox.Show("Không thể ghi file CSV: " + ex.Message, "AquaBill", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                    UiTheme.ShowMessage("Không thể ghi file CSV: " + ex.Message, "AquaBill", MessageBoxButtons.OK, MessageBoxIcon.Error);
                 }
             }
         }
