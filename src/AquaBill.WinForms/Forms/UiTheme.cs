@@ -266,6 +266,35 @@ namespace AquaBill.WinForms.Forms
                     dlg.Close();
                 }
             };
+            dlg.Load += delegate
+            {
+                StyleDialogInputsRecursive(dlg);
+            };
+        }
+
+        private static void StyleDialogInputsRecursive(Control parent)
+        {
+            foreach (Control c in parent.Controls)
+            {
+                ComboBox cbo = c as ComboBox;
+                if (cbo != null && cbo.DropDownStyle == ComboBoxStyle.DropDownList && cbo.DrawMode == DrawMode.Normal)
+                {
+                    StyleComboBox(cbo);
+                }
+                else
+                {
+                    NumericUpDown num = c as NumericUpDown;
+                    if (num != null)
+                    {
+                        num.Font = FontBody;
+                        num.ForeColor = TextPrimary;
+                    }
+                }
+                if (c.HasChildren)
+                {
+                    StyleDialogInputsRecursive(c);
+                }
+            }
         }
 
         public static void AlignBottomRight(Control parent, ErpButton btn, int y, int rightMargin = 20)
@@ -308,6 +337,108 @@ namespace AquaBill.WinForms.Forms
             txt.Leave += delegate { box.BorderColor = Border; box.Invalidate(); };
             box.Click += delegate { txt.Focus(); };
             box.Controls.Add(txt);
+            return box;
+        }
+
+        public static void StyleComboBox(ComboBox cbo)
+        {
+            if (cbo == null) return;
+            cbo.DropDownStyle = ComboBoxStyle.DropDownList;
+            cbo.FlatStyle = FlatStyle.Flat;
+            cbo.Font = FontBody;
+            cbo.BackColor = Surface;
+            cbo.ForeColor = TextPrimary;
+            cbo.DrawMode = DrawMode.OwnerDrawFixed;
+            cbo.ItemHeight = Math.Max(26, FontBody.Height + 10);
+            cbo.MaxDropDownItems = 10;
+
+            cbo.DrawItem += delegate(object s, DrawItemEventArgs e)
+            {
+                if (e.Index < 0 || e.Index >= cbo.Items.Count)
+                {
+                    e.DrawBackground();
+                    return;
+                }
+                bool isComboEdit = (e.State & DrawItemState.ComboBoxEdit) == DrawItemState.ComboBoxEdit;
+                bool selected = !isComboEdit && (e.State & DrawItemState.Selected) == DrawItemState.Selected;
+                Color bg = selected ? Color.FromArgb(240, 253, 250) : Surface;
+                Color fg = selected ? PrimaryDark : TextPrimary;
+
+                using (SolidBrush br = new SolidBrush(bg))
+                {
+                    e.Graphics.FillRectangle(br, e.Bounds);
+                }
+
+                string text = cbo.GetItemText(cbo.Items[e.Index]);
+                Rectangle textRect = new Rectangle(e.Bounds.X + 8, e.Bounds.Y, Math.Max(10, e.Bounds.Width - 12), e.Bounds.Height);
+                TextRenderer.DrawText(e.Graphics, text, selected ? FontBold : FontBody, textRect, fg,
+                    TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
+            };
+        }
+
+        public static ErpCard CreateComboWrapper(ComboBox cbo, int width, Padding margin)
+        {
+            StyleComboBox(cbo);
+            int boxH = 36;
+            ErpCard box = new ErpCard
+            {
+                CornerRadius = 7,
+                BorderColor = Border,
+                FillColor = Surface,
+                BackColor = Surface,
+                Size = new Size(width, boxH),
+                Margin = margin
+            };
+
+            Panel clip = new Panel
+            {
+                Location = new Point(3, 3),
+                Size = new Size(Math.Max(40, width - 6), boxH - 6),
+                BackColor = Surface,
+                Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right
+            };
+
+            cbo.Location = new Point(-2, -1);
+            cbo.Width = clip.Width + 4;
+            cbo.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
+
+            clip.SizeChanged += delegate
+            {
+                cbo.Width = clip.Width + 4;
+            };
+
+            cbo.Enter += delegate { box.BorderColor = Primary; box.Invalidate(); };
+            cbo.Leave += delegate { box.BorderColor = Border; box.Invalidate(); };
+            cbo.DropDown += delegate { box.BorderColor = Primary; box.Invalidate(); };
+            cbo.DropDownClosed += delegate { box.BorderColor = Border; box.Invalidate(); };
+
+            clip.Controls.Add(cbo);
+            box.Controls.Add(clip);
+            return box;
+        }
+
+        public static ErpCard CreateNumericWrapper(NumericUpDown num, int width, Padding margin)
+        {
+            num.BorderStyle = BorderStyle.None;
+            num.Font = FontBody;
+            num.ForeColor = TextPrimary;
+            num.BackColor = Surface;
+            int boxH = 36;
+            ErpCard box = new ErpCard
+            {
+                CornerRadius = 7,
+                BorderColor = Border,
+                FillColor = Surface,
+                BackColor = Surface,
+                Size = new Size(width, boxH),
+                Margin = margin
+            };
+            num.Location = new Point(10, Math.Max(5, (boxH - num.PreferredHeight) / 2));
+            num.Width = Math.Max(40, width - 16);
+            num.Anchor = AnchorStyles.Left | AnchorStyles.Right | AnchorStyles.Top;
+            num.Enter += delegate { box.BorderColor = Primary; box.Invalidate(); };
+            num.Leave += delegate { box.BorderColor = Border; box.Invalidate(); };
+            box.Controls.Add(num);
             return box;
         }
 

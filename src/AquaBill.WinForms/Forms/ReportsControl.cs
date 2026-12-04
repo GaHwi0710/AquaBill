@@ -45,12 +45,14 @@ namespace AquaBill.WinForms.Forms
             FlowLayoutPanel flow = UiTheme.CreateToolbarFlow(toolbar);
 
             Label lPeriod = new Label { Text = "Kỳ:", Font = UiTheme.FontBold, ForeColor = UiTheme.TextSecondary, AutoSize = true, Margin = new Padding(0, 10, 6, 2) };
-            cboPeriod = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 132, Font = UiTheme.FontBody, Margin = new Padding(0, 7, 12, 2) };
+            cboPeriod = new ComboBox();
             cboPeriod.SelectedIndexChanged += delegate { if (!isInitializing) ApplyFilters(); };
+            ErpCard periodWrap = UiTheme.CreateComboWrapper(cboPeriod, 140, new Padding(0, 2, 12, 2));
 
             Label lGroup = new Label { Text = "Nhóm KH:", Font = UiTheme.FontBold, ForeColor = UiTheme.TextSecondary, AutoSize = true, Margin = new Padding(0, 10, 6, 2) };
-            cboGroup = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 180, Font = UiTheme.FontBody, Margin = new Padding(0, 7, 12, 2) };
+            cboGroup = new ComboBox();
             cboGroup.SelectedIndexChanged += delegate { if (!isInitializing) ApplyFilters(); };
+            ErpCard groupWrap = UiTheme.CreateComboWrapper(cboGroup, 195, new Padding(0, 2, 12, 2));
 
             ErpButton btnExportExcel = new ErpButton { Text = "Xuất tệp Excel (.xlsx)", Kind = ErpButtonKind.Primary, Icon = ErpIcon.BarChart, Width = 172, Margin = new Padding(0, 2, 8, 2) };
             btnExportExcel.Click += OnExportExcelClick;
@@ -61,16 +63,17 @@ namespace AquaBill.WinForms.Forms
             ErpButton btnRefresh = new ErpButton { Text = "Làm mới", Kind = ErpButtonKind.Secondary, Icon = ErpIcon.Refresh, Width = 104, Margin = new Padding(0, 2, 4, 2) };
             btnRefresh.Click += delegate { LoadData(); };
 
-            flow.Controls.AddRange(new Control[] { lPeriod, cboPeriod, lGroup, cboGroup, btnExportExcel, btnExportCsv, btnRefresh });
+            flow.Controls.AddRange(new Control[] { lPeriod, periodWrap, lGroup, groupWrap, btnExportExcel, btnExportCsv, btnRefresh });
 
+            int kpiH = Math.Max(134, TextRenderer.MeasureText("Ag", UiTheme.FontTitle).Height * 2 + 76);
             TableLayoutPanel kpiRow = new TableLayoutPanel
             {
                 Dock = DockStyle.Top,
-                Height = 114,
+                Height = kpiH,
                 ColumnCount = 4,
                 RowCount = 1,
                 BackColor = UiTheme.Background,
-                Padding = new Padding(0, 0, 0, 10)
+                Padding = new Padding(0, 2, 0, 2)
             };
             for (int i = 0; i < 4; i++)
             {
@@ -87,11 +90,14 @@ namespace AquaBill.WinForms.Forms
             kpiRow.Controls.Add(kpiCollected, 2, 0);
             kpiRow.Controls.Add(kpiOutstanding, 3, 0);
 
+            Panel spacer2 = new Panel { Dock = DockStyle.Top, Height = 10, BackColor = UiTheme.Background };
+
             grid = new DataGridView();
             UiTheme.StyleGrid(grid);
             ErpCard gridCard = UiTheme.WrapGridInCard(grid);
 
             Controls.Add(gridCard);
+            Controls.Add(spacer2);
             Controls.Add(kpiRow);
             Controls.Add(spacer1);
             Controls.Add(toolbar);

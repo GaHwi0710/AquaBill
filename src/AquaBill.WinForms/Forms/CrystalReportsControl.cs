@@ -1,8 +1,7 @@
 using System;
 using System.Collections.Generic;
-using System.Configuration;
 using System.Drawing;
-using System.IO;
+using System.Drawing.Printing;
 using System.Windows.Forms;
 using AquaBill.WinForms.Components;
 using AquaBill.WinForms.Models;
@@ -13,7 +12,14 @@ namespace AquaBill.WinForms.Forms
 {
     public class CrystalReportsControl : UserControl
     {
+        private int selectedReportIndex = 0;
+        private readonly List<Panel> optionCards = new List<Panel>();
+        private Panel invoicePickSection;
         private ComboBox cboInvoice;
+        private ComboBox cboZoom;
+        private Label lblPreviewTitle;
+        private PrintPreviewControl previewControl;
+        private PrintDocument currentDoc;
         private List<Invoice> invoices = new List<Invoice>();
 
         public CrystalReportsControl()
@@ -29,321 +35,297 @@ namespace AquaBill.WinForms.Forms
             ScreenHeader header = new ScreenHeader(
                 "AquaBill  /  Báo cáo  /  Trung tâm Báo cáo & In ấn",
                 "Trung tâm Báo cáo & In ấn Chứng từ",
-                "Kết xuất hóa đơn tiền nước và báo cáo tổng hợp chính thức từ cơ sở dữ liệu.");
+                "Chọn mẫu hóa đơn hoặc báo cáo ở cột trái để xem trước bản in trực tiếp và xuất in chuyên nghiệp.");
 
-            Panel scrollHost = new Panel
+            TableLayoutPanel mainSplit = new TableLayoutPanel
             {
                 Dock = DockStyle.Fill,
-                AutoScroll = true,
-                BackColor = UiTheme.Background,
-                Padding = new Padding(0, 6, 4, 12)
-            };
-
-            TableLayoutPanel stack = new TableLayoutPanel
-            {
-                Dock = DockStyle.Top,
-                AutoSize = true,
-                AutoSizeMode = AutoSizeMode.GrowAndShrink,
-                ColumnCount = 1,
-                BackColor = UiTheme.Background,
-                Margin = new Padding(0),
-                Padding = new Padding(0)
-            };
-            stack.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f));
-
-            // 1. Engine Status Card
-            ErpCard statusCard = BuildStatusCard();
-            stack.Controls.Add(statusCard);
-
-            // 2. Card 1: Invoice Report (rptHoaDonNuoc.rpt)
-            FlowLayoutPanel invActions = new FlowLayoutPanel
-            {
-                AutoSize = true,
-                AutoSizeMode = AutoSizeMode.GrowAndShrink,
-                FlowDirection = FlowDirection.LeftToRight,
-                WrapContents = true,
-                BackColor = UiTheme.Surface,
-                Margin = new Padding(0, 8, 0, 0)
-            };
-
-            Label lblPickInv = new Label
-            {
-                Text = "Chọn hóa đơn cần in:",
-                Font = UiTheme.FontBold,
-                ForeColor = UiTheme.TextPrimary,
-                AutoSize = true,
-                UseMnemonic = false,
-                Margin = new Padding(0, 10, 10, 4)
-            };
-            cboInvoice = new ComboBox
-            {
-                DropDownStyle = ComboBoxStyle.DropDownList,
-                Width = 410,
-                Font = UiTheme.FontBody,
-                Margin = new Padding(0, 6, 12, 4)
-            };
-            ErpButton btnPrintInvoice = new ErpButton
-            {
-                Text = "Xem trước & In Hóa đơn",
-                Kind = ErpButtonKind.Primary,
-                Icon = ErpIcon.Printer,
-                Margin = new Padding(0, 2, 10, 4)
-            };
-            btnPrintInvoice.Click += OnPrintInvoiceClick;
-
-            ErpButton btnReloadInv = new ErpButton
-            {
-                Text = "Tải lại DS",
-                Kind = ErpButtonKind.Secondary,
-                Icon = ErpIcon.Refresh,
-                Margin = new Padding(0, 2, 0, 4)
-            };
-            btnReloadInv.Click += delegate { LoadInvoices(); };
-
-            invActions.Controls.AddRange(new Control[] { lblPickInv, cboInvoice, btnPrintInvoice, btnReloadInv });
-
-            ErpCard cardInvoice = BuildReportCard(
-                "1. Mẫu Hóa đơn Tiền nước chính thức",
-                "Nguồn dữ liệu: Bảng kê in hóa đơn chi tiết theo từng bậc thang",
-                "In chi tiết các bậc thang tiêu thụ, tiền nước trước thuế, thuế giá trị gia tăng, phí bảo vệ môi trường và tổng tiền thanh toán.",
-                GetRptFileStatus("rptHoaDonNuoc.rpt"),
-                invActions);
-            stack.Controls.Add(cardInvoice);
-
-            // 3. Card 2: Monthly Revenue Report (rptDoanhThuThang.rpt)
-            FlowLayoutPanel revActions = new FlowLayoutPanel
-            {
-                AutoSize = true,
-                AutoSizeMode = AutoSizeMode.GrowAndShrink,
-                FlowDirection = FlowDirection.LeftToRight,
-                WrapContents = true,
-                BackColor = UiTheme.Surface,
-                Margin = new Padding(0, 8, 0, 0)
-            };
-            ErpButton btnPrintRevenue = new ErpButton
-            {
-                Text = "Xem trước & In BC Doanh thu",
-                Kind = ErpButtonKind.Primary,
-                Icon = ErpIcon.Printer,
-                Margin = new Padding(0, 2, 10, 4)
-            };
-            btnPrintRevenue.Click += delegate
-            {
-                try { CrystalReportService.PreviewRevenueReport(); }
-                catch (Exception ex) { MessageBox.Show("Lỗi mở báo cáo doanh thu: " + ex.Message, "AquaBill", MessageBoxButtons.OK, MessageBoxIcon.Error); }
-            };
-            revActions.Controls.Add(btnPrintRevenue);
-
-            ErpCard cardRevenue = BuildReportCard(
-                "2. Báo cáo Doanh thu & Sản lượng nước theo kỳ",
-                "Nguồn dữ liệu: Tổng hợp doanh thu và sản lượng theo kỳ và nhóm khách hàng",
-                "Tổng hợp số lượng hóa đơn, sản lượng tiêu thụ (m³), tiền nước, thuế giá trị gia tăng, phí bảo vệ môi trường, tổng phải thu, đã thu và còn nợ.",
-                GetRptFileStatus("rptDoanhThuThang.rpt"),
-                revActions);
-            stack.Controls.Add(cardRevenue);
-
-            // 4. Card 3: Debt Aging Report (rptCongNo.rpt)
-            FlowLayoutPanel debtActions = new FlowLayoutPanel
-            {
-                AutoSize = true,
-                AutoSizeMode = AutoSizeMode.GrowAndShrink,
-                FlowDirection = FlowDirection.LeftToRight,
-                WrapContents = true,
-                BackColor = UiTheme.Surface,
-                Margin = new Padding(0, 8, 0, 0)
-            };
-            ErpButton btnPrintDebt = new ErpButton
-            {
-                Text = "Xem trước & In BC Công nợ",
-                Kind = ErpButtonKind.Primary,
-                Icon = ErpIcon.Printer,
-                Margin = new Padding(0, 2, 10, 4)
-            };
-            btnPrintDebt.Click += delegate
-            {
-                try { CrystalReportService.PreviewDebtReport(); }
-                catch (Exception ex) { MessageBox.Show("Lỗi mở báo cáo công nợ: " + ex.Message, "AquaBill", MessageBoxButtons.OK, MessageBoxIcon.Error); }
-            };
-            debtActions.Controls.Add(btnPrintDebt);
-
-            ErpCard cardDebt = BuildReportCard(
-                "3. Báo cáo Công nợ & Tuổi nợ quá hạn",
-                "Nguồn dữ liệu: Tổng hợp hóa đơn còn dư nợ và quá hạn thanh toán",
-                "Liệt kê danh sách hóa đơn còn dư nợ hoặc đã quá hạn thanh toán, kèm số tiền đã trả, số dư còn nợ và số ngày quá hạn để đôn đốc thu hồi.",
-                GetRptFileStatus("rptCongNo.rpt"),
-                debtActions);
-            stack.Controls.Add(cardDebt);
-
-            scrollHost.Controls.Add(stack);
-            Controls.Add(scrollHost);
-            Controls.Add(header);
-        }
-
-        private ErpCard BuildStatusCard()
-        {
-            ErpCard card = new ErpCard
-            {
-                Dock = DockStyle.Top,
-                AutoSize = true,
-                AutoSizeMode = AutoSizeMode.GrowAndShrink,
-                Padding = new Padding(18, 14, 18, 14),
-                Margin = new Padding(0, 0, 0, 12)
-            };
-
-            TableLayoutPanel tbl = new TableLayoutPanel
-            {
-                Dock = DockStyle.Top,
-                AutoSize = true,
-                AutoSizeMode = AutoSizeMode.GrowAndShrink,
                 ColumnCount = 2,
+                RowCount = 1,
+                BackColor = UiTheme.Background,
+                Padding = new Padding(0, 4, 0, 0)
+            };
+            mainSplit.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 368f));
+            mainSplit.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f));
+            mainSplit.RowStyles.Add(new RowStyle(SizeType.Percent, 100f));
+
+            // LEFT PANE: Report Selector & Actions
+            ErpCard leftCard = new ErpCard
+            {
+                Dock = DockStyle.Fill,
+                Margin = new Padding(0, 0, 12, 0),
+                Padding = new Padding(16)
+            };
+
+            FlowLayoutPanel leftStack = new FlowLayoutPanel
+            {
+                Dock = DockStyle.Fill,
+                FlowDirection = FlowDirection.TopDown,
+                WrapContents = false,
+                AutoScroll = true,
                 BackColor = UiTheme.Surface,
                 Margin = new Padding(0)
             };
-            tbl.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f));
-            tbl.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
 
-            Label lblTitle = new Label
+            Label lblLeftHdr = new Label
             {
-                Text = "TRẠNG THÁI CẤU HÌNH HỆ THỐNG IN ẤN BÁO CÁO",
+                Text = "CHỌN MẪU CHỨNG TỪ & BÁO CÁO",
                 Font = UiTheme.FontBold,
                 ForeColor = UiTheme.PrimaryDark,
                 AutoSize = true,
                 UseMnemonic = false,
-                Margin = new Padding(0, 0, 12, 6)
+                Margin = new Padding(0, 0, 0, 10)
             };
+            leftStack.Controls.Add(lblLeftHdr);
 
-            string flag = ConfigurationManager.AppSettings["UseCrystalReports"] ?? "false";
-            bool enabled = string.Equals(flag, "true", StringComparison.OrdinalIgnoreCase);
+            AddOptionCard(leftStack, 0, "1. Hóa đơn Tiền nước sạch", "In chi tiết bậc thang tiêu thụ, VAT và phí BVMT theo từng hóa đơn.");
+            AddOptionCard(leftStack, 1, "2. Báo cáo Doanh thu & Sản lượng", "Tổng hợp doanh thu phải thu, đã thu, còn nợ theo kỳ và nhóm KH.");
+            AddOptionCard(leftStack, 2, "3. Báo cáo Công nợ quá hạn", "Danh sách hóa đơn dư nợ, số tiền đã trả và số ngày quá hạn.");
 
-            Label lblModeBadge = new Label
+            // Invoice selector section (visible only when report 0 selected)
+            invoicePickSection = new Panel
             {
-                Text = enabled ? "Báo cáo mẫu (.rpt)" : "Xem trước tích hợp",
-                Font = UiTheme.FontBold,
-                ForeColor = enabled ? UiTheme.Success : UiTheme.Primary,
-                BackColor = enabled ? Color.FromArgb(236, 253, 245) : Color.FromArgb(239, 246, 255),
-                AutoSize = true,
-                UseMnemonic = false,
-                Padding = new Padding(10, 4, 10, 4),
-                Anchor = AnchorStyles.Right,
-                Margin = new Padding(0, 0, 0, 6)
-            };
-
-            string folder = ConfigurationManager.AppSettings["CrystalReportFolder"] ?? "Reports";
-            string xsdPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Reports", "AquaBillReportDataSet.xsd");
-            string statusDesc = string.Format(
-                "• Chế độ hiện tại: {0}\n• Thư mục mẫu báo cáo: {1}\\  |  Cấu trúc dữ liệu báo cáo: {2}",
-                enabled
-                    ? "Đang bật trình xem báo cáo mở rộng (.rpt)."
-                    : "Đang dùng trình xem trước và in trực tiếp tích hợp trong phần mềm (tự động hỗ trợ mẫu .rpt khi kích hoạt cấu hình).",
-                folder,
-                File.Exists(xsdPath) ? "Đã sẵn sàng" : "Đã định nghĩa sẵn trong hệ thống");
-
-            Label lblDesc = new Label
-            {
-                Text = statusDesc,
-                Font = UiTheme.FontBody,
-                ForeColor = UiTheme.TextSecondary,
-                AutoSize = true,
-                UseMnemonic = false,
-                Margin = new Padding(0)
-            };
-
-            tbl.Controls.Add(lblTitle, 0, 0);
-            tbl.Controls.Add(lblModeBadge, 1, 0);
-            tbl.Controls.Add(lblDesc, 0, 1);
-            tbl.SetColumnSpan(lblDesc, 2);
-
-            card.Controls.Add(tbl);
-            return card;
-        }
-
-        private ErpCard BuildReportCard(string title, string sourceInfo, string desc, string rptStatus, Control actionsPanel)
-        {
-            ErpCard card = new ErpCard
-            {
-                Dock = DockStyle.Top,
-                AutoSize = true,
-                AutoSizeMode = AutoSizeMode.GrowAndShrink,
-                Padding = new Padding(18, 14, 18, 14),
-                Margin = new Padding(0, 0, 0, 12)
-            };
-
-            TableLayoutPanel tbl = new TableLayoutPanel
-            {
-                Dock = DockStyle.Top,
-                AutoSize = true,
-                AutoSizeMode = AutoSizeMode.GrowAndShrink,
-                ColumnCount = 2,
+                Width = 332,
+                Height = 76,
                 BackColor = UiTheme.Surface,
+                Margin = new Padding(0, 6, 0, 8)
+            };
+            Label lblPickInv = new Label
+            {
+                Text = "Chọn hóa đơn cần xem / in:",
+                Font = UiTheme.FontBold,
+                ForeColor = UiTheme.TextPrimary,
+                AutoSize = true,
+                Location = new Point(0, 2),
+                UseMnemonic = false
+            };
+            cboInvoice = new ComboBox();
+            cboInvoice.SelectedIndexChanged += delegate
+            {
+                if (selectedReportIndex == 0) RefreshLivePreview();
+            };
+            ErpCard invComboWrap = UiTheme.CreateComboWrapper(cboInvoice, 330, new Padding(0));
+            invComboWrap.Location = new Point(0, 28);
+            invoicePickSection.Controls.Add(lblPickInv);
+            invoicePickSection.Controls.Add(invComboWrap);
+            leftStack.Controls.Add(invoicePickSection);
+
+            // Action Buttons
+            ErpButton btnPrint = new ErpButton
+            {
+                Text = "In ra máy in",
+                Kind = ErpButtonKind.Primary,
+                Icon = ErpIcon.Printer,
+                AutoFitWidth = false,
+                Width = 330,
+                Height = 38,
+                Margin = new Padding(0, 6, 0, 8)
+            };
+            btnPrint.Click += OnPrintDirectClick;
+
+            ErpButton btnFullPreview = new ErpButton
+            {
+                Text = "Mở xem toàn màn hình",
+                Kind = ErpButtonKind.Secondary,
+                Icon = ErpIcon.Invoice,
+                AutoFitWidth = false,
+                Width = 330,
+                Height = 36,
+                Margin = new Padding(0, 0, 0, 8)
+            };
+            btnFullPreview.Click += OnOpenFullPreviewClick;
+
+            ErpButton btnRefresh = new ErpButton
+            {
+                Text = "Làm mới dữ liệu",
+                Kind = ErpButtonKind.Secondary,
+                Icon = ErpIcon.Refresh,
+                AutoFitWidth = false,
+                Width = 330,
+                Height = 36,
                 Margin = new Padding(0)
             };
-            tbl.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f));
-            tbl.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+            btnRefresh.Click += delegate { LoadInvoices(); };
 
-            Label lblTitle = new Label
+            leftStack.Controls.AddRange(new Control[] { btnPrint, btnFullPreview, btnRefresh });
+            leftCard.Controls.Add(leftStack);
+
+            // RIGHT PANE: Live Embedded PrintPreview
+            ErpCard rightCard = new ErpCard
             {
-                Text = title,
+                Dock = DockStyle.Fill,
+                Margin = new Padding(0),
+                Padding = new Padding(14)
+            };
+
+            Panel previewTopBar = new Panel
+            {
+                Dock = DockStyle.Top,
+                Height = 46,
+                BackColor = UiTheme.Surface,
+                Padding = new Padding(0, 0, 0, 8)
+            };
+            Panel topLine = new Panel { Dock = DockStyle.Bottom, Height = 1, BackColor = UiTheme.Border };
+            previewTopBar.Controls.Add(topLine);
+
+            lblPreviewTitle = new Label
+            {
+                Text = "Xem trước trực tiếp: Hóa đơn Tiền nước sạch",
                 Font = UiTheme.FontSection,
                 ForeColor = UiTheme.TextPrimary,
                 AutoSize = true,
-                UseMnemonic = false,
-                Margin = new Padding(0, 0, 12, 4)
+                Location = new Point(2, 8),
+                UseMnemonic = false
             };
 
-            bool hasRpt = rptStatus.StartsWith("Đã có");
-            Label lblBadge = new Label
+            FlowLayoutPanel zoomBar = new FlowLayoutPanel
             {
-                Text = rptStatus,
-                Font = UiTheme.FontSubtitle,
-                ForeColor = hasRpt ? UiTheme.Success : UiTheme.Warning,
-                BackColor = hasRpt ? Color.FromArgb(236, 253, 245) : Color.FromArgb(255, 247, 237),
+                Dock = DockStyle.Right,
                 AutoSize = true,
-                UseMnemonic = false,
-                Padding = new Padding(10, 3, 10, 3),
-                Anchor = AnchorStyles.Right,
-                Margin = new Padding(0, 0, 0, 4)
+                AutoSizeMode = AutoSizeMode.GrowAndShrink,
+                FlowDirection = FlowDirection.LeftToRight,
+                WrapContents = false,
+                BackColor = UiTheme.Surface,
+                Margin = new Padding(0)
             };
-
-            Label lblSource = new Label
+            Label lZoom = new Label
             {
-                Text = sourceInfo,
-                Font = UiTheme.FontSubtitle,
-                ForeColor = UiTheme.Primary,
-                AutoSize = true,
-                UseMnemonic = false,
-                Margin = new Padding(0, 0, 0, 4)
-            };
-
-            Label lblDesc = new Label
-            {
-                Text = desc,
-                Font = UiTheme.FontBody,
+                Text = "Thu phóng:",
+                Font = UiTheme.FontBold,
                 ForeColor = UiTheme.TextSecondary,
                 AutoSize = true,
-                UseMnemonic = false,
-                Margin = new Padding(0, 0, 0, 4)
+                Margin = new Padding(0, 9, 8, 0)
+            };
+            cboZoom = new ComboBox();
+            cboZoom.Items.AddRange(new object[] {
+                new UiTheme.UiOption("auto", "Tự động vừa trang"),
+                new UiTheme.UiOption("0.75", "75%"),
+                new UiTheme.UiOption("1.0", "100%"),
+                new UiTheme.UiOption("1.25", "125%")
+            });
+            cboZoom.SelectedIndex = 0;
+            cboZoom.SelectedIndexChanged += delegate { ApplyZoom(); };
+            ErpCard zoomWrap = UiTheme.CreateComboWrapper(cboZoom, 165, new Padding(0));
+
+            zoomBar.Controls.Add(lZoom);
+            zoomBar.Controls.Add(zoomWrap);
+            previewTopBar.Controls.Add(lblPreviewTitle);
+            previewTopBar.Controls.Add(zoomBar);
+
+            Panel previewSurface = new Panel
+            {
+                Dock = DockStyle.Fill,
+                BackColor = Color.FromArgb(241, 245, 249),
+                Padding = new Padding(8)
             };
 
-            tbl.Controls.Add(lblTitle, 0, 0);
-            tbl.Controls.Add(lblBadge, 1, 0);
-            tbl.Controls.Add(lblSource, 0, 1);
-            tbl.SetColumnSpan(lblSource, 2);
-            tbl.Controls.Add(lblDesc, 0, 2);
-            tbl.SetColumnSpan(lblDesc, 2);
-            tbl.Controls.Add(actionsPanel, 0, 3);
-            tbl.SetColumnSpan(actionsPanel, 2);
+            previewControl = new PrintPreviewControl
+            {
+                Dock = DockStyle.Fill,
+                BackColor = Color.FromArgb(241, 245, 249),
+                UseAntiAlias = true,
+                AutoZoom = true
+            };
+            previewSurface.Controls.Add(previewControl);
 
-            card.Controls.Add(tbl);
-            return card;
+            rightCard.Controls.Add(previewSurface);
+            rightCard.Controls.Add(previewTopBar);
+
+            mainSplit.Controls.Add(leftCard, 0, 0);
+            mainSplit.Controls.Add(rightCard, 1, 0);
+
+            Controls.Add(mainSplit);
+            Controls.Add(header);
+
+            UpdateOptionCardStyles();
         }
 
-        private string GetRptFileStatus(string rptFileName)
+        private void AddOptionCard(FlowLayoutPanel stack, int index, string title, string desc)
         {
-            string folder = ConfigurationManager.AppSettings["CrystalReportFolder"] ?? "Reports";
-            string rptPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, folder, rptFileName);
-            return File.Exists(rptPath)
-                ? "Đã có tệp mẫu (.rpt)"
-                : "Xem trước tích hợp";
+            Panel p = new Panel
+            {
+                Width = 330,
+                Height = 76,
+                Margin = new Padding(0, 0, 0, 8),
+                Cursor = Cursors.Hand,
+                BackColor = UiTheme.Background
+            };
+
+            p.Paint += delegate(object s, PaintEventArgs e)
+            {
+                bool active = (selectedReportIndex == index);
+                Color bg = active ? Color.FromArgb(240, 253, 250) : Color.FromArgb(248, 250, 252);
+                Color bd = active ? UiTheme.Primary : UiTheme.Border;
+                using (SolidBrush br = new SolidBrush(bg))
+                {
+                    e.Graphics.FillRectangle(br, p.ClientRectangle);
+                }
+                using (Pen pen = new Pen(bd, active ? 1.5f : 1f))
+                {
+                    e.Graphics.DrawRectangle(pen, 0, 0, p.Width - 1, p.Height - 1);
+                }
+                if (active)
+                {
+                    using (SolidBrush bar = new SolidBrush(UiTheme.Primary))
+                    {
+                        e.Graphics.FillRectangle(bar, 0, 0, 5, p.Height);
+                    }
+                }
+            };
+
+            Label lTitle = new Label
+            {
+                Text = title,
+                Font = UiTheme.FontBold,
+                ForeColor = UiTheme.TextPrimary,
+                Location = new Point(14, 10),
+                Size = new Size(306, 22),
+                UseMnemonic = false,
+                Cursor = Cursors.Hand
+            };
+            Label lDesc = new Label
+            {
+                Text = desc,
+                Font = new Font("Segoe UI", 8.5f),
+                ForeColor = UiTheme.TextSecondary,
+                Location = new Point(14, 34),
+                Size = new Size(306, 36),
+                UseMnemonic = false,
+                Cursor = Cursors.Hand
+            };
+
+            EventHandler pick = delegate
+            {
+                selectedReportIndex = index;
+                UpdateOptionCardStyles();
+                RefreshLivePreview();
+            };
+            p.Click += pick;
+            lTitle.Click += pick;
+            lDesc.Click += pick;
+
+            p.Controls.Add(lTitle);
+            p.Controls.Add(lDesc);
+            optionCards.Add(p);
+            stack.Controls.Add(p);
+        }
+
+        private void UpdateOptionCardStyles()
+        {
+            foreach (Panel p in optionCards)
+            {
+                p.Invalidate();
+            }
+            if (invoicePickSection != null)
+            {
+                invoicePickSection.Visible = (selectedReportIndex == 0);
+            }
+            if (lblPreviewTitle != null)
+            {
+                if (selectedReportIndex == 0) lblPreviewTitle.Text = "Xem trước trực tiếp: Hóa đơn Tiền nước sạch";
+                else if (selectedReportIndex == 1) lblPreviewTitle.Text = "Xem trước trực tiếp: Báo cáo Doanh thu & Sản lượng";
+                else lblPreviewTitle.Text = "Xem trước trực tiếp: Báo cáo Công nợ quá hạn";
+            }
         }
 
         private class InvoiceOption
@@ -367,37 +349,139 @@ namespace AquaBill.WinForms.Forms
                         cboInvoice.Items.Add(new InvoiceOption
                         {
                             Id = inv.Id,
-                            Label = string.Format("{0}  –  {1}  (Kỳ {2} | {3:N0} đ | {4})",
-                                inv.InvoiceCode, inv.CustomerName, inv.Period, inv.TotalAmount, UiTheme.TranslateInvoiceStatus(inv.Status))
+                            Label = string.Format("{0} – {1} ({2} | {3:N0}đ)",
+                                inv.InvoiceCode, inv.CustomerName, inv.Period, inv.TotalAmount)
                         });
                     }
                     if (cboInvoice.Items.Count > 0)
                     {
                         cboInvoice.SelectedIndex = 0;
                     }
+                    RefreshLivePreview();
                 },
                 delegate(Exception ex)
                 {
-                    MessageBox.Show("Lỗi tải danh sách hóa đơn in: " + ex.Message, "AquaBill", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                    MessageBox.Show("Lỗi tải dữ liệu in ấn: " + ex.Message, "AquaBill", MessageBoxButtons.OK, MessageBoxIcon.Error);
                 });
         }
 
-        private void OnPrintInvoiceClick(object sender, EventArgs e)
+        private PrintDocument BuildActiveDocument()
         {
-            InvoiceOption opt = cboInvoice.SelectedItem as InvoiceOption;
-            if (opt == null)
+            if (selectedReportIndex == 0)
             {
-                MessageBox.Show("Vui lòng chọn một hóa đơn để xem trước / in.", "AquaBill", MessageBoxButtons.OK, MessageBoxIcon.Information);
-                return;
+                InvoiceOption opt = cboInvoice.SelectedItem as InvoiceOption;
+                if (opt == null) return null;
+                return CrystalReportService.CreateInvoicePrintDocument(opt.Id);
             }
+            if (selectedReportIndex == 1)
+            {
+                return CrystalReportService.CreateRevenuePrintDocument();
+            }
+            return CrystalReportService.CreateDebtPrintDocument();
+        }
+
+        private void RefreshLivePreview()
+        {
             try
             {
-                CrystalReportService.PreviewInvoice(opt.Id);
+                PrintDocument nextDoc = BuildActiveDocument();
+                if (currentDoc != null)
+                {
+                    currentDoc.Dispose();
+                    currentDoc = null;
+                }
+                currentDoc = nextDoc;
+                previewControl.Document = currentDoc;
+                ApplyZoom();
             }
             catch (Exception ex)
             {
-                MessageBox.Show("Lỗi mở bản in hóa đơn: " + ex.Message, "AquaBill", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                MessageBox.Show("Không thể tạo bản xem trước: " + ex.Message, "AquaBill", MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
+        }
+
+        private void ApplyZoom()
+        {
+            if (previewControl == null || cboZoom == null) return;
+            string z = UiTheme.GetOptionValue(cboZoom, "auto");
+            if (z == "auto")
+            {
+                previewControl.AutoZoom = true;
+            }
+            else
+            {
+                double val;
+                if (double.TryParse(z, System.Globalization.NumberStyles.Any, System.Globalization.CultureInfo.InvariantCulture, out val))
+                {
+                    previewControl.AutoZoom = false;
+                    previewControl.Zoom = val;
+                }
+            }
+        }
+
+        private void OnPrintDirectClick(object sender, EventArgs e)
+        {
+            try
+            {
+                using (PrintDocument doc = BuildActiveDocument())
+                {
+                    if (doc == null)
+                    {
+                        MessageBox.Show("Chưa có dữ liệu chứng từ để in.", "AquaBill", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                        return;
+                    }
+                    using (PrintDialog pd = new PrintDialog { Document = doc, UseEXDialog = true })
+                    {
+                        if (pd.ShowDialog() == DialogResult.OK)
+                        {
+                            doc.Print();
+                        }
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show("Lỗi khi in: " + ex.Message, "AquaBill", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
+        }
+
+        private void OnOpenFullPreviewClick(object sender, EventArgs e)
+        {
+            try
+            {
+                if (selectedReportIndex == 0)
+                {
+                    InvoiceOption opt = cboInvoice.SelectedItem as InvoiceOption;
+                    if (opt == null)
+                    {
+                        MessageBox.Show("Vui lòng chọn một hóa đơn để xem trước.", "AquaBill", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                        return;
+                    }
+                    CrystalReportService.PreviewInvoice(opt.Id);
+                }
+                else if (selectedReportIndex == 1)
+                {
+                    CrystalReportService.PreviewRevenueReport();
+                }
+                else
+                {
+                    CrystalReportService.PreviewDebtReport();
+                }
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show("Lỗi mở bản in: " + ex.Message, "AquaBill", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
+        }
+
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing && currentDoc != null)
+            {
+                currentDoc.Dispose();
+                currentDoc = null;
+            }
+            base.Dispose(disposing);
         }
     }
 }

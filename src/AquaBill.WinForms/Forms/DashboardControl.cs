@@ -90,18 +90,12 @@ namespace AquaBill.WinForms.Forms
             };
             btnRefresh.Click += delegate { LoadDashboardData(); };
 
-            cboPeriod = new ComboBox
-            {
-                DropDownStyle = ComboBoxStyle.DropDownList,
-                Width = 152,
-                Font = UiTheme.FontBody
-            };
-            int cboTopPad = Math.Max(0, (btnRefresh.Height - cboPeriod.Height) / 2);
-            cboPeriod.Margin = new Padding(4, cboTopPad, 0, 0);
+            cboPeriod = new ComboBox();
             cboPeriod.SelectedIndexChanged += delegate
             {
                 if (!isInitializing) LoadDashboardData();
             };
+            ErpCard periodWrap = UiTheme.CreateComboWrapper(cboPeriod, 160, new Padding(4, 0, 0, 0));
 
             Label lblPeriod = new Label
             {
@@ -113,7 +107,7 @@ namespace AquaBill.WinForms.Forms
             };
 
             rightActions.Controls.Add(btnRefresh);
-            rightActions.Controls.Add(cboPeriod);
+            rightActions.Controls.Add(periodWrap);
             rightActions.Controls.Add(lblPeriod);
             topWrap.Controls.Add(header);
             topWrap.Controls.Add(rightActions);

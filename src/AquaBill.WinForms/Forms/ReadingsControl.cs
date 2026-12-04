@@ -40,10 +40,11 @@ namespace AquaBill.WinForms.Forms
             txtSearch.TextChanged += delegate { BindGrid(); };
             ErpCard searchWrap = UiTheme.CreateInputWrapper(txtSearch, 210, new Padding(0, 2, 8, 2));
 
-            cboInvoiceFilter = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 132, Font = UiTheme.FontBody, Margin = new Padding(0, 7, 8, 2) };
+            cboInvoiceFilter = new ComboBox();
             cboInvoiceFilter.Items.AddRange(new object[] { "Mọi trạng thái", "Chờ lập HĐ", "Đã lập HĐ" });
             cboInvoiceFilter.SelectedIndex = 0;
             cboInvoiceFilter.SelectedIndexChanged += delegate { BindGrid(); };
+            ErpCard filterWrap = UiTheme.CreateComboWrapper(cboInvoiceFilter, 152, new Padding(0, 2, 8, 2));
 
             ErpButton btnAdd = new ErpButton { Text = "Ghi chỉ số", Kind = ErpButtonKind.Primary, Icon = ErpIcon.Plus, Width = 116, Margin = new Padding(0, 2, 8, 2) };
             btnAdd.Enabled = AuthService.HasRole("admin", "reader");
@@ -63,7 +64,7 @@ namespace AquaBill.WinForms.Forms
             ErpButton btnRefresh = new ErpButton { Text = "Làm mới", Kind = ErpButtonKind.Secondary, Icon = ErpIcon.Refresh, Width = 102, Margin = new Padding(0, 2, 4, 2) };
             btnRefresh.Click += delegate { LoadData(); };
 
-            flow.Controls.AddRange(new Control[] { searchWrap, cboInvoiceFilter, btnAdd, btnDelete, btnImport, btnExport, btnRefresh });
+            flow.Controls.AddRange(new Control[] { searchWrap, filterWrap, btnAdd, btnDelete, btnImport, btnExport, btnRefresh });
 
             grid = new DataGridView();
             UiTheme.StyleGrid(grid);

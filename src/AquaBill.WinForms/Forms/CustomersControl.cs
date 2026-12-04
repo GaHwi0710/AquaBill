@@ -40,7 +40,7 @@ namespace AquaBill.WinForms.Forms
             txtSearch.TextChanged += delegate { BindGrid(); };
             ErpCard searchWrap = UiTheme.CreateInputWrapper(txtSearch, 210, new Padding(0, 2, 8, 2));
 
-            cboStatus = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 148, Font = UiTheme.FontBody, Margin = new Padding(0, 7, 8, 2) };
+            cboStatus = new ComboBox();
             cboStatus.Items.AddRange(new object[] {
                 new UiTheme.UiOption("all", "Tất cả trạng thái"),
                 new UiTheme.UiOption("active", "Đang hoạt động"),
@@ -48,6 +48,7 @@ namespace AquaBill.WinForms.Forms
             });
             cboStatus.SelectedIndex = 0;
             cboStatus.SelectedIndexChanged += delegate { BindGrid(); };
+            ErpCard statusWrap = UiTheme.CreateComboWrapper(cboStatus, 162, new Padding(0, 2, 8, 2));
 
             ErpButton btnAdd = new ErpButton { Text = "Thêm mới", Kind = ErpButtonKind.Primary, Icon = ErpIcon.Plus, Width = 108, Margin = new Padding(0, 2, 8, 2) };
             btnAdd.Enabled = AuthService.HasRole("admin", "staff");
@@ -75,7 +76,7 @@ namespace AquaBill.WinForms.Forms
             ErpButton btnRefresh = new ErpButton { Text = "Làm mới", Kind = ErpButtonKind.Secondary, Icon = ErpIcon.Refresh, Width = 100, Margin = new Padding(0, 2, 4, 2) };
             btnRefresh.Click += delegate { LoadData(); };
 
-            flow.Controls.AddRange(new Control[] { searchWrap, cboStatus, btnAdd, btnEdit, btnToggle, btnImport, btnExport, btnRefresh });
+            flow.Controls.AddRange(new Control[] { searchWrap, statusWrap, btnAdd, btnEdit, btnToggle, btnImport, btnExport, btnRefresh });
 
             grid = new DataGridView();
             UiTheme.StyleGrid(grid);

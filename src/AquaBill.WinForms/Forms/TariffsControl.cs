@@ -37,12 +37,14 @@ namespace AquaBill.WinForms.Forms
             FlowLayoutPanel simFlow = UiTheme.CreateToolbarFlow(simCard);
 
             Label lSim = new Label { Text = "Mô phỏng tính tiền (m³):", AutoSize = true, Font = UiTheme.FontBold, ForeColor = UiTheme.TextPrimary, Margin = new Padding(2, 10, 8, 2) };
-            cboSimType = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 175, Font = UiTheme.FontBody, Margin = new Padding(0, 7, 8, 2) };
-            numSimUsage = new NumericUpDown { Width = 90, Maximum = 9999, Value = 25, Font = UiTheme.FontBody, Margin = new Padding(0, 7, 8, 2) };
+            cboSimType = new ComboBox();
+            ErpCard simTypeWrap = UiTheme.CreateComboWrapper(cboSimType, 188, new Padding(0, 2, 8, 2));
+            numSimUsage = new NumericUpDown { Maximum = 9999, Value = 25 };
+            ErpCard simNumWrap = UiTheme.CreateNumericWrapper(numSimUsage, 96, new Padding(0, 2, 8, 2));
             ErpButton btnSim = new ErpButton { Text = "Tính thử", Kind = ErpButtonKind.Primary, Width = 96, Height = 36, Margin = new Padding(0, 2, 12, 2) };
             btnSim.Click += OnSimulateClick;
             lblSimResult = new Label { AutoSize = true, Font = UiTheme.FontBold, ForeColor = UiTheme.Primary, Margin = new Padding(0, 10, 4, 2) };
-            simFlow.Controls.AddRange(new Control[] { lSim, cboSimType, numSimUsage, btnSim, lblSimResult });
+            simFlow.Controls.AddRange(new Control[] { lSim, simTypeWrap, simNumWrap, btnSim, lblSimResult });
 
             ErpCard toolbar = new ErpCard { Dock = DockStyle.Top };
             Panel spacer2 = new Panel { Dock = DockStyle.Top, Height = 10, BackColor = UiTheme.Background };
