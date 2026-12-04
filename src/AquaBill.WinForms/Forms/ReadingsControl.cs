@@ -127,7 +127,7 @@ namespace AquaBill.WinForms.Forms
 
             foreach (MeterReading r in filtered)
             {
-                grid.Rows.Add(r.Id, r.Period, r.MeterCode, r.CustomerName, r.PreviousReading, r.CurrentReading, r.Consumption, r.ReadingType, r.Invoiced ? "Đã lập HĐ" : "Chờ lập HĐ");
+                grid.Rows.Add(r.Id, r.Period, r.MeterCode, r.CustomerName, r.PreviousReading, r.CurrentReading, r.Consumption, UiTheme.TranslateReadingType(r.ReadingType), r.Invoiced ? "Đã lập HĐ" : "Chờ lập HĐ");
             }
         }
 
@@ -162,7 +162,7 @@ namespace AquaBill.WinForms.Forms
 
             if (meters.Count == 0)
             {
-                MessageBox.Show("Hiện chưa có đồng hồ nước nào đang hoạt động (active) để ghi chỉ số.", "AquaBill", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                MessageBox.Show("Hiện chưa có đồng hồ nước nào đang hoạt động để ghi chỉ số.", "AquaBill", MessageBoxButtons.OK, MessageBoxIcon.Information);
                 return;
             }
 
@@ -189,7 +189,12 @@ namespace AquaBill.WinForms.Forms
 
                 Label l5 = new Label { Text = "Loại ghi chỉ số", Location = new Point(20, 184), AutoSize = true, Font = UiTheme.FontBold };
                 ComboBox cboType = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Location = new Point(190, 180), Width = 260 };
-                cboType.Items.AddRange(new object[] { "normal", "rollover", "replacement", "broken_estimate" });
+                cboType.Items.AddRange(new object[] {
+                    new UiTheme.UiOption("normal", "Ghi bình thường"),
+                    new UiTheme.UiOption("rollover", "Quay vòng đồng hồ"),
+                    new UiTheme.UiOption("replacement", "Thay thế đồng hồ"),
+                    new UiTheme.UiOption("broken_estimate", "Ước tính khi hỏng")
+                });
                 cboType.SelectedIndex = 0;
 
                 Label l6 = new Label { Text = "Ngưỡng quay vòng", Location = new Point(20, 224), AutoSize = true, Font = UiTheme.FontBold };
@@ -213,7 +218,7 @@ namespace AquaBill.WinForms.Forms
                     }
                     try
                     {
-                        string rType = Convert.ToString(cboType.SelectedItem);
+                        string rType = UiTheme.GetOptionValue(cboType, "normal");
                         decimal? maxScale = rType == "rollover" ? (decimal?)numMax.Value : null;
                         int? uid = AuthService.CurrentUser != null ? (int?)AuthService.CurrentUser.Id : null;
                         AppRepositories.RecordReading(cboPeriod.Text, Convert.ToInt32(cboMeter.SelectedValue),
@@ -315,7 +320,7 @@ namespace AquaBill.WinForms.Forms
 
             using (Form dlg = new Form())
             {
-                dlg.Text = "Xem trước dữ liệu Import Chỉ số nước từ Excel";
+                dlg.Text = "Xem trước dữ liệu nhập Chỉ số nước từ tệp Excel";
                 dlg.Width = 900;
                 dlg.Height = 520;
                 UiTheme.StyleModalDialog(dlg);
@@ -403,7 +408,7 @@ namespace AquaBill.WinForms.Forms
                         delegate(Exception ex)
                         {
                             btnConfirm.Enabled = true;
-                            MessageBox.Show("Import thất bại (đã hoàn tác dữ liệu): " + ex.Message, "Lỗi Import", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                            MessageBox.Show("Nhập dữ liệu thất bại (đã hoàn tác): " + ex.Message, "Lỗi nhập dữ liệu", MessageBoxButtons.OK, MessageBoxIcon.Error);
                         });
                 };
 

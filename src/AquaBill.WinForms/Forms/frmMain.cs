@@ -29,7 +29,7 @@ namespace AquaBill.WinForms.Forms
         {
             Name = "frmMain";
             AutoScaleMode = AutoScaleMode.None;
-            Text = "AquaBill ERP – Quản lý & Tính tiền Nước Sạch (.NET Framework 4.8 + SQL Server 2022)";
+            Text = "AquaBill – Phần mềm Quản lý & Tính tiền Nước Sạch";
             WindowState = FormWindowState.Maximized;
             MinimumSize = new Size(1180, 720);
             BackColor = UiTheme.Background;
@@ -97,7 +97,7 @@ namespace AquaBill.WinForms.Forms
             ToolStripMenuItem mnuManage = new ToolStripMenuItem("Quản lý");
             if (AuthService.HasRole("admin", "manager"))
             {
-                ToolStripMenuItem mnuDash = new ToolStripMenuItem("Dashboard");
+                ToolStripMenuItem mnuDash = new ToolStripMenuItem("Tổng quan hệ thống");
                 mnuDash.Click += delegate { NavigateTo("dashboard", delegate { return new DashboardControl(); }); };
                 mnuManage.DropDownItems.Add(mnuDash);
             }
@@ -137,15 +137,15 @@ namespace AquaBill.WinForms.Forms
             {
                 ToolStripMenuItem mnuRepStats = new ToolStripMenuItem("Thống kê doanh thu");
                 mnuRepStats.Click += delegate { NavigateTo("reports", delegate { return new ReportsControl(); }); };
-                ToolStripMenuItem mnuCrystalCenter = new ToolStripMenuItem("Trung tâm Crystal Reports 2022");
+                ToolStripMenuItem mnuCrystalCenter = new ToolStripMenuItem("Trung tâm Báo cáo & In ấn");
                 mnuCrystalCenter.Click += delegate { NavigateTo("crystal", delegate { return new CrystalReportsControl(); }); };
-                ToolStripMenuItem mnuCrystalRev = new ToolStripMenuItem("In nhanh BC doanh thu (Crystal Reports)");
+                ToolStripMenuItem mnuCrystalRev = new ToolStripMenuItem("In nhanh báo cáo doanh thu");
                 mnuCrystalRev.Click += delegate
                 {
                     try { CrystalReportService.PreviewRevenueReport(); }
                     catch (Exception ex) { MessageBox.Show(ex.Message, "Lỗi báo cáo"); }
                 };
-                ToolStripMenuItem mnuCrystalDebt = new ToolStripMenuItem("In nhanh BC công nợ (Crystal Reports)");
+                ToolStripMenuItem mnuCrystalDebt = new ToolStripMenuItem("In nhanh báo cáo công nợ");
                 mnuCrystalDebt.Click += delegate
                 {
                     try { CrystalReportService.PreviewDebtReport(); }
@@ -157,7 +157,7 @@ namespace AquaBill.WinForms.Forms
             ToolStripMenuItem mnuHelp = new ToolStripMenuItem("Trợ giúp");
             ToolStripMenuItem mnuGuide = new ToolStripMenuItem("Hướng dẫn quy trình");
             mnuGuide.Click += OnHelpGuideClick;
-            ToolStripMenuItem mnuAbout = new ToolStripMenuItem("Giới thiệu AquaBill ERP");
+            ToolStripMenuItem mnuAbout = new ToolStripMenuItem("Giới thiệu phần mềm AquaBill");
             mnuAbout.Click += OnAboutClick;
             mnuHelp.DropDownItems.AddRange(new ToolStripItem[] { mnuGuide, mnuAbout });
 
@@ -211,7 +211,7 @@ namespace AquaBill.WinForms.Forms
             };
             Label lblAppSub = new Label
             {
-                Text = "SQL Server 2022  •  .NET 4.8",
+                Text = "Quản lý Nước sạch  •  Việt Nam",
                 Font = new Font("Segoe UI", 8.2f),
                 ForeColor = UiTheme.Primary,
                 Location = new Point(99, lblAppTitle.Top + lblAppTitle.PreferredHeight + 1),
@@ -322,7 +322,7 @@ namespace AquaBill.WinForms.Forms
             if (AuthService.HasRole("admin", "manager"))
             {
                 AddGroupHeader("TỔNG QUAN");
-                AddSidebarItem("dashboard", "Dashboard", ErpIcon.Dashboard, delegate { return new DashboardControl(); });
+                AddSidebarItem("dashboard", "Tổng quan hệ thống", ErpIcon.Dashboard, delegate { return new DashboardControl(); });
             }
 
             if (AuthService.HasRole("admin", "manager", "staff"))
@@ -353,7 +353,7 @@ namespace AquaBill.WinForms.Forms
             {
                 AddGroupHeader("BÁO CÁO");
                 AddSidebarItem("reports", "Thống kê doanh thu", ErpIcon.BarChart, delegate { return new ReportsControl(); });
-                AddSidebarItem("crystal", "Báo cáo Crystal Reports", ErpIcon.Printer, delegate { return new CrystalReportsControl(); });
+                AddSidebarItem("crystal", "Báo cáo & In ấn", ErpIcon.Printer, delegate { return new CrystalReportsControl(); });
             }
 
             if (AuthService.HasRole("admin"))
@@ -476,7 +476,7 @@ namespace AquaBill.WinForms.Forms
             UserInfo u = AuthService.CurrentUser;
             if (u == null) return;
             MessageBox.Show(
-                string.Format("Tên đăng nhập: {0}\nHọ và tên: {1}\nEmail: {2}\nVai trò: {3}",
+                string.Format("Tên đăng nhập: {0}\nHọ và tên: {1}\nThư điện tử: {2}\nVai trò: {3}",
                     u.Username, u.FullName, string.IsNullOrEmpty(u.Email) ? "(chưa cập nhật)" : u.Email, u.RoleLabel),
                 "Thông tin tài khoản",
                 MessageBoxButtons.OK,
@@ -486,12 +486,12 @@ namespace AquaBill.WinForms.Forms
         private void OnHelpGuideClick(object sender, EventArgs e)
         {
             MessageBox.Show(
-                "QUY TRÌNH NGHIỆP VỤ AQUABILL ERP:\n\n" +
+                "QUY TRÌNH NGHIỆP VỤ AQUABILL:\n\n" +
                 "1. Quản lý -> Khách hàng, Đồng hồ nước, Nhóm khách hàng.\n" +
                 "2. Nghiệp vụ -> Ghi chỉ số nước theo kỳ.\n" +
                 "3. Nghiệp vụ -> Biểu giá bậc thang & Lập hóa đơn.\n" +
                 "4. Nghiệp vụ -> Thanh toán & Theo dõi công nợ quá hạn.\n" +
-                "5. Báo cáo -> Thống kê doanh thu & In Crystal Reports 2022.",
+                "5. Báo cáo -> Thống kê doanh thu & Trung tâm Báo cáo – In ấn.",
                 "Hướng dẫn sử dụng",
                 MessageBoxButtons.OK,
                 MessageBoxIcon.Information);
@@ -500,11 +500,11 @@ namespace AquaBill.WinForms.Forms
         private void OnAboutClick(object sender, EventArgs e)
         {
             MessageBox.Show(
-                "AquaBill ERP – Water Billing & Management System\n" +
-                "Nền tảng: C# Windows Forms (.NET Framework 4.8)\n" +
-                "CSDL: Microsoft SQL Server 2022 Express\n" +
-                "Báo cáo: Crystal Reports 2022 Adapter",
-                "Giới thiệu AquaBill ERP",
+                "AquaBill – Phần mềm Quản lý & Tính tiền Nước Sạch\n" +
+                "Nền tảng: Ứng dụng máy tính Windows (.NET Framework 4.8)\n" +
+                "Cơ sở dữ liệu: Microsoft SQL Server 2022 Express\n" +
+                "Báo cáo: Hỗ trợ mẫu in Crystal Reports & Xem trước tích hợp",
+                "Giới thiệu phần mềm AquaBill",
                 MessageBoxButtons.OK,
                 MessageBoxIcon.Information);
         }

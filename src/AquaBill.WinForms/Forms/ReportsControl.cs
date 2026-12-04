@@ -52,10 +52,10 @@ namespace AquaBill.WinForms.Forms
             cboGroup = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 180, Font = UiTheme.FontBody, Margin = new Padding(0, 7, 12, 2) };
             cboGroup.SelectedIndexChanged += delegate { if (!isInitializing) ApplyFilters(); };
 
-            ErpButton btnExportExcel = new ErpButton { Text = "Xuất Excel (.xlsx)", Kind = ErpButtonKind.Primary, Icon = ErpIcon.BarChart, Width = 156, Margin = new Padding(0, 2, 8, 2) };
+            ErpButton btnExportExcel = new ErpButton { Text = "Xuất tệp Excel (.xlsx)", Kind = ErpButtonKind.Primary, Icon = ErpIcon.BarChart, Width = 172, Margin = new Padding(0, 2, 8, 2) };
             btnExportExcel.Click += OnExportExcelClick;
 
-            ErpButton btnExportCsv = new ErpButton { Text = "Xuất CSV", Kind = ErpButtonKind.Secondary, Icon = ErpIcon.Invoice, Width = 104, Margin = new Padding(0, 2, 8, 2) };
+            ErpButton btnExportCsv = new ErpButton { Text = "Xuất tệp CSV", Kind = ErpButtonKind.Secondary, Icon = ErpIcon.Invoice, Width = 122, Margin = new Padding(0, 2, 8, 2) };
             btnExportCsv.Click += OnExportCsvClick;
 
             ErpButton btnRefresh = new ErpButton { Text = "Làm mới", Kind = ErpButtonKind.Secondary, Icon = ErpIcon.Refresh, Width = 104, Margin = new Padding(0, 2, 4, 2) };

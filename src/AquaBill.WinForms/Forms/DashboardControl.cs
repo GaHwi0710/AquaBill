@@ -507,7 +507,7 @@ namespace AquaBill.WinForms.Forms
             recentInvoicesGrid.Columns["Total"].DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleRight;
             foreach (Invoice i in b.Invoices.Take(8))
             {
-                recentInvoicesGrid.Rows.Add(i.InvoiceCode, i.CustomerName, i.Period, string.Format("{0:N0}", i.TotalAmount), i.Status);
+                recentInvoicesGrid.Rows.Add(i.InvoiceCode, i.CustomerName, i.Period, string.Format("{0:N0}", i.TotalAmount), UiTheme.TranslateInvoiceStatus(i.Status));
             }
 
             overdueGrid.Rows.Clear();
@@ -544,7 +544,7 @@ namespace AquaBill.WinForms.Forms
             recentPaymentsGrid.Columns["Amt"].DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleRight;
             foreach (Payment p in b.Payments.Take(8))
             {
-                recentPaymentsGrid.Rows.Add(p.TransactionCode, p.InvoiceCode, p.CustomerName, string.Format("{0:N0}", p.Amount), p.PaymentMethod);
+                recentPaymentsGrid.Rows.Add(p.TransactionCode, p.InvoiceCode, p.CustomerName, string.Format("{0:N0}", p.Amount), UiTheme.TranslatePaymentMethod(p.PaymentMethod));
             }
 
             currentActivities = b.Activities ?? new List<ActivityLog>();

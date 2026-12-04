@@ -120,7 +120,7 @@ namespace AquaBill.WinForms.Forms
                         string tierDesc = string.Join(" | ", t.Tiers.Select(x =>
                             string.Format("B{0}: {1}-{2}m³={3:N0}đ", x.TierOrder, x.MinUsage, x.MaxUsage.HasValue ? x.MaxUsage.Value.ToString() : "∞", x.UnitPrice)));
                         grid.Rows.Add(t.Id, t.TariffCode, t.TariffName, t.CustomerTypeName, tierDesc,
-                            string.Format("{0:0.##}% / {1:0.##}%", t.TaxRate * 100m, t.EnvFeeRate * 100m), t.Status);
+                            string.Format("{0:0.##}% / {1:0.##}%", t.TaxRate * 100m, t.EnvFeeRate * 100m), UiTheme.TranslateTariffStatus(t.Status));
                     }
                 },
                 delegate(Exception ex)
@@ -158,7 +158,7 @@ namespace AquaBill.WinForms.Forms
             {
                 string next = t.Status == "active" ? "inactive" : "active";
                 AppRepositories.ToggleTariffStatus(id, next);
-                MessageBox.Show("Đã chuyển biểu giá " + t.TariffCode + " sang trạng thái " + next + ".", "AquaBill", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                MessageBox.Show("Đã chuyển biểu giá " + t.TariffCode + " sang trạng thái: " + UiTheme.TranslateTariffStatus(next) + ".", "AquaBill", MessageBoxButtons.OK, MessageBoxIcon.Information);
                 LoadData();
             }
             catch (Exception ex) { MessageBox.Show("Lỗi cập nhật biểu giá: " + ex.Message, "AquaBill", MessageBoxButtons.OK, MessageBoxIcon.Error); }

@@ -65,7 +65,7 @@ namespace AquaBill.WinForms.Forms
             };
             Label lblSubBrand = new Label
             {
-                Text = "Water Billing & ERP Suite",
+                Text = "Hệ thống Quản lý & Tính tiền Nước Sạch",
                 Font = new Font("Segoe UI", 9.5f),
                 ForeColor = Color.FromArgb(153, 246, 228),
                 Location = new Point(90, 72),
@@ -83,10 +83,10 @@ namespace AquaBill.WinForms.Forms
 
             Label lblBullets = new Label
             {
-                Text = "•  Kiến trúc .NET Framework 4.8 WinForms\n" +
-                       "•  CSDL SQL Server 2022 Express (12 bảng)\n" +
-                       "•  Tích hợp Crystal Reports 2022 Adapter\n" +
-                       "•  Phân quyền 5 vai trò & Transaction an toàn",
+                Text = "•  Ứng dụng máy tính Windows Forms\n" +
+                       "•  Cơ sở dữ liệu SQL Server (12 bảng)\n" +
+                       "•  In hóa đơn & báo cáo thống kê chuyên nghiệp\n" +
+                       "•  Phân quyền 5 vai trò & giao dịch an toàn",
                 Font = new Font("Segoe UI", 9.2f),
                 ForeColor = Color.FromArgb(203, 213, 225),
                 Location = new Point(32, 226),
@@ -264,12 +264,12 @@ namespace AquaBill.WinForms.Forms
             if (DbHelper.TestConnection(out err))
             {
                 lblDbStatus.ForeColor = Color.FromArgb(134, 239, 172);
-                lblDbStatus.Text = "SQL Server 2022 Express: Sẵn sàng (AquaBill)";
+                lblDbStatus.Text = "Cơ sở dữ liệu AquaBill: Sẵn sàng kết nối";
             }
             else
             {
                 lblDbStatus.ForeColor = Color.FromArgb(252, 165, 165);
-                lblDbStatus.Text = "SQL Server lỗi: " + err;
+                lblDbStatus.Text = "Lỗi kết nối cơ sở dữ liệu: " + err;
             }
         }
 

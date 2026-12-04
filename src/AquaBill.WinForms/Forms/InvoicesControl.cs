@@ -31,7 +31,7 @@ namespace AquaBill.WinForms.Forms
             ScreenHeader header = new ScreenHeader(
                 "AquaBill  /  Nghiệp vụ  /  Hóa đơn tiền nước",
                 "Quản lý hóa đơn tiền nước",
-                "Lập hóa đơn từ chỉ số chờ xử lý, phát hành, hủy và in hóa đơn qua Crystal Reports 2022.");
+                "Lập hóa đơn từ chỉ số chờ xử lý, phát hành, duyệt hủy và xem trước / in hóa đơn.");
 
             ErpCard toolbar = new ErpCard { Dock = DockStyle.Top };
             Panel spacer = new Panel { Dock = DockStyle.Top, Height = 10, BackColor = UiTheme.Background };
@@ -42,8 +42,17 @@ namespace AquaBill.WinForms.Forms
             txtSearch.TextChanged += delegate { BindGrid(); };
             ErpCard searchWrap = UiTheme.CreateInputWrapper(txtSearch, 200, new Padding(0, 2, 8, 2));
 
-            cboStatus = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 114, Font = UiTheme.FontBody, Margin = new Padding(0, 7, 8, 2) };
-            cboStatus.Items.AddRange(new object[] { "Tất cả", "draft", "issued", "unpaid", "partial", "paid", "overdue", "cancelled" });
+            cboStatus = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 152, Font = UiTheme.FontBody, Margin = new Padding(0, 7, 8, 2) };
+            cboStatus.Items.AddRange(new object[] {
+                new UiTheme.UiOption("all", "Tất cả trạng thái"),
+                new UiTheme.UiOption("draft", "Bản nháp"),
+                new UiTheme.UiOption("issued", "Đã phát hành"),
+                new UiTheme.UiOption("unpaid", "Chưa thanh toán"),
+                new UiTheme.UiOption("partial", "Trả một phần"),
+                new UiTheme.UiOption("paid", "Đã thanh toán"),
+                new UiTheme.UiOption("overdue", "Quá hạn"),
+                new UiTheme.UiOption("cancelled", "Đã hủy")
+            });
             cboStatus.SelectedIndex = 0;
             cboStatus.SelectedIndexChanged += delegate { BindGrid(); };
 
@@ -99,7 +108,7 @@ namespace AquaBill.WinForms.Forms
         private void BindGrid()
         {
             string q = (txtSearch.Text ?? string.Empty).Trim().ToLowerInvariant();
-            string st = cboStatus.SelectedIndex <= 0 ? "all" : Convert.ToString(cboStatus.SelectedItem);
+            string st = UiTheme.GetOptionValue(cboStatus, "all");
 
             List<Invoice> filtered = allInvoices.Where(i =>
                 (string.IsNullOrEmpty(q) || i.InvoiceCode.ToLowerInvariant().Contains(q) || i.CustomerName.ToLowerInvariant().Contains(q)) &&
@@ -139,7 +148,7 @@ namespace AquaBill.WinForms.Forms
                     string.Format("{0:N0}", i.TotalAmount),
                     string.Format("{0:N0}", i.PaidAmount),
                     string.Format("{0:N0}", i.RemainingAmount),
-                    i.Status);
+                    UiTheme.TranslateInvoiceStatus(i.Status));
             }
         }
 
@@ -166,7 +175,7 @@ namespace AquaBill.WinForms.Forms
                 return;
             }
             string q = (txtSearch.Text ?? string.Empty).Trim().ToLowerInvariant();
-            string st = cboStatus.SelectedIndex <= 0 ? "all" : Convert.ToString(cboStatus.SelectedItem);
+            string st = UiTheme.GetOptionValue(cboStatus, "all");
             List<Invoice> snapshot = allInvoices.Where(i =>
                 (string.IsNullOrEmpty(q) || i.InvoiceCode.ToLowerInvariant().Contains(q) || i.CustomerName.ToLowerInvariant().Contains(q)) &&
                 (st == "all" || i.Status == st)
@@ -191,7 +200,7 @@ namespace AquaBill.WinForms.Forms
                     new ExcelColumnDef("Đã trả (đ)", ExcelCellFormat.Currency, ExcelAlign.Right, true, x => ((Invoice)x).PaidAmount),
                     new ExcelColumnDef("Còn nợ (đ)", ExcelCellFormat.Currency, ExcelAlign.Right, true, x => ((Invoice)x).RemainingAmount),
                     new ExcelColumnDef("Ngày lập", ExcelCellFormat.Date, ExcelAlign.Center, false, x => ((Invoice)x).IssueDate),
-                    new ExcelColumnDef("Trạng thái", ExcelCellFormat.Text, ExcelAlign.Center, false, x => ((Invoice)x).Status)
+                    new ExcelColumnDef("Trạng thái", ExcelCellFormat.Text, ExcelAlign.Center, false, x => UiTheme.TranslateInvoiceStatus(((Invoice)x).Status))
                 };
 
                 UiTheme.RunAsync(
@@ -217,7 +226,7 @@ namespace AquaBill.WinForms.Forms
         {
             Invoice sel = GetSelected();
             if (sel == null) return;
-            if (sel.Status != "draft") { MessageBox.Show("Chỉ phát hành được hóa đơn ở trạng thái draft.", "AquaBill"); return; }
+            if (sel.Status != "draft") { MessageBox.Show("Chỉ phát hành được hóa đơn ở trạng thái bản nháp.", "AquaBill"); return; }
             try
             {
                 AppRepositories.UpdateInvoiceStatus(sel.Id, "issued");
@@ -278,7 +287,10 @@ namespace AquaBill.WinForms.Forms
 
                 Label l2 = new Label { Text = "Trạng thái khởi tạo", Location = new Point(20, 62), AutoSize = true, Font = UiTheme.FontBold };
                 ComboBox cboInit = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Location = new Point(185, 58), Width = 170 };
-                cboInit.Items.AddRange(new object[] { "issued", "draft" });
+                cboInit.Items.AddRange(new object[] {
+                    new UiTheme.UiOption("issued", "Phát hành ngay"),
+                    new UiTheme.UiOption("draft", "Lưu bản nháp")
+                });
                 cboInit.SelectedIndex = 0;
 
                 Label l3 = new Label { Text = "Hạn thanh toán", Location = new Point(20, 102), AutoSize = true, Font = UiTheme.FontBold };
@@ -322,7 +334,7 @@ namespace AquaBill.WinForms.Forms
                     if (opt == null) return;
                     try
                     {
-                        AppRepositories.CreateInvoiceFromReading(opt.Id, dtDue.Value, Convert.ToString(cboInit.SelectedItem), "");
+                        AppRepositories.CreateInvoiceFromReading(opt.Id, dtDue.Value, UiTheme.GetOptionValue(cboInit, "issued"), "");
                         dlg.DialogResult = DialogResult.OK;
                         dlg.Close();
                     }

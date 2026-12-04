@@ -32,7 +32,7 @@ namespace AquaBill.WinForms.Forms
             ScreenHeader header = new ScreenHeader(
                 "AquaBill  /  Nghiệp vụ  /  Công nợ quá hạn",
                 "Theo dõi & Thu hồi công nợ",
-                "Tổng hợp hóa đơn còn dư nợ từ SQL View vw_DebtAging, thu nợ nhanh và in báo cáo công nợ.");
+                "Tổng hợp hóa đơn còn dư nợ, thu nợ nhanh và in báo cáo công nợ.");
 
             ErpCard toolbar = new ErpCard { Dock = DockStyle.Top };
             Panel spacer = new Panel { Dock = DockStyle.Top, Height = 10, BackColor = UiTheme.Background };
@@ -219,7 +219,7 @@ namespace AquaBill.WinForms.Forms
                     string.Format("{0:N0}", r.PaidAmount),
                     string.Format("{0:N0}", r.RemainingAmount),
                     r.DueDate.HasValue ? r.DueDate.Value.ToString("dd/MM/yyyy") : "",
-                    r.Status,
+                    UiTheme.TranslateInvoiceStatus(r.Status),
                     r.OverdueDays);
             }
         }

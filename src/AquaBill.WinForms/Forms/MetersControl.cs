@@ -40,8 +40,13 @@ namespace AquaBill.WinForms.Forms
             txtSearch.TextChanged += delegate { BindGrid(); };
             ErpCard searchWrap = UiTheme.CreateInputWrapper(txtSearch, 220, new Padding(0, 2, 8, 2));
 
-            cboStatus = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 135, Font = UiTheme.FontBody, Margin = new Padding(0, 7, 8, 2) };
-            cboStatus.Items.AddRange(new object[] { "Tất cả", "active", "broken", "replaced" });
+            cboStatus = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 152, Font = UiTheme.FontBody, Margin = new Padding(0, 7, 8, 2) };
+            cboStatus.Items.AddRange(new object[] {
+                new UiTheme.UiOption("all", "Tất cả trạng thái"),
+                new UiTheme.UiOption("active", "Đang hoạt động"),
+                new UiTheme.UiOption("broken", "Hư hỏng"),
+                new UiTheme.UiOption("replaced", "Đã thay thế")
+            });
             cboStatus.SelectedIndex = 0;
             cboStatus.SelectedIndexChanged += delegate { BindGrid(); };
 
@@ -91,7 +96,7 @@ namespace AquaBill.WinForms.Forms
         private void BindGrid()
         {
             string q = (txtSearch.Text ?? string.Empty).Trim().ToLowerInvariant();
-            string st = cboStatus.SelectedIndex <= 0 ? "all" : Convert.ToString(cboStatus.SelectedItem);
+            string st = UiTheme.GetOptionValue(cboStatus, "all");
             List<WaterMeter> filtered = allMeters.Where(m =>
                 (string.IsNullOrEmpty(q) || m.MeterCode.ToLowerInvariant().Contains(q) || m.CustomerName.ToLowerInvariant().Contains(q)) &&
                 (st == "all" || m.Status == st)
@@ -102,7 +107,7 @@ namespace AquaBill.WinForms.Forms
             grid.Columns.Add("Id", "ID");
             grid.Columns["Id"].Visible = false;
             grid.Columns.Add("Code", "Mã ĐH");
-            grid.Columns.Add("Serial", "Số Serial");
+            grid.Columns.Add("Serial", "Số sê-ri");
             grid.Columns.Add("Customer", "Khách hàng");
             grid.Columns.Add("Init", "Chỉ số đầu");
             grid.Columns.Add("Last", "Chỉ số mới nhất");
@@ -117,7 +122,7 @@ namespace AquaBill.WinForms.Forms
 
             foreach (WaterMeter m in filtered)
             {
-                grid.Rows.Add(m.Id, m.MeterCode, m.SerialNumber, m.CustomerName, m.InitialReading, m.LastReading, m.Status, m.Note);
+                grid.Rows.Add(m.Id, m.MeterCode, m.SerialNumber, m.CustomerName, m.InitialReading, m.LastReading, UiTheme.TranslateMeterStatus(m.Status), m.Note);
             }
         }
 
@@ -135,7 +140,7 @@ namespace AquaBill.WinForms.Forms
             }
             if (customers.Count == 0)
             {
-                MessageBox.Show("Chưa có khách hàng đang hoạt động (active) để gắn đồng hồ.", "AquaBill");
+                MessageBox.Show("Chưa có khách hàng đang hoạt động để gắn đồng hồ.", "AquaBill");
                 return;
             }
 
@@ -149,7 +154,7 @@ namespace AquaBill.WinForms.Forms
                 Label l1 = new Label { Text = "Mã đồng hồ *", Location = new Point(20, 24), AutoSize = true, Font = UiTheme.FontBold };
                 TextBox tCode = new TextBox { Location = new Point(175, 20), Width = 265, Text = "DH-" + new Random().Next(1100, 9999), BorderStyle = BorderStyle.FixedSingle };
 
-                Label l2 = new Label { Text = "Số Serial *", Location = new Point(20, 64), AutoSize = true, Font = UiTheme.FontBold };
+                Label l2 = new Label { Text = "Số sê-ri *", Location = new Point(20, 64), AutoSize = true, Font = UiTheme.FontBold };
                 TextBox tSerial = new TextBox { Location = new Point(175, 60), Width = 265, Text = "SN-VN-" + new Random().Next(1000, 9999), BorderStyle = BorderStyle.FixedSingle };
 
                 Label l3 = new Label { Text = "Khách hàng *", Location = new Point(20, 104), AutoSize = true, Font = UiTheme.FontBold };
@@ -167,7 +172,7 @@ namespace AquaBill.WinForms.Forms
                 {
                     if (string.IsNullOrWhiteSpace(tCode.Text) || string.IsNullOrWhiteSpace(tSerial.Text) || cboCust.SelectedValue == null)
                     {
-                        MessageBox.Show("Vui lòng nhập đầy đủ mã đồng hồ, số Serial và khách hàng.", "Lỗi nhập liệu");
+                        MessageBox.Show("Vui lòng nhập đầy đủ mã đồng hồ, số sê-ri và khách hàng.", "Lỗi nhập liệu");
                         return;
                     }
                     try
@@ -229,8 +234,12 @@ namespace AquaBill.WinForms.Forms
 
                 Label l2 = new Label { Text = "Trạng thái", Location = new Point(20, 64), AutoSize = true, Font = UiTheme.FontBold };
                 ComboBox cboStatusDlg = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Location = new Point(160, 60), Width = 270 };
-                cboStatusDlg.Items.AddRange(new object[] { "active", "broken", "replaced" });
-                cboStatusDlg.SelectedItem = existing.Status;
+                cboStatusDlg.Items.AddRange(new object[] {
+                    new UiTheme.UiOption("active", "Đang hoạt động"),
+                    new UiTheme.UiOption("broken", "Hư hỏng"),
+                    new UiTheme.UiOption("replaced", "Đã thay thế")
+                });
+                UiTheme.SelectOptionByValue(cboStatusDlg, existing.Status);
 
                 Label l3 = new Label { Text = "Ghi chú", Location = new Point(20, 104), AutoSize = true, Font = UiTheme.FontBold };
                 TextBox tNote = new TextBox { Location = new Point(160, 100), Width = 270, Text = existing.Note, BorderStyle = BorderStyle.FixedSingle };
@@ -246,7 +255,7 @@ namespace AquaBill.WinForms.Forms
                             Id = existing.Id,
                             CustomerId = Convert.ToInt32(cboCust.SelectedValue),
                             InstalledAt = existing.InstalledAt,
-                            Status = Convert.ToString(cboStatusDlg.SelectedItem),
+                            Status = UiTheme.GetOptionValue(cboStatusDlg, "active"),
                             Note = tNote.Text
                         }, false);
                         dlg.DialogResult = DialogResult.OK;
@@ -281,7 +290,7 @@ namespace AquaBill.WinForms.Forms
                 Label l1 = new Label { Text = "Mã ĐH mới *", Location = new Point(20, 24), AutoSize = true, Font = UiTheme.FontBold };
                 TextBox tCode = new TextBox { Location = new Point(190, 20), Width = 260, Text = oldMeter.MeterCode + "-R", BorderStyle = BorderStyle.FixedSingle };
 
-                Label l2 = new Label { Text = "Serial mới *", Location = new Point(20, 64), AutoSize = true, Font = UiTheme.FontBold };
+                Label l2 = new Label { Text = "Số sê-ri mới *", Location = new Point(20, 64), AutoSize = true, Font = UiTheme.FontBold };
                 TextBox tSerial = new TextBox { Location = new Point(190, 60), Width = 260, Text = "SN-REP-" + new Random().Next(100, 999), BorderStyle = BorderStyle.FixedSingle };
 
                 Label l3 = new Label { Text = "Chỉ số chốt ĐH cũ", Location = new Point(20, 104), AutoSize = true, Font = UiTheme.FontBold };
@@ -299,7 +308,7 @@ namespace AquaBill.WinForms.Forms
                 {
                     if (string.IsNullOrWhiteSpace(tCode.Text) || string.IsNullOrWhiteSpace(tSerial.Text))
                     {
-                        MessageBox.Show("Vui lòng nhập mã đồng hồ mới và số Serial mới.", "Lỗi nhập liệu");
+                        MessageBox.Show("Vui lòng nhập mã đồng hồ mới và số sê-ri mới.", "Lỗi nhập liệu");
                         return;
                     }
                     try

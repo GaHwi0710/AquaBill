@@ -159,7 +159,7 @@ namespace AquaBill.WinForms.Reports
 
                         g.DrawString(cfg.CompanyName, h2Font, primary, x, y);
                         y += 22f;
-                        g.DrawString(string.Format("MST: {0} | Hotline: {1} | {2}", cfg.TaxCode, cfg.Hotline, cfg.Address), bodyFont, muted, x, y);
+                        g.DrawString(string.Format("MST: {0} | Tổng đài: {1} | {2}", cfg.TaxCode, cfg.Hotline, cfg.Address), bodyFont, muted, x, y);
                         y += 32f;
 
                         g.DrawLine(linePen, x, y, right, y);
@@ -170,7 +170,7 @@ namespace AquaBill.WinForms.Reports
                         g.DrawString(string.Format("Mã hóa đơn: {0}   |   Kỳ: {1}   |   Trạng thái: {2}",
                             DbHelper.SafeString(head, "invoice_code"),
                             DbHelper.SafeString(head, "period"),
-                            DbHelper.SafeString(head, "status").ToUpperInvariant()), boldFont, dark, x, y);
+                            UiTheme.TranslateInvoiceStatus(DbHelper.SafeString(head, "status"))), boldFont, dark, x, y);
                         y += 28f;
 
                         g.DrawString(string.Format("Khách hàng: {0} ({1})", DbHelper.SafeString(head, "customer_name"), DbHelper.SafeString(head, "customer_code")), bodyFont, dark, x, y);
@@ -228,7 +228,7 @@ namespace AquaBill.WinForms.Reports
                     dlg.Document = doc;
                     dlg.Width = 960;
                     dlg.Height = 720;
-                    dlg.Text = "Xem trước & In Hóa Đơn (Crystal Print Preview)";
+                    dlg.Text = "Xem trước & In Hóa đơn Tiền nước";
                     dlg.ShowDialog();
                 }
             }

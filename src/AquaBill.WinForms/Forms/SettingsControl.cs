@@ -57,7 +57,7 @@ namespace AquaBill.WinForms.Forms
 
             txtCompany = AddRow(tbl, 0, "Tên đơn vị cấp nước:", 460);
             txtTaxCode = AddRow(tbl, 1, "Mã số thuế:", 240);
-            txtHotline = AddRow(tbl, 2, "Hotline CSKH:", 240);
+            txtHotline = AddRow(tbl, 2, "Tổng đài CSKH:", 240);
             txtAddress = AddRow(tbl, 3, "Địa chỉ trụ sở:", 460);
 
             TableLayoutPanel numGrid = new TableLayoutPanel
@@ -110,7 +110,7 @@ namespace AquaBill.WinForms.Forms
             ErpButton btnSave = new ErpButton { Text = "Lưu cấu hình hệ thống", Kind = ErpButtonKind.Primary, Icon = ErpIcon.Settings, Margin = new Padding(0, 0, 12, 6) };
             btnSave.Click += OnSaveClick;
 
-            btnEncryptConn = new ErpButton { Text = "Mã hóa ConnectionString (DPAPI)", Kind = ErpButtonKind.Secondary, Icon = ErpIcon.Shield, Margin = new Padding(0, 0, 0, 6) };
+            btnEncryptConn = new ErpButton { Text = "Mã hóa chuỗi kết nối (DPAPI)", Kind = ErpButtonKind.Secondary, Icon = ErpIcon.Shield, Margin = new Padding(0, 0, 0, 6) };
             btnEncryptConn.Click += OnToggleEncryptionClick;
 
             btnFlow.Controls.AddRange(new Control[] { btnSave, btnEncryptConn });
@@ -166,10 +166,10 @@ namespace AquaBill.WinForms.Forms
         private void RefreshEncryptionStatus()
         {
             bool isProtected = AppRepositories.IsConnectionStringEncrypted();
-            btnEncryptConn.Text = isProtected ? "Giải mã ConnectionString" : "Mã hóa ConnectionString (DPAPI)";
+            btnEncryptConn.Text = isProtected ? "Giải mã chuỗi kết nối" : "Mã hóa chuỗi kết nối (DPAPI)";
             lblConnSecurity.Text = isProtected
-                ? "Chuỗi kết nối SQL đang được bảo vệ bằng DPAPI trên máy này."
-                : "Chuỗi kết nối SQL đang dùng Windows Authentication (không lưu mật khẩu).";
+                ? "Chuỗi kết nối cơ sở dữ liệu đang được bảo vệ bằng DPAPI trên máy này."
+                : "Chuỗi kết nối cơ sở dữ liệu đang dùng Xác thực Windows (không lưu mật khẩu).";
             lblConnSecurity.ForeColor = isProtected ? UiTheme.Success : UiTheme.TextSecondary;
         }
 
@@ -181,7 +181,7 @@ namespace AquaBill.WinForms.Forms
                 bool next = AppRepositories.ToggleConnectionStringEncryption(!current);
                 RefreshEncryptionStatus();
                 MessageBox.Show(
-                    next ? "Đã mã hóa section connectionStrings bằng DPAPI." : "Đã giải mã section connectionStrings.",
+                    next ? "Đã mã hóa cấu hình chuỗi kết nối bằng DPAPI." : "Đã giải mã cấu hình chuỗi kết nối.",
                     "AquaBill",
                     MessageBoxButtons.OK,
                     MessageBoxIcon.Information);

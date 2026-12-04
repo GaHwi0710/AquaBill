@@ -283,7 +283,7 @@ namespace AquaBill.WinForms.Services
             if (isNew)
             {
                 if (string.IsNullOrWhiteSpace(model.MeterCode) || string.IsNullOrWhiteSpace(model.SerialNumber))
-                    throw new ArgumentException("Mã đồng hồ và số Serial không được để trống.");
+                    throw new ArgumentException("Mã đồng hồ và số sê-ri không được để trống.");
                 if (model.InitialReading < 0)
                     throw new ArgumentException("Chỉ số ban đầu không được âm.");
                 object dup = DbHelper.ExecuteScalar(
@@ -291,7 +291,7 @@ namespace AquaBill.WinForms.Services
                     new SqlParameter("@code", model.MeterCode.Trim()),
                     new SqlParameter("@serial", model.SerialNumber.Trim()));
                 if (Convert.ToInt32(dup) > 0)
-                    throw new InvalidOperationException("Mã đồng hồ hoặc số Serial đã tồn tại.");
+                    throw new InvalidOperationException("Mã đồng hồ hoặc số sê-ri đã tồn tại.");
 
                 const string sql = @"
                     INSERT INTO dbo.water_meters (meter_code, serial_number, customer_id, installed_at, initial_reading, last_reading, status, note)
@@ -325,7 +325,7 @@ namespace AquaBill.WinForms.Services
         {
             RequireRole("admin", "staff");
             if (string.IsNullOrWhiteSpace(newCode) || string.IsNullOrWhiteSpace(newSerial))
-                throw new ArgumentException("Mã đồng hồ mới và số Serial mới không được để trống.");
+                throw new ArgumentException("Mã đồng hồ mới và số sê-ri mới không được để trống.");
             if (oldFinalReading < 0 || newInitialReading < 0)
                 throw new ArgumentException("Chỉ số đồng hồ không được âm.");
 
@@ -358,7 +358,7 @@ namespace AquaBill.WinForms.Services
                         dup.Parameters.AddWithValue("@code", newCode.Trim());
                         dup.Parameters.AddWithValue("@serial", newSerial.Trim());
                         if (Convert.ToInt32(dup.ExecuteScalar()) > 0)
-                            throw new InvalidOperationException("Mã đồng hồ mới hoặc số Serial mới đã tồn tại.");
+                            throw new InvalidOperationException("Mã đồng hồ mới hoặc số sê-ri mới đã tồn tại.");
                     }
 
                     int newMeterId;
@@ -1011,13 +1011,13 @@ namespace AquaBill.WinForms.Services
                 throw new InvalidOperationException("Không thể hủy hóa đơn đã phát sinh thanh toán.");
 
             if (nextStatus == "issued" && currentStatus != "draft")
-                throw new InvalidOperationException("Chỉ phát hành được hóa đơn ở trạng thái bản nháp (draft).");
+                throw new InvalidOperationException("Chỉ phát hành được hóa đơn ở trạng thái bản nháp.");
 
             DbHelper.ExecuteNonQuery("UPDATE dbo.invoices SET status = @status WHERE id = @id",
                 new SqlParameter("@id", invoiceId),
                 new SqlParameter("@status", nextStatus));
             string actor = AuthService.CurrentUser != null ? AuthService.CurrentUser.FullName : "Kế toán";
-            LogActivity(actor, "Đổi trạng thái HĐ #" + invoiceId + " -> " + nextStatus, "invoice", invoiceId);
+            LogActivity(actor, "Đổi trạng thái HĐ #" + invoiceId + " -> " + AquaBill.WinForms.Forms.UiTheme.TranslateInvoiceStatus(nextStatus), "invoice", invoiceId);
         }
 
         public static List<Payment> GetPayments()

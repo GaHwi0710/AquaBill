@@ -124,19 +124,24 @@ namespace AquaBill.WinForms.Forms
                 string raw = Convert.ToString(e.Value).Trim().ToLowerInvariant();
                 if (colName == "Status" || colName == "Invoiced")
                 {
-                    if (raw == "paid" || raw == "active" || raw == "đã lập hđ")
+                    if (raw == "paid" || raw == "active" || raw == "đã lập hđ" ||
+                        raw == "đang hoạt động" || raw == "đang áp dụng" || raw == "đã thanh toán")
                     {
                         e.CellStyle.ForeColor = Success;
                         e.CellStyle.SelectionForeColor = Success;
                         e.CellStyle.Font = FontBold;
                     }
-                    else if (raw == "overdue" || raw == "broken" || raw == "inactive" || raw == "cancelled")
+                    else if (raw == "overdue" || raw == "broken" || raw == "inactive" || raw == "cancelled" ||
+                             raw == "quá hạn" || raw == "hư hỏng" || raw == "ngừng hoạt động" ||
+                             raw == "ngừng áp dụng" || raw == "đã khóa" || raw == "đã hủy")
                     {
                         e.CellStyle.ForeColor = Danger;
                         e.CellStyle.SelectionForeColor = Danger;
                         e.CellStyle.Font = FontBold;
                     }
-                    else if (raw == "partial" || raw == "issued" || raw == "unpaid" || raw == "chờ lập hđ" || raw == "replaced")
+                    else if (raw == "partial" || raw == "issued" || raw == "unpaid" || raw == "chờ lập hđ" ||
+                             raw == "replaced" || raw == "draft" || raw == "trả một phần" ||
+                             raw == "đã phát hành" || raw == "chưa thanh toán" || raw == "đã thay thế" || raw == "bản nháp")
                     {
                         e.CellStyle.ForeColor = Warning;
                         e.CellStyle.SelectionForeColor = Warning;
@@ -144,6 +149,103 @@ namespace AquaBill.WinForms.Forms
                     }
                 }
             };
+        }
+
+        public class UiOption
+        {
+            public string Value { get; set; }
+            public string Label { get; set; }
+            public UiOption() { }
+            public UiOption(string value, string label) { Value = value; Label = label; }
+            public override string ToString() { return Label ?? string.Empty; }
+        }
+
+        public static string GetOptionValue(ComboBox cbo, string defaultValue = "all")
+        {
+            if (cbo == null) return defaultValue;
+            UiOption opt = cbo.SelectedItem as UiOption;
+            if (opt != null) return opt.Value;
+            return cbo.SelectedIndex <= 0 ? defaultValue : Convert.ToString(cbo.SelectedItem);
+        }
+
+        public static void SelectOptionByValue(ComboBox cbo, string value)
+        {
+            if (cbo == null) return;
+            for (int i = 0; i < cbo.Items.Count; i++)
+            {
+                UiOption opt = cbo.Items[i] as UiOption;
+                if (opt != null && string.Equals(opt.Value, value, StringComparison.OrdinalIgnoreCase))
+                {
+                    cbo.SelectedIndex = i;
+                    return;
+                }
+            }
+            if (cbo.Items.Count > 0) cbo.SelectedIndex = 0;
+        }
+
+        public static string TranslateActiveStatus(string code)
+        {
+            string c = (code ?? string.Empty).Trim().ToLowerInvariant();
+            if (c == "active") return "Đang hoạt động";
+            if (c == "inactive") return "Ngừng hoạt động";
+            return code ?? string.Empty;
+        }
+
+        public static string TranslateUserStatus(string code)
+        {
+            string c = (code ?? string.Empty).Trim().ToLowerInvariant();
+            if (c == "active") return "Đang hoạt động";
+            if (c == "inactive") return "Đã khóa";
+            return code ?? string.Empty;
+        }
+
+        public static string TranslateTariffStatus(string code)
+        {
+            string c = (code ?? string.Empty).Trim().ToLowerInvariant();
+            if (c == "active") return "Đang áp dụng";
+            if (c == "inactive") return "Ngừng áp dụng";
+            return code ?? string.Empty;
+        }
+
+        public static string TranslateMeterStatus(string code)
+        {
+            string c = (code ?? string.Empty).Trim().ToLowerInvariant();
+            if (c == "active") return "Đang hoạt động";
+            if (c == "broken") return "Hư hỏng";
+            if (c == "replaced") return "Đã thay thế";
+            return code ?? string.Empty;
+        }
+
+        public static string TranslateReadingType(string code)
+        {
+            string c = (code ?? string.Empty).Trim().ToLowerInvariant();
+            if (c == "normal") return "Ghi bình thường";
+            if (c == "rollover") return "Quay vòng đồng hồ";
+            if (c == "replacement") return "Thay thế đồng hồ";
+            if (c == "broken_estimate") return "Ước tính khi hỏng";
+            return code ?? string.Empty;
+        }
+
+        public static string TranslateInvoiceStatus(string code)
+        {
+            string c = (code ?? string.Empty).Trim().ToLowerInvariant();
+            if (c == "draft") return "Bản nháp";
+            if (c == "issued") return "Đã phát hành";
+            if (c == "unpaid") return "Chưa thanh toán";
+            if (c == "partial") return "Trả một phần";
+            if (c == "paid") return "Đã thanh toán";
+            if (c == "overdue") return "Quá hạn";
+            if (c == "cancelled") return "Đã hủy";
+            return code ?? string.Empty;
+        }
+
+        public static string TranslatePaymentMethod(string code)
+        {
+            string c = (code ?? string.Empty).Trim().ToLowerInvariant();
+            if (c == "bank_transfer") return "Chuyển khoản";
+            if (c == "cash") return "Tiền mặt";
+            if (c == "e_wallet") return "Ví điện tử";
+            return code ?? string.Empty;
         }
 
         public static void StyleModalDialog(Form dlg)

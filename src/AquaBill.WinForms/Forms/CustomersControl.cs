@@ -40,8 +40,12 @@ namespace AquaBill.WinForms.Forms
             txtSearch.TextChanged += delegate { BindGrid(); };
             ErpCard searchWrap = UiTheme.CreateInputWrapper(txtSearch, 210, new Padding(0, 2, 8, 2));
 
-            cboStatus = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 122, Font = UiTheme.FontBody, Margin = new Padding(0, 7, 8, 2) };
-            cboStatus.Items.AddRange(new object[] { "Tất cả", "active", "inactive" });
+            cboStatus = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 148, Font = UiTheme.FontBody, Margin = new Padding(0, 7, 8, 2) };
+            cboStatus.Items.AddRange(new object[] {
+                new UiTheme.UiOption("all", "Tất cả trạng thái"),
+                new UiTheme.UiOption("active", "Đang hoạt động"),
+                new UiTheme.UiOption("inactive", "Ngừng hoạt động")
+            });
             cboStatus.SelectedIndex = 0;
             cboStatus.SelectedIndexChanged += delegate { BindGrid(); };
 
@@ -102,7 +106,7 @@ namespace AquaBill.WinForms.Forms
         private void BindGrid()
         {
             string q = (txtSearch.Text ?? string.Empty).Trim().ToLowerInvariant();
-            string st = cboStatus.SelectedIndex <= 0 ? "all" : Convert.ToString(cboStatus.SelectedItem);
+            string st = UiTheme.GetOptionValue(cboStatus, "all");
 
             List<Customer> filtered = allItems.Where(c =>
                 (string.IsNullOrEmpty(q) || c.CustomerCode.ToLowerInvariant().Contains(q) || c.FullName.ToLowerInvariant().Contains(q) || c.Phone.Contains(q)) &&
@@ -129,7 +133,7 @@ namespace AquaBill.WinForms.Forms
 
             foreach (Customer c in filtered)
             {
-                grid.Rows.Add(c.Id, c.CustomerCode, c.FullName, c.Phone, c.CustomerTypeName, c.Address, c.Status);
+                grid.Rows.Add(c.Id, c.CustomerCode, c.FullName, c.Phone, c.CustomerTypeName, c.Address, UiTheme.TranslateActiveStatus(c.Status));
             }
         }
 
@@ -153,7 +157,7 @@ namespace AquaBill.WinForms.Forms
                 string next = sel.Status == "active" ? "inactive" : "active";
                 AppRepositories.ToggleCustomerStatus(sel.Id, next);
                 string actor = AuthService.CurrentUser != null ? AuthService.CurrentUser.FullName : "Hệ thống";
-                AppRepositories.LogActivity(actor, "Đổi trạng thái KH " + sel.CustomerCode + " -> " + next, "customer", sel.Id);
+                AppRepositories.LogActivity(actor, "Đổi trạng thái KH " + sel.CustomerCode + " -> " + UiTheme.TranslateActiveStatus(next), "customer", sel.Id);
                 MessageBox.Show("Đã cập nhật trạng thái khách hàng " + sel.CustomerCode + ".", "AquaBill", MessageBoxButtons.OK, MessageBoxIcon.Information);
                 LoadData();
             }
@@ -260,7 +264,7 @@ namespace AquaBill.WinForms.Forms
                 return;
             }
             string q = (txtSearch.Text ?? string.Empty).Trim().ToLowerInvariant();
-            string st = cboStatus.SelectedIndex <= 0 ? "all" : Convert.ToString(cboStatus.SelectedItem);
+            string st = UiTheme.GetOptionValue(cboStatus, "all");
             List<Customer> snapshot = allItems.Where(c =>
                 (string.IsNullOrEmpty(q) || c.CustomerCode.ToLowerInvariant().Contains(q) || c.FullName.ToLowerInvariant().Contains(q) || c.Phone.Contains(q)) &&
                 (st == "all" || c.Status == st)
@@ -334,7 +338,7 @@ namespace AquaBill.WinForms.Forms
 
             using (Form dlg = new Form())
             {
-                dlg.Text = "Xem trước dữ liệu Import Khách hàng từ Excel";
+                dlg.Text = "Xem trước dữ liệu nhập Khách hàng từ tệp Excel";
                 dlg.Width = 860;
                 dlg.Height = 520;
                 UiTheme.StyleModalDialog(dlg);
@@ -418,7 +422,7 @@ namespace AquaBill.WinForms.Forms
                         delegate(Exception ex)
                         {
                             btnConfirm.Enabled = true;
-                            MessageBox.Show("Import thất bại (đã hoàn tác dữ liệu): " + ex.Message, "Lỗi Import", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                            MessageBox.Show("Nhập dữ liệu thất bại (đã hoàn tác): " + ex.Message, "Lỗi nhập dữ liệu", MessageBoxButtons.OK, MessageBoxIcon.Error);
                         });
                 };
 

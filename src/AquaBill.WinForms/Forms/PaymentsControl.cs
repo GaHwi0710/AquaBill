@@ -40,8 +40,13 @@ namespace AquaBill.WinForms.Forms
             txtSearch.TextChanged += delegate { BindGrid(); };
             ErpCard searchWrap = UiTheme.CreateInputWrapper(txtSearch, 235, new Padding(0, 2, 8, 2));
 
-            cboMethod = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 142, Font = UiTheme.FontBody, Margin = new Padding(0, 7, 8, 2) };
-            cboMethod.Items.AddRange(new object[] { "Mọi phương thức", "bank_transfer", "cash", "e_wallet" });
+            cboMethod = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 175, Font = UiTheme.FontBody, Margin = new Padding(0, 7, 8, 2) };
+            cboMethod.Items.AddRange(new object[] {
+                new UiTheme.UiOption("all", "Mọi phương thức"),
+                new UiTheme.UiOption("bank_transfer", "Chuyển khoản"),
+                new UiTheme.UiOption("cash", "Tiền mặt"),
+                new UiTheme.UiOption("e_wallet", "Ví điện tử")
+            });
             cboMethod.SelectedIndex = 0;
             cboMethod.SelectedIndexChanged += delegate { BindGrid(); };
 
@@ -83,7 +88,7 @@ namespace AquaBill.WinForms.Forms
         private void BindGrid()
         {
             string q = (txtSearch.Text ?? string.Empty).Trim().ToLowerInvariant();
-            string m = cboMethod.SelectedIndex <= 0 ? "all" : Convert.ToString(cboMethod.SelectedItem);
+            string m = UiTheme.GetOptionValue(cboMethod, "all");
             List<Payment> filtered = allPayments.Where(p =>
                 (string.IsNullOrEmpty(q) || p.TransactionCode.ToLowerInvariant().Contains(q) ||
                 p.InvoiceCode.ToLowerInvariant().Contains(q) || p.CustomerName.ToLowerInvariant().Contains(q)) &&
@@ -103,7 +108,7 @@ namespace AquaBill.WinForms.Forms
 
             foreach (Payment p in filtered)
             {
-                grid.Rows.Add(p.TransactionCode, p.InvoiceCode, p.CustomerName, string.Format("{0:N0}", p.Amount), p.PaymentMethod, p.PaidAt.ToString("dd/MM/yyyy HH:mm"), p.CollectorName);
+                grid.Rows.Add(p.TransactionCode, p.InvoiceCode, p.CustomerName, string.Format("{0:N0}", p.Amount), UiTheme.TranslatePaymentMethod(p.PaymentMethod), p.PaidAt.ToString("dd/MM/yyyy HH:mm"), p.CollectorName);
             }
         }
 
@@ -142,7 +147,11 @@ namespace AquaBill.WinForms.Forms
 
                 Label l3 = new Label { Text = "Phương thức", Location = new Point(20, 104), AutoSize = true, Font = UiTheme.FontBold };
                 ComboBox cboMethodDlg = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Location = new Point(185, 100), Width = 285 };
-                cboMethodDlg.Items.AddRange(new object[] { "bank_transfer", "cash", "e_wallet" });
+                cboMethodDlg.Items.AddRange(new object[] {
+                    new UiTheme.UiOption("bank_transfer", "Chuyển khoản ngân hàng"),
+                    new UiTheme.UiOption("cash", "Tiền mặt"),
+                    new UiTheme.UiOption("e_wallet", "Ví điện tử")
+                });
                 cboMethodDlg.SelectedIndex = 0;
 
                 Label l4 = new Label { Text = "Ghi chú", Location = new Point(20, 144), AutoSize = true, Font = UiTheme.FontBold };
@@ -169,7 +178,7 @@ namespace AquaBill.WinForms.Forms
                     try
                     {
                         int? uid = AuthService.CurrentUser != null ? (int?)AuthService.CurrentUser.Id : null;
-                        string txCode = AppRepositories.RecordPayment(opt.Id, numAmt.Value, Convert.ToString(cboMethodDlg.SelectedItem), uid, tNote.Text);
+                        string txCode = AppRepositories.RecordPayment(opt.Id, numAmt.Value, UiTheme.GetOptionValue(cboMethodDlg, "bank_transfer"), uid, tNote.Text);
                         MessageBox.Show("Đã ghi nhận thanh toán thành công! Mã GD: " + txCode, "AquaBill", MessageBoxButtons.OK, MessageBoxIcon.Information);
                         dlg.DialogResult = DialogResult.OK;
                         dlg.Close();

@@ -1061,7 +1061,7 @@ namespace AquaBill.WinForms.Services
                         }
                     }
                     tx.Commit();
-                    AppRepositories.LogActivity(AuthService.CurrentUser.FullName, "Import Excel " + inserted + " khách hàng", "customer", null);
+                    AppRepositories.LogActivity(AuthService.CurrentUser.FullName, "Nhập tệp Excel " + inserted + " khách hàng", "customer", null);
                     return inserted;
                 }
                 catch
@@ -1285,7 +1285,7 @@ namespace AquaBill.WinForms.Services
                         count++;
                     }
                     tx.Commit();
-                    AppRepositories.LogActivity(AuthService.CurrentUser.FullName, "Import Excel " + count + " bản ghi chỉ số", "reading", null);
+                    AppRepositories.LogActivity(AuthService.CurrentUser.FullName, "Nhập tệp Excel " + count + " bản ghi chỉ số", "reading", null);
                     return count;
                 }
                 catch

@@ -93,14 +93,14 @@ namespace AquaBill.WinForms.Forms
             grid.Columns["Id"].Visible = false;
             grid.Columns.Add("Username", "Tên đăng nhập");
             grid.Columns.Add("FullName", "Họ và tên");
-            grid.Columns.Add("Email", "Email");
+            grid.Columns.Add("Email", "Thư điện tử");
             grid.Columns.Add("Role", "Vai trò");
             grid.Columns.Add("Status", "Trạng thái");
             grid.Columns.Add("LastLogin", "Đăng nhập gần nhất");
 
             foreach (UserInfo u in filtered)
             {
-                grid.Rows.Add(u.Id, u.Username, u.FullName, u.Email, u.RoleLabel, u.Status, u.LastLogin.HasValue ? u.LastLogin.Value.ToString("dd/MM/yyyy HH:mm") : "-");
+                grid.Rows.Add(u.Id, u.Username, u.FullName, u.Email, u.RoleLabel, UiTheme.TranslateUserStatus(u.Status), u.LastLogin.HasValue ? u.LastLogin.Value.ToString("dd/MM/yyyy HH:mm") : "-");
             }
         }
 
@@ -124,7 +124,7 @@ namespace AquaBill.WinForms.Forms
             {
                 string next = u.Status == "active" ? "inactive" : "active";
                 AppRepositories.UpdateUser(u.Id, u.FullName, u.Email, u.RoleId, next);
-                MessageBox.Show("Đã cập nhật trạng thái tài khoản " + u.Username + " -> " + next + ".", "AquaBill", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                MessageBox.Show("Đã cập nhật trạng thái tài khoản " + u.Username + " -> " + UiTheme.TranslateUserStatus(next) + ".", "AquaBill", MessageBoxButtons.OK, MessageBoxIcon.Information);
                 LoadData();
             }
             catch (Exception ex) { MessageBox.Show("Lỗi cập nhật tài khoản: " + ex.Message, "AquaBill", MessageBoxButtons.OK, MessageBoxIcon.Error); }

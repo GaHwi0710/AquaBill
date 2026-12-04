@@ -27,9 +27,9 @@ namespace AquaBill.WinForms.Forms
         private void BuildUi()
         {
             ScreenHeader header = new ScreenHeader(
-                "AquaBill  /  Báo cáo  /  Trung tâm Crystal Reports 2022",
-                "Trung tâm In ấn & Báo cáo Crystal Reports 2022",
-                "Kết xuất hóa đơn và báo cáo chính thức từ SQL Server Views qua CrystalReportService (.rpt / PrintPreview).");
+                "AquaBill  /  Báo cáo  /  Trung tâm Báo cáo & In ấn",
+                "Trung tâm Báo cáo & In ấn Chứng từ",
+                "Kết xuất hóa đơn tiền nước và báo cáo tổng hợp chính thức từ cơ sở dữ liệu.");
 
             Panel scrollHost = new Panel
             {
@@ -103,9 +103,9 @@ namespace AquaBill.WinForms.Forms
             invActions.Controls.AddRange(new Control[] { lblPickInv, cboInvoice, btnPrintInvoice, btnReloadInv });
 
             ErpCard cardInvoice = BuildReportCard(
-                "1. Mẫu Hóa đơn Tiền nước chính thức (rptHoaDonNuoc.rpt)",
-                "Nguồn dữ liệu: dbo.vw_InvoicePrint  |  Schema: AquaBillReportDataSet.xsd (InvoicePrint)",
-                "In chi tiết các bậc thang tiêu thụ, tiền nước trước thuế, thuế VAT, phí BVMT và tổng tiền thanh toán cho từng hóa đơn.",
+                "1. Mẫu Hóa đơn Tiền nước chính thức",
+                "Nguồn dữ liệu: Bảng kê in hóa đơn chi tiết theo từng bậc thang",
+                "In chi tiết các bậc thang tiêu thụ, tiền nước trước thuế, thuế giá trị gia tăng, phí bảo vệ môi trường và tổng tiền thanh toán.",
                 GetRptFileStatus("rptHoaDonNuoc.rpt"),
                 invActions);
             stack.Controls.Add(cardInvoice);
@@ -135,9 +135,9 @@ namespace AquaBill.WinForms.Forms
             revActions.Controls.Add(btnPrintRevenue);
 
             ErpCard cardRevenue = BuildReportCard(
-                "2. Báo cáo Doanh thu & Sản lượng nước theo kỳ (rptDoanhThuThang.rpt)",
-                "Nguồn dữ liệu: dbo.vw_MonthlyRevenue  |  Schema: AquaBillReportDataSet.xsd (MonthlyRevenue)",
-                "Tổng hợp số lượng hóa đơn, sản lượng tiêu thụ (m³), tiền nước, thuế VAT, phí BVMT, tổng phải thu, đã thu và còn nợ theo từng kỳ và nhóm khách hàng.",
+                "2. Báo cáo Doanh thu & Sản lượng nước theo kỳ",
+                "Nguồn dữ liệu: Tổng hợp doanh thu và sản lượng theo kỳ và nhóm khách hàng",
+                "Tổng hợp số lượng hóa đơn, sản lượng tiêu thụ (m³), tiền nước, thuế giá trị gia tăng, phí bảo vệ môi trường, tổng phải thu, đã thu và còn nợ.",
                 GetRptFileStatus("rptDoanhThuThang.rpt"),
                 revActions);
             stack.Controls.Add(cardRevenue);
@@ -167,8 +167,8 @@ namespace AquaBill.WinForms.Forms
             debtActions.Controls.Add(btnPrintDebt);
 
             ErpCard cardDebt = BuildReportCard(
-                "3. Báo cáo Công nợ & Tuổi nợ quá hạn (rptCongNo.rpt)",
-                "Nguồn dữ liệu: dbo.vw_DebtAging  |  Schema: AquaBillReportDataSet.xsd (DebtAging)",
+                "3. Báo cáo Công nợ & Tuổi nợ quá hạn",
+                "Nguồn dữ liệu: Tổng hợp hóa đơn còn dư nợ và quá hạn thanh toán",
                 "Liệt kê danh sách hóa đơn còn dư nợ hoặc đã quá hạn thanh toán, kèm số tiền đã trả, số dư còn nợ và số ngày quá hạn để đôn đốc thu hồi.",
                 GetRptFileStatus("rptCongNo.rpt"),
                 debtActions);
@@ -204,7 +204,7 @@ namespace AquaBill.WinForms.Forms
 
             Label lblTitle = new Label
             {
-                Text = "TRẠNG THÁI CẤU HÌNH CRYSTAL REPORTS 2022",
+                Text = "TRẠNG THÁI CẤU HÌNH HỆ THỐNG IN ẤN BÁO CÁO",
                 Font = UiTheme.FontBold,
                 ForeColor = UiTheme.PrimaryDark,
                 AutoSize = true,
@@ -217,7 +217,7 @@ namespace AquaBill.WinForms.Forms
 
             Label lblModeBadge = new Label
             {
-                Text = enabled ? "CrystalDecisions (.rpt)" : "PrintPreview Tích hợp",
+                Text = enabled ? "Báo cáo mẫu (.rpt)" : "Xem trước tích hợp",
                 Font = UiTheme.FontBold,
                 ForeColor = enabled ? UiTheme.Success : UiTheme.Primary,
                 BackColor = enabled ? Color.FromArgb(236, 253, 245) : Color.FromArgb(239, 246, 255),
@@ -231,12 +231,12 @@ namespace AquaBill.WinForms.Forms
             string folder = ConfigurationManager.AppSettings["CrystalReportFolder"] ?? "Reports";
             string xsdPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Reports", "AquaBillReportDataSet.xsd");
             string statusDesc = string.Format(
-                "• Chế độ hiện tại: {0}\n• Thư mục mẫu .rpt: {1}\\  |  DataSet XSD: {2}",
+                "• Chế độ hiện tại: {0}\n• Thư mục mẫu báo cáo: {1}\\  |  Cấu trúc dữ liệu báo cáo: {2}",
                 enabled
-                    ? "Đang bật SAP Crystal Reports Engine (UseCrystalReports = true)."
-                    : "Đang dùng PrintPreviewDialog tích hợp (UseCrystalReports = false — tự động mở CrystalReportViewer khi đặt 3 tệp .rpt vào thư mục Reports\\ và bật true trong App.config).",
+                    ? "Đang bật trình xem báo cáo mở rộng (.rpt)."
+                    : "Đang dùng trình xem trước và in trực tiếp tích hợp trong phần mềm (tự động hỗ trợ mẫu .rpt khi kích hoạt cấu hình).",
                 folder,
-                File.Exists(xsdPath) ? "Sẵn sàng (AquaBillReportDataSet.xsd)" : "Định nghĩa sẵn trong source Reports\\AquaBillReportDataSet.xsd");
+                File.Exists(xsdPath) ? "Đã sẵn sàng" : "Đã định nghĩa sẵn trong hệ thống");
 
             Label lblDesc = new Label
             {
@@ -342,8 +342,8 @@ namespace AquaBill.WinForms.Forms
             string folder = ConfigurationManager.AppSettings["CrystalReportFolder"] ?? "Reports";
             string rptPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, folder, rptFileName);
             return File.Exists(rptPath)
-                ? "Đã có tệp .rpt (Crystal Viewer)"
-                : "PrintPreview dự phòng";
+                ? "Đã có tệp mẫu (.rpt)"
+                : "Xem trước tích hợp";
         }
 
         private class InvoiceOption
@@ -368,7 +368,7 @@ namespace AquaBill.WinForms.Forms
                         {
                             Id = inv.Id,
                             Label = string.Format("{0}  –  {1}  (Kỳ {2} | {3:N0} đ | {4})",
-                                inv.InvoiceCode, inv.CustomerName, inv.Period, inv.TotalAmount, inv.Status)
+                                inv.InvoiceCode, inv.CustomerName, inv.Period, inv.TotalAmount, UiTheme.TranslateInvoiceStatus(inv.Status))
                         });
                     }
                     if (cboInvoice.Items.Count > 0)
