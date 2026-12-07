@@ -660,7 +660,7 @@ namespace AquaBill.WinForms.Forms
                 dlg.BackColor = Surface;
                 dlg.Font = FontBody;
                 dlg.KeyPreview = true;
-                dlg.Width = 460;
+                dlg.Width = 480;
 
                 Panel topAccent = new Panel { Dock = DockStyle.Top, Height = 4, BackColor = accent };
 
@@ -722,7 +722,7 @@ namespace AquaBill.WinForms.Forms
                     Font = FontBody,
                     ForeColor = TextPrimary,
                     AutoSize = true,
-                    MaximumSize = new Size(360, 0),
+                    MaximumSize = new Size(378, 0),
                     Location = new Point(74, 12),
                     UseMnemonic = false
                 };

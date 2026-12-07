@@ -368,13 +368,13 @@ namespace AquaBill.WinForms.Forms
 
             sidebarPanel.Controls.Add(menuStack);
 
-            int maxPref = 260;
+            int maxPref = 272;
             foreach (SidebarNavItem item in navItems)
             {
                 int pw = item.MeasurePreferredWidth();
                 if (pw > maxPref) maxPref = pw;
             }
-            sidebarBaseExpandedWidth = Math.Max(284, maxPref + 24);
+            sidebarBaseExpandedWidth = Math.Max(304, maxPref + 36);
 
             contentPanel = new Panel
             {
@@ -438,12 +438,12 @@ namespace AquaBill.WinForms.Forms
             int targetW;
             if (sidebarCollapsed)
             {
-                targetW = 68;
+                targetW = 72;
             }
             else
             {
-                int extra = Math.Max(0, (ClientSize.Width - 1180) / 14);
-                targetW = Math.Min(336, sidebarBaseExpandedWidth + extra);
+                int extra = Math.Max(0, (ClientSize.Width - 1180) / 10);
+                targetW = Math.Min(380, sidebarBaseExpandedWidth + extra);
             }
             if (sidebarPanel.Width != targetW)
             {
@@ -455,18 +455,61 @@ namespace AquaBill.WinForms.Forms
         private void SyncSidebarItemWidths()
         {
             if (menuStack == null) return;
-            int itemW = sidebarCollapsed ? 50 : Math.Max(200, menuStack.ClientSize.Width - 16);
-            foreach (Label gh in groupHeaders)
+            int scrollW = menuStack.VerticalScroll.Visible ? SystemInformation.VerticalScrollBarWidth : 0;
+            int itemW = sidebarCollapsed ? 52 : Math.Max(220, menuStack.ClientSize.Width - menuStack.Padding.Horizontal - scrollW);
+
+            // Phân bố chiều cao tự động cho thanh menu kéo dài cân đối theo chiều cao màn hình
+            int navCount = navItems.Count;
+            int hdrCount = groupHeaders.Count;
+            int availH = Math.Max(380, menuStack.ClientSize.Height - menuStack.Padding.Vertical);
+            int baseItemH = Math.Max(34, TextRenderer.MeasureText("ĐÁgpy", UiTheme.FontBold).Height + 13);
+            Font hdrFontRef = groupHeaders.Count > 0 ? groupHeaders[0].Font : UiTheme.FontBold;
+            int hdrH = Math.Max(16, TextRenderer.MeasureText("ĐÁ", hdrFontRef).Height + 2);
+
+            int itemH = baseItemH;
+            int hdrTopMargin = 8;
+            int itemBottomGap = 2;
+
+            if (navCount > 0)
             {
+                int compactNeed = hdrCount * (hdrH + 10) + navCount * (baseItemH + 2);
+                int surplus = Math.Max(0, availH - compactNeed);
+                if (surplus > 24)
+                {
+                    int extraGapPerHdr = Math.Min(12, surplus / Math.Max(1, hdrCount * 5));
+                    hdrTopMargin = 8 + extraGapPerHdr;
+                    itemBottomGap = surplus > 140 ? 4 : 3;
+
+                    int reservedHdr = hdrCount > 0
+                        ? (hdrH + 4 + 3) + Math.Max(0, hdrCount - 1) * (hdrH + hdrTopMargin + 3)
+                        : 0;
+                    int remainForItems = Math.Max(navCount * baseItemH, availH - reservedHdr - navCount * (1 + itemBottomGap) - 8);
+                    itemH = Math.Min(54, Math.Max(baseItemH, remainForItems / navCount));
+                }
+            }
+
+            menuStack.SuspendLayout();
+            for (int i = 0; i < groupHeaders.Count; i++)
+            {
+                Label gh = groupHeaders[i];
                 gh.Visible = !sidebarCollapsed;
-                if (gh.Width != itemW - 8) gh.Width = itemW - 8;
+                int topM = (i == 0) ? 4 : hdrTopMargin;
+                Padding targetMargin = new Padding(12, topM, 0, 3);
+                if (gh.Margin != targetMargin) gh.Margin = targetMargin;
+                if (gh.Height != hdrH) gh.Height = hdrH;
+                int ghW = Math.Max(140, itemW - 14);
+                if (gh.Width != ghW) gh.Width = ghW;
             }
             foreach (SidebarNavItem item in navItems)
             {
                 item.Collapsed = sidebarCollapsed;
+                Padding itemMargin = new Padding(0, 1, 0, itemBottomGap);
+                if (item.Margin != itemMargin) item.Margin = itemMargin;
                 if (item.Width != itemW) item.Width = itemW;
+                if (item.Height != itemH) item.Height = itemH;
                 item.Invalidate();
             }
+            menuStack.ResumeLayout(true);
         }
 
         private void ToggleSidebar()

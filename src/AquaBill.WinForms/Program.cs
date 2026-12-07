@@ -30,7 +30,7 @@ namespace AquaBill.WinForms
 
         private static void OnThreadException(object sender, ThreadExceptionEventArgs e)
         {
-            MessageBox.Show(
+            UiTheme.ShowMessage(
                 "Đã xảy ra lỗi khi xử lý thao tác: " + e.Exception.Message,
                 "AquaBill",
                 MessageBoxButtons.OK,
@@ -42,7 +42,7 @@ namespace AquaBill.WinForms
             Exception ex = e.ExceptionObject as Exception;
             if (ex != null)
             {
-                MessageBox.Show(
+                UiTheme.ShowMessage(
                     "Lỗi hệ thống không mong muốn: " + ex.Message,
                     "AquaBill",
                     MessageBoxButtons.OK,

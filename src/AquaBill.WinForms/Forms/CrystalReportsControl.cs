@@ -28,8 +28,13 @@ namespace AquaBill.WinForms.Forms
 
         private ComboBox cboZoom;
         private Label lblPreviewTitle;
-        private PrintPreviewControl previewControl;
-        private PrintDocument currentDoc;
+        private SoftwarePrintPreviewControl previewControl;
+        private CrystalReportService.AquaPrintSource currentSource;
+        private TableLayoutPanel mainSplit;
+        private ErpButton btnPrint;
+        private ErpButton btnExportPng;
+        private ErpButton btnFullPreview;
+        private ErpButton btnRefresh;
 
         private List<Invoice> invoices = new List<Invoice>();
         private List<Customer> customers = new List<Customer>();
@@ -51,7 +56,7 @@ namespace AquaBill.WinForms.Forms
                 "Trung tâm Báo cáo & In ấn Chứng từ",
                 "Chọn mẫu hóa đơn, chứng từ hoặc báo cáo ở cột trái để xem trước bản in trực tiếp và xuất in.");
 
-            TableLayoutPanel mainSplit = new TableLayoutPanel
+            mainSplit = new TableLayoutPanel
             {
                 Dock = DockStyle.Fill,
                 ColumnCount = 2,
@@ -59,7 +64,7 @@ namespace AquaBill.WinForms.Forms
                 BackColor = UiTheme.Background,
                 Padding = new Padding(0, 4, 0, 0)
             };
-            mainSplit.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 344f));
+            mainSplit.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 368f));
             mainSplit.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f));
             mainSplit.RowStyles.Add(new RowStyle(SizeType.Percent, 100f));
 
@@ -120,7 +125,7 @@ namespace AquaBill.WinForms.Forms
                 delegate { if (!isBindingData && selectedReportIndex == 8) RefreshLivePreview(); });
             leftStack.Controls.Add(debtPickSection);
 
-            ErpButton btnPrint = new ErpButton
+            btnPrint = new ErpButton
             {
                 Text = "In ra máy in",
                 Kind = ErpButtonKind.Primary,
@@ -128,11 +133,23 @@ namespace AquaBill.WinForms.Forms
                 AutoFitWidth = false,
                 Width = cardWidth,
                 Height = 38,
-                Margin = new Padding(0, 6, 0, 8)
+                Margin = new Padding(0, 8, 0, 8)
             };
             btnPrint.Click += OnPrintDirectClick;
 
-            ErpButton btnFullPreview = new ErpButton
+            btnExportPng = new ErpButton
+            {
+                Text = "Lưu bản in ra ảnh (.png)",
+                Kind = ErpButtonKind.Secondary,
+                Icon = ErpIcon.Invoice,
+                AutoFitWidth = false,
+                Width = cardWidth,
+                Height = 36,
+                Margin = new Padding(0, 0, 0, 8)
+            };
+            btnExportPng.Click += OnExportPngClick;
+
+            btnFullPreview = new ErpButton
             {
                 Text = "Mở xem toàn màn hình",
                 Kind = ErpButtonKind.Secondary,
@@ -144,7 +161,7 @@ namespace AquaBill.WinForms.Forms
             };
             btnFullPreview.Click += OnOpenFullPreviewClick;
 
-            ErpButton btnRefresh = new ErpButton
+            btnRefresh = new ErpButton
             {
                 Text = "Làm mới dữ liệu",
                 Kind = ErpButtonKind.Secondary,
@@ -156,12 +173,12 @@ namespace AquaBill.WinForms.Forms
             };
             btnRefresh.Click += delegate { LoadAllReportData(); };
 
-            leftStack.Controls.AddRange(new Control[] { btnPrint, btnFullPreview, btnRefresh });
+            leftStack.Controls.AddRange(new Control[] { btnPrint, btnExportPng, btnFullPreview, btnRefresh });
             leftCard.Controls.Add(leftStack);
 
             mainSplit.SizeChanged += delegate
             {
-                int leftColW = Math.Min(420, Math.Max(336, (int)(mainSplit.ClientSize.Width * 0.34)));
+                int leftColW = Math.Min(450, Math.Max(352, (int)(mainSplit.ClientSize.Width * 0.34)));
                 if ((int)mainSplit.ColumnStyles[0].Width != leftColW)
                 {
                     mainSplit.ColumnStyles[0].Width = leftColW;
@@ -170,36 +187,7 @@ namespace AquaBill.WinForms.Forms
 
             leftStack.SizeChanged += delegate
             {
-                int scrollbarPad = leftStack.VerticalScroll.Visible ? SystemInformation.VerticalScrollBarWidth + 8 : 10;
-                int targetW = Math.Max(260, leftStack.ClientSize.Width - scrollbarPad);
-                foreach (Panel card in optionCards)
-                {
-                    if (card.Width != targetW)
-                    {
-                        card.Width = targetW;
-                        foreach (Control sub in card.Controls)
-                        {
-                            sub.Width = Math.Max(180, targetW - 20);
-                        }
-                    }
-                }
-                Panel[] pickers = new Panel[] { invoicePickSection, customerPickSection, paymentPickSection, debtPickSection };
-                foreach (Panel sec in pickers)
-                {
-                    if (sec != null && sec.Width != targetW)
-                    {
-                        sec.Width = targetW;
-                        foreach (Control sub in sec.Controls)
-                        {
-                            if (sub is ErpCard) sub.Width = targetW;
-                        }
-                    }
-                }
-                ErpButton[] btns = new ErpButton[] { btnPrint, btnFullPreview, btnRefresh };
-                foreach (ErpButton b in btns)
-                {
-                    if (b.Width != targetW) b.Width = targetW;
-                }
+                RelayoutLeftStack();
             };
 
             // RIGHT PANE: Live Embedded PrintPreview
@@ -213,7 +201,7 @@ namespace AquaBill.WinForms.Forms
             Panel previewTopBar = new Panel
             {
                 Dock = DockStyle.Top,
-                Height = 54,
+                Height = 52,
                 BackColor = UiTheme.Surface,
                 Padding = new Padding(0, 0, 0, 8)
             };
@@ -228,7 +216,7 @@ namespace AquaBill.WinForms.Forms
                 Dock = DockStyle.Fill,
                 TextAlign = ContentAlignment.MiddleLeft,
                 AutoEllipsis = true,
-                Padding = new Padding(2, 0, 8, 0),
+                Padding = new Padding(2, 0, 12, 0),
                 UseMnemonic = false
             };
 
@@ -240,7 +228,8 @@ namespace AquaBill.WinForms.Forms
                 FlowDirection = FlowDirection.LeftToRight,
                 WrapContents = false,
                 BackColor = UiTheme.Surface,
-                Margin = new Padding(0)
+                Margin = new Padding(0),
+                Padding = new Padding(0, 2, 0, 0)
             };
             Label lZoom = new Label
             {
@@ -255,11 +244,13 @@ namespace AquaBill.WinForms.Forms
                 new UiTheme.UiOption("auto", "Tự động vừa trang"),
                 new UiTheme.UiOption("0.75", "75%"),
                 new UiTheme.UiOption("1.0", "100%"),
-                new UiTheme.UiOption("1.25", "125%")
+                new UiTheme.UiOption("1.25", "125%"),
+                new UiTheme.UiOption("1.5", "150%")
             });
             cboZoom.SelectedIndex = 0;
             cboZoom.SelectedIndexChanged += delegate { ApplyZoom(); };
-            ErpCard zoomWrap = UiTheme.CreateComboWrapper(cboZoom, 168, new Padding(0));
+            int zoomW = Math.Max(214, TextRenderer.MeasureText("Tự động vừa trang", UiTheme.FontBody).Width + 72);
+            ErpCard zoomWrap = UiTheme.CreateComboWrapper(cboZoom, zoomW, new Padding(0));
 
             zoomBar.Controls.Add(lZoom);
             zoomBar.Controls.Add(zoomWrap);
@@ -267,30 +258,24 @@ namespace AquaBill.WinForms.Forms
             previewTopBar.Controls.Add(zoomBar);
             previewTopBar.Controls.Add(topLine);
 
-            Panel previewSurface = new Panel
+            ErpCard previewFrame = new ErpCard
             {
                 Dock = DockStyle.Fill,
-                BackColor = Color.FromArgb(224, 236, 248),
-                Padding = new Padding(8)
+                FillColor = Color.FromArgb(221, 235, 247),
+                BorderColor = UiTheme.Border,
+                CornerRadius = 10,
+                Padding = new Padding(2),
+                Margin = new Padding(0, 8, 0, 0)
             };
 
-            previewControl = new PrintPreviewControl
+            previewControl = new SoftwarePrintPreviewControl
             {
                 Dock = DockStyle.Fill,
-                BackColor = Color.FromArgb(224, 236, 248),
-                UseAntiAlias = true,
                 AutoZoom = true
             };
-            previewControl.HandleCreated += delegate
-            {
-                if (previewControl.Document != null)
-                {
-                    previewControl.InvalidatePreview();
-                }
-            };
-            previewSurface.Controls.Add(previewControl);
+            previewFrame.Controls.Add(previewControl);
 
-            rightCard.Controls.Add(previewSurface);
+            rightCard.Controls.Add(previewFrame);
             rightCard.Controls.Add(previewTopBar);
 
             mainSplit.Controls.Add(leftCard, 0, 0);
@@ -339,27 +324,35 @@ namespace AquaBill.WinForms.Forms
                 Height = 84,
                 Margin = new Padding(0, 0, 0, 8),
                 Cursor = Cursors.Hand,
-                BackColor = UiTheme.Background
+                Tag = index,
+                BackColor = Color.Transparent
             };
+            bool hovered = false;
+            typeof(Panel).InvokeMember("DoubleBuffered",
+                System.Reflection.BindingFlags.SetProperty | System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic,
+                null, p, new object[] { true });
 
             p.Paint += delegate(object s, PaintEventArgs e)
             {
+                e.Graphics.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
                 bool active = (selectedReportIndex == index);
-                Color bg = active ? UiTheme.SurfaceTint : UiTheme.SurfaceTintSoft;
-                Color bd = active ? UiTheme.Primary : UiTheme.Border;
+                Color bg = active ? UiTheme.SurfaceTint : (hovered ? UiTheme.SurfaceTintSoft : Color.White);
+                Color bd = active ? UiTheme.Primary : (hovered ? UiTheme.AccentLight : UiTheme.Border);
+                Rectangle rect = new Rectangle(0, 0, Math.Max(10, p.Width - 1), Math.Max(10, p.Height - 1));
+                using (System.Drawing.Drawing2D.GraphicsPath path = VectorIcons.CreateRoundRect(rect, 9))
                 using (SolidBrush br = new SolidBrush(bg))
-                {
-                    e.Graphics.FillRectangle(br, p.ClientRectangle);
-                }
                 using (Pen pen = new Pen(bd, active ? 1.5f : 1f))
                 {
-                    e.Graphics.DrawRectangle(pen, 0, 0, p.Width - 1, p.Height - 1);
-                }
-                if (active)
-                {
-                    using (SolidBrush bar = new SolidBrush(UiTheme.Primary))
+                    e.Graphics.FillPath(br, path);
+                    e.Graphics.DrawPath(pen, path);
+                    if (active)
                     {
-                        e.Graphics.FillRectangle(bar, 0, 0, 5, p.Height);
+                        using (SolidBrush bar = new SolidBrush(UiTheme.Primary))
+                        {
+                            e.Graphics.SetClip(path);
+                            e.Graphics.FillRectangle(bar, 0, 0, 5, p.Height);
+                            e.Graphics.ResetClip();
+                        }
                     }
                 }
             };
@@ -369,23 +362,36 @@ namespace AquaBill.WinForms.Forms
                 Text = title,
                 Font = UiTheme.FontBold,
                 ForeColor = UiTheme.TextPrimary,
-                Location = new Point(12, 8),
-                Size = new Size(width - 20, 22),
-                AutoEllipsis = true,
+                Location = new Point(14, 9),
+                Size = new Size(width - 28, 22),
+                AutoSize = false,
+                BackColor = Color.Transparent,
                 UseMnemonic = false,
                 Cursor = Cursors.Hand
             };
             Label lDesc = new Label
             {
                 Text = desc,
-                Font = new Font("Segoe UI", 8.2f),
+                Font = new Font("Segoe UI", 8.4f),
                 ForeColor = UiTheme.TextSecondary,
-                Location = new Point(12, 31),
-                Size = new Size(width - 20, 44),
+                Location = new Point(14, 33),
+                Size = new Size(width - 28, 40),
+                AutoSize = false,
+                BackColor = Color.Transparent,
                 UseMnemonic = false,
                 Cursor = Cursors.Hand
             };
 
+            EventHandler enter = delegate { hovered = true; p.Invalidate(); };
+            EventHandler leave = delegate
+            {
+                Point pt = p.PointToClient(Cursor.Position);
+                if (!p.ClientRectangle.Contains(pt))
+                {
+                    hovered = false;
+                    p.Invalidate();
+                }
+            };
             EventHandler pick = delegate
             {
                 selectedReportIndex = index;
@@ -395,11 +401,81 @@ namespace AquaBill.WinForms.Forms
             p.Click += pick;
             lTitle.Click += pick;
             lDesc.Click += pick;
+            p.MouseEnter += enter;
+            lTitle.MouseEnter += enter;
+            lDesc.MouseEnter += enter;
+            p.MouseLeave += leave;
+            lTitle.MouseLeave += leave;
+            lDesc.MouseLeave += leave;
 
             p.Controls.Add(lTitle);
             p.Controls.Add(lDesc);
             optionCards.Add(p);
             stack.Controls.Add(p);
+        }
+
+        private void RelayoutLeftStack()
+        {
+            if (leftStack == null || leftStack.ClientSize.Width <= 40) return;
+            int scrollbarPad = SystemInformation.VerticalScrollBarWidth + 8;
+            int targetW = Math.Max(260, leftStack.ClientSize.Width - scrollbarPad);
+            int textW = Math.Max(180, targetW - 28);
+
+            leftStack.SuspendLayout();
+            foreach (Panel card in optionCards)
+            {
+                if (card.Controls.Count >= 2)
+                {
+                    Label lTitle = card.Controls[0] as Label;
+                    Label lDesc = card.Controls[1] as Label;
+                    if (lTitle != null && lDesc != null)
+                    {
+                        int titleH = TextRenderer.MeasureText(
+                            lTitle.Text, lTitle.Font, new Size(textW, 200),
+                            TextFormatFlags.WordBreak | TextFormatFlags.NoPrefix | TextFormatFlags.TextBoxControl).Height;
+                        int descH = TextRenderer.MeasureText(
+                            lDesc.Text, lDesc.Font, new Size(textW, 300),
+                            TextFormatFlags.WordBreak | TextFormatFlags.NoPrefix | TextFormatFlags.TextBoxControl).Height;
+                        titleH = Math.Max(20, titleH + 2);
+                        descH = Math.Max(20, descH + 2);
+
+                        lTitle.Bounds = new Rectangle(14, 9, textW, titleH);
+                        lDesc.Bounds = new Rectangle(14, 9 + titleH + 4, textW, descH);
+                        int needH = 9 + titleH + 4 + descH + 10;
+                        card.Size = new Size(targetW, needH);
+                    }
+                }
+            }
+
+            Panel[] pickers = new Panel[] { invoicePickSection, customerPickSection, paymentPickSection, debtPickSection };
+            foreach (Panel sec in pickers)
+            {
+                if (sec == null) continue;
+                int lblH = 22;
+                int comboTop = 26;
+                foreach (Control sub in sec.Controls)
+                {
+                    if (sub is Label)
+                    {
+                        lblH = Math.Max(20, TextRenderer.MeasureText(sub.Text, sub.Font, new Size(targetW, 100), TextFormatFlags.WordBreak | TextFormatFlags.NoPrefix).Height + 4);
+                        sub.Bounds = new Rectangle(0, 2, targetW, lblH);
+                        comboTop = 2 + lblH + 4;
+                    }
+                    else if (sub is ErpCard)
+                    {
+                        sub.Location = new Point(0, comboTop);
+                        sub.Width = targetW;
+                    }
+                }
+                sec.Size = new Size(targetW, comboTop + 42);
+            }
+
+            ErpButton[] btns = new ErpButton[] { btnPrint, btnExportPng, btnFullPreview, btnRefresh };
+            foreach (ErpButton b in btns)
+            {
+                if (b != null && b.Width != targetW) b.Width = targetW;
+            }
+            leftStack.ResumeLayout(true);
         }
 
         private void UpdateOptionCardStyles()
@@ -412,6 +488,7 @@ namespace AquaBill.WinForms.Forms
             if (customerPickSection != null) customerPickSection.Visible = (selectedReportIndex == 5 || selectedReportIndex == 6);
             if (paymentPickSection != null) paymentPickSection.Visible = (selectedReportIndex == 7 || selectedReportIndex == 9);
             if (debtPickSection != null) debtPickSection.Visible = (selectedReportIndex == 8);
+            RelayoutLeftStack();
 
             if (lblPreviewTitle != null)
             {
@@ -528,37 +605,37 @@ namespace AquaBill.WinForms.Forms
                 });
         }
 
-        private PrintDocument BuildActiveDocument()
+        private CrystalReportService.AquaPrintSource BuildActiveSource()
         {
             if (selectedReportIndex == 0)
             {
                 ReportOption<Invoice> opt = cboInvoice.SelectedItem as ReportOption<Invoice>;
                 if (opt == null || opt.Item == null) return null;
-                return CrystalReportService.CreateInvoicePrintDocument(opt.Item.Id);
+                return CrystalReportService.CreateInvoicePrintSource(opt.Item.Id);
             }
             if (selectedReportIndex == 1)
             {
-                return CrystalReportService.CreateRevenuePrintDocument();
+                return CrystalReportService.CreateRevenuePrintSource();
             }
             if (selectedReportIndex == 2)
             {
-                return CrystalReportService.CreateDebtPrintDocument();
+                return CrystalReportService.CreateDebtPrintSource();
             }
             if (selectedReportIndex == 3)
             {
-                return CrystalReportService.CreateVatSalesLedgerDocument();
+                return CrystalReportService.CreateVatSalesLedgerSource();
             }
             if (selectedReportIndex == 4)
             {
-                return CrystalReportService.CreateReadingBookDocument(AppRepositories.GetReadings());
+                return CrystalReportService.CreateReadingBookSource(AppRepositories.GetReadings());
             }
             if (selectedReportIndex == 5 || selectedReportIndex == 6)
             {
                 ReportOption<Customer> cOpt = cboCustomer.SelectedItem as ReportOption<Customer>;
                 if (cOpt == null || cOpt.Item == null) return null;
                 return selectedReportIndex == 5
-                    ? CrystalReportService.CreateRegistrationFormDocument(cOpt.Item)
-                    : CrystalReportService.CreateWaterContractDocument(cOpt.Item);
+                    ? CrystalReportService.CreateRegistrationFormSource(cOpt.Item)
+                    : CrystalReportService.CreateWaterContractSource(cOpt.Item);
             }
             if (selectedReportIndex == 7 || selectedReportIndex == 9)
             {
@@ -566,32 +643,28 @@ namespace AquaBill.WinForms.Forms
                 if (pOpt == null || pOpt.Item == null) return null;
                 Invoice inv = AppRepositories.GetInvoiceById(pOpt.Item.InvoiceId);
                 return selectedReportIndex == 7
-                    ? CrystalReportService.CreatePaymentReceiptDocument(pOpt.Item, inv)
-                    : CrystalReportService.CreateCashReceiptDocument(pOpt.Item, inv);
+                    ? CrystalReportService.CreatePaymentReceiptSource(pOpt.Item, inv)
+                    : CrystalReportService.CreateCashReceiptSource(pOpt.Item, inv);
             }
             ReportOption<DebtRow> dOpt = cboDebt.SelectedItem as ReportOption<DebtRow>;
             if (dOpt == null || dOpt.Item == null) return null;
             Invoice debtInv = AppRepositories.GetInvoiceById(dOpt.Item.InvoiceId);
-            return CrystalReportService.CreateDebtNoticeDocument(dOpt.Item, debtInv);
+            return CrystalReportService.CreateDebtNoticeSource(dOpt.Item, debtInv);
         }
 
         private void RefreshLivePreview()
         {
             try
             {
-                PrintDocument nextDoc = BuildActiveDocument();
-                PrintDocument oldDoc = currentDoc;
-                currentDoc = nextDoc;
-                previewControl.Document = currentDoc;
+                currentSource = BuildActiveSource();
+                if (currentSource == null)
+                {
+                    previewControl.ClearPages();
+                    return;
+                }
+                List<Bitmap> pages = currentSource.RenderPages(1.6f);
+                previewControl.SetPages(pages);
                 ApplyZoom();
-                if (previewControl.IsHandleCreated && currentDoc != null)
-                {
-                    previewControl.InvalidatePreview();
-                }
-                if (oldDoc != null)
-                {
-                    oldDoc.Dispose();
-                }
             }
             catch (Exception ex)
             {
@@ -622,25 +695,35 @@ namespace AquaBill.WinForms.Forms
         {
             try
             {
-                using (PrintDocument doc = BuildActiveDocument())
+                CrystalReportService.AquaPrintSource src = BuildActiveSource();
+                if (src == null)
                 {
-                    if (doc == null)
-                    {
-                        UiTheme.ShowMessage("Chưa có dữ liệu chứng từ để in.", "AquaBill", MessageBoxButtons.OK, MessageBoxIcon.Information);
-                        return;
-                    }
-                    using (PrintDialog pd = new PrintDialog { Document = doc, UseEXDialog = true })
-                    {
-                        if (pd.ShowDialog() == DialogResult.OK)
-                        {
-                            doc.Print();
-                        }
-                    }
+                    UiTheme.ShowMessage("Chưa có dữ liệu chứng từ để in.", "AquaBill", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    return;
                 }
+                CrystalReportService.PrintSourceWithFallback(src, src.DocumentName);
             }
             catch (Exception ex)
             {
                 UiTheme.ShowMessage("Lỗi khi in: " + ex.Message, "AquaBill", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
+        }
+
+        private void OnExportPngClick(object sender, EventArgs e)
+        {
+            try
+            {
+                CrystalReportService.AquaPrintSource src = BuildActiveSource();
+                if (src == null)
+                {
+                    UiTheme.ShowMessage("Chưa có dữ liệu chứng từ để xuất ảnh.", "AquaBill", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    return;
+                }
+                CrystalReportService.SaveSourcePagesAsPng(src, src.DocumentName);
+            }
+            catch (Exception ex)
+            {
+                UiTheme.ShowMessage("Lỗi xuất ảnh: " + ex.Message, "AquaBill", MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
         }
 
@@ -719,13 +802,9 @@ namespace AquaBill.WinForms.Forms
             {
                 if (previewControl != null)
                 {
-                    previewControl.Document = null;
+                    previewControl.ClearPages();
                 }
-                if (currentDoc != null)
-                {
-                    currentDoc.Dispose();
-                    currentDoc = null;
-                }
+                currentSource = null;
             }
             base.Dispose(disposing);
         }

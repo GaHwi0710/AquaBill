@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Drawing.Text;
@@ -339,9 +340,12 @@ namespace AquaBill.WinForms.Components
         public int MeasurePreferredWidth()
         {
             if (string.IsNullOrEmpty(LabelText)) return 68;
-            Size sz = TextRenderer.MeasureText(LabelText, UiTheme.FontBold, new Size(int.MaxValue, int.MaxValue),
-                TextFormatFlags.SingleLine | TextFormatFlags.NoPrefix);
-            return sz.Width + 70;
+            using (Font f = new Font("Segoe UI", 10.5f, FontStyle.Bold))
+            {
+                Size sz = TextRenderer.MeasureText(LabelText, f, new Size(int.MaxValue, int.MaxValue),
+                    TextFormatFlags.SingleLine | TextFormatFlags.NoPrefix);
+                return sz.Width + 82;
+            }
         }
 
         protected override void OnMouseEnter(EventArgs e) { hovering = true; Invalidate(); base.OnMouseEnter(e); }
@@ -357,8 +361,8 @@ namespace AquaBill.WinForms.Components
                 ? UiTheme.Primary
                 : (hovering ? Color.FromArgb(19, 86, 133) : UiTheme.Secondary);
 
-            RectangleF bgRect = new RectangleF(4f, 1f, Math.Max(8, Width - 8), Math.Max(8, Height - 2));
-            using (GraphicsPath path = VectorIcons.CreateRoundRect(bgRect, 7f))
+            RectangleF bgRect = new RectangleF(2f, 2f, Math.Max(8, Width - 4), Math.Max(8, Height - 4));
+            using (GraphicsPath path = VectorIcons.CreateRoundRect(bgRect, 9f))
             using (SolidBrush bBrush = new SolidBrush(bg))
             {
                 g.FillPath(bBrush, path);
@@ -368,24 +372,177 @@ namespace AquaBill.WinForms.Components
             {
                 using (SolidBrush accent = new SolidBrush(UiTheme.AccentLight))
                 {
-                    g.FillRectangle(accent, 4f, 7f, 3f, Height - 14f);
+                    g.FillRectangle(accent, 2f, 8f, 3.5f, Math.Max(8f, Height - 16f));
                 }
             }
 
-            Color fg = Active ? Color.White : (hovering ? Color.White : Color.FromArgb(219, 234, 254));
+            Color fg = Active ? Color.White : (hovering ? Color.White : Color.FromArgb(224, 238, 254));
             Color iconColor = Active ? Color.FromArgb(224, 242, 254) : fg;
-            float iconX = Collapsed ? (Width - 16f) / 2f : 16f;
-            VectorIcons.Draw(g, Icon, new RectangleF(iconX, (Height - 16f) / 2f, 16f, 16f), iconColor, 1.75f);
+            float iconSize = Height >= 44 ? 18.5f : 17f;
+            float iconX = Collapsed ? (Width - iconSize) / 2f : 16f;
+            VectorIcons.Draw(g, Icon, new RectangleF(iconX, (Height - iconSize) / 2f, iconSize, iconSize), iconColor, 1.85f);
 
             if (!Collapsed && !string.IsNullOrEmpty(LabelText))
             {
-                using (Font f = Active ? new Font("Segoe UI", 9.5f, FontStyle.Bold) : new Font("Segoe UI", 9.5f, FontStyle.Regular))
+                float fontPt = Height >= 46 ? 10.6f : (Height >= 40 ? 10.2f : 9.8f);
+                using (Font f = Active ? new Font("Segoe UI", fontPt, FontStyle.Bold) : new Font("Segoe UI", fontPt, FontStyle.Regular))
                 {
-                    Rectangle textRect = new Rectangle(40, 0, Math.Max(20, Width - 48), Height);
+                    Rectangle textRect = new Rectangle(44, 0, Math.Max(20, Width - 50), Height);
                     TextRenderer.DrawText(g, LabelText, f, textRect, fg,
                         TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
                 }
             }
+        }
+    }
+
+    public class SoftwarePrintPreviewControl : Panel
+    {
+        private readonly List<Bitmap> pages = new List<Bitmap>();
+        private bool autoZoom = true;
+        private double zoomFactor = 1.0;
+
+        public bool AutoZoom
+        {
+            get { return autoZoom; }
+            set { autoZoom = value; RecalcScrollAndPaint(); }
+        }
+
+        public double Zoom
+        {
+            get { return zoomFactor; }
+            set { zoomFactor = Math.Max(0.3, Math.Min(3.0, value)); autoZoom = false; RecalcScrollAndPaint(); }
+        }
+
+        public int PageCount { get { return pages.Count; } }
+
+        public SoftwarePrintPreviewControl()
+        {
+            BackColor = Color.FromArgb(221, 235, 247);
+            AutoScroll = true;
+            DoubleBuffered = true;
+            SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
+        }
+
+        public void SetPages(List<Bitmap> renderedPages)
+        {
+            ClearPages();
+            if (renderedPages != null)
+            {
+                pages.AddRange(renderedPages);
+            }
+            AutoScrollPosition = new Point(0, 0);
+            RecalcScrollAndPaint();
+        }
+
+        public void ClearPages()
+        {
+            foreach (Bitmap bmp in pages)
+            {
+                if (bmp != null) bmp.Dispose();
+            }
+            pages.Clear();
+        }
+
+        public List<Bitmap> GetPageCopies()
+        {
+            List<Bitmap> list = new List<Bitmap>();
+            foreach (Bitmap b in pages)
+            {
+                if (b != null) list.Add(new Bitmap(b));
+            }
+            return list;
+        }
+
+        protected override void OnSizeChanged(EventArgs e)
+        {
+            base.OnSizeChanged(e);
+            RecalcScrollAndPaint();
+        }
+
+        private float ComputeScaleForPage(Bitmap bmp)
+        {
+            if (bmp == null) return 1f;
+            int availW = Math.Max(220, ClientSize.Width - SystemInformation.VerticalScrollBarWidth - 40);
+            int availH = Math.Max(220, ClientSize.Height - 36);
+            if (autoZoom)
+            {
+                float sx = (float)availW / bmp.Width;
+                float sy = (float)availH / bmp.Height;
+                return Math.Max(0.25f, Math.Min(sx, sy));
+            }
+            // Các trang được render ở 150 DPI (1.5x so với điểm logical 100 DPI)
+            return (float)(zoomFactor / 1.5);
+        }
+
+        private void RecalcScrollAndPaint()
+        {
+            if (pages.Count == 0)
+            {
+                AutoScrollMinSize = Size.Empty;
+                Invalidate();
+                return;
+            }
+            int maxW = 0;
+            int totalH = 18;
+            foreach (Bitmap bmp in pages)
+            {
+                float sc = ComputeScaleForPage(bmp);
+                int dw = Math.Max(120, (int)Math.Round(bmp.Width * sc));
+                int dh = Math.Max(120, (int)Math.Round(bmp.Height * sc));
+                if (dw > maxW) maxW = dw;
+                totalH += dh + 22;
+            }
+            AutoScrollMinSize = autoZoom ? Size.Empty : new Size(maxW + 40, totalH);
+            Invalidate();
+        }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            base.OnPaint(e);
+            Graphics g = e.Graphics;
+            g.Clear(BackColor);
+
+            if (pages.Count == 0)
+            {
+                TextRenderer.DrawText(g, "Chưa có dữ liệu bản xem trước.", UiTheme.FontSubtitle, ClientRectangle, UiTheme.TextSecondary,
+                    TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
+                return;
+            }
+
+            g.InterpolationMode = InterpolationMode.HighQualityBicubic;
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+
+            int scrollX = AutoScrollPosition.X;
+            int y = 18 + AutoScrollPosition.Y;
+            int viewW = Math.Max(240, ClientSize.Width);
+
+            for (int i = 0; i < pages.Count; i++)
+            {
+                Bitmap bmp = pages[i];
+                float sc = ComputeScaleForPage(bmp);
+                int dw = Math.Max(120, (int)Math.Round(bmp.Width * sc));
+                int dh = Math.Max(120, (int)Math.Round(bmp.Height * sc));
+                int x = Math.Max(18, (viewW - dw) / 2) + scrollX;
+
+                using (SolidBrush sh = new SolidBrush(Color.FromArgb(26, 15, 76, 129)))
+                {
+                    g.FillRectangle(sh, x + 3, y + 4, dw, dh);
+                }
+                g.FillRectangle(Brushes.White, x, y, dw, dh);
+                g.DrawImage(bmp, new Rectangle(x, y, dw, dh));
+                using (Pen bd = new Pen(Color.FromArgb(148, 184, 215), 1f))
+                {
+                    g.DrawRectangle(bd, x, y, dw, dh);
+                }
+
+                y += dh + 22;
+            }
+        }
+
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing) ClearPages();
+            base.Dispose(disposing);
         }
     }
 }

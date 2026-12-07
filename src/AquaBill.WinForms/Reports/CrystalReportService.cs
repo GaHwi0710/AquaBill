@@ -115,67 +115,199 @@ namespace AquaBill.WinForms.Reports
                 "FROM dbo.vw_InvoiceSummary WHERE status <> 'cancelled' ORDER BY issue_date DESC, id DESC");
         }
 
-        public static PrintDocument CreateInvoicePrintDocument(int invoiceId)
+        public sealed class AquaPrintSource
+        {
+            public string DocumentName { get; set; }
+            public bool Landscape { get; set; }
+            public Action BeginPrintAction { get; set; }
+            public PrintPageEventHandler PrintPageHandler { get; set; }
+
+            public int PageWidthDisplay { get { return Landscape ? 1169 : 827; } }
+            public int PageHeightDisplay { get { return Landscape ? 827 : 1169; } }
+
+            public List<Bitmap> RenderPages(float dpiScale)
+            {
+                if (dpiScale < 1.0f) dpiScale = 1.5f;
+                int wDisp = PageWidthDisplay;
+                int hDisp = PageHeightDisplay;
+                int bmpW = Math.Max(100, (int)Math.Round(wDisp * dpiScale));
+                int bmpH = Math.Max(100, (int)Math.Round(hDisp * dpiScale));
+
+                List<Bitmap> pages = new List<Bitmap>();
+                if (PrintPageHandler == null) return pages;
+
+                if (BeginPrintAction != null) BeginPrintAction();
+
+                Rectangle bounds = new Rectangle(0, 0, wDisp, hDisp);
+                const int safetyMaxPages = 60;
+                for (int i = 0; i < safetyMaxPages; i++)
+                {
+                    Bitmap bmp = new Bitmap(bmpW, bmpH);
+                    bmp.SetResolution(100f, 100f);
+                    bool hasMore = false;
+                    using (Graphics g = Graphics.FromImage(bmp))
+                    {
+                        g.Clear(Color.White);
+                        g.PageUnit = GraphicsUnit.Pixel;
+                        g.SmoothingMode = SmoothingMode.AntiAlias;
+                        g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.ClearTypeGridFit;
+                        g.InterpolationMode = InterpolationMode.HighQualityBicubic;
+                        g.ScaleTransform(dpiScale, dpiScale);
+
+                        PrintPageEventArgs args = new PrintPageEventArgs(g, bounds, bounds, null);
+                        args.HasMorePages = false;
+                        PrintPageHandler(this, args);
+                        hasMore = args.HasMorePages;
+                    }
+                    pages.Add(bmp);
+                    if (!hasMore) break;
+                }
+                return pages;
+            }
+
+            public PrintDocument ToPrintDocument()
+            {
+                PrintDocument doc = new PrintDocument();
+                if (!string.IsNullOrEmpty(DocumentName)) doc.DocumentName = DocumentName;
+                if (Landscape)
+                {
+                    doc.DefaultPageSettings.Landscape = true;
+                }
+                if (BeginPrintAction != null)
+                {
+                    doc.BeginPrint += delegate { BeginPrintAction(); };
+                }
+                if (PrintPageHandler != null)
+                {
+                    doc.PrintPage += PrintPageHandler;
+                }
+                return doc;
+            }
+        }
+
+        public static bool HasInstalledPrinters()
+        {
+            try
+            {
+                return PrinterSettings.InstalledPrinters != null && PrinterSettings.InstalledPrinters.Count > 0;
+            }
+            catch
+            {
+                return false;
+            }
+        }
+
+        public static AquaPrintSource CreateInvoicePrintSource(int invoiceId)
         {
             DataTable dt = LoadInvoicePrintTable(invoiceId);
             if (dt.Rows.Count == 0)
             {
                 return null;
             }
-            return BuildInvoiceDocument(dt);
+            return BuildInvoiceSource(dt);
         }
 
-        public static PrintDocument CreateRevenuePrintDocument()
+        public static AquaPrintSource CreateRevenuePrintSource()
         {
-            DataTable dt = LoadRevenueReportTable();
-            return BuildRevenueReportDocument(dt);
+            return BuildRevenueReportSource(LoadRevenueReportTable());
         }
 
-        public static PrintDocument CreateDebtPrintDocument()
+        public static AquaPrintSource CreateDebtPrintSource()
         {
-            DataTable dt = LoadDebtReportTable();
-            return BuildDebtReportDocument(dt);
+            return BuildDebtReportSource(LoadDebtReportTable());
         }
 
-        public static PrintDocument CreateVatSalesLedgerDocument()
+        public static AquaPrintSource CreateVatSalesLedgerSource()
         {
-            DataTable dt = LoadVatSalesLedgerTable();
-            return BuildVatSalesLedgerDocument(dt);
+            return BuildVatSalesLedgerSource(LoadVatSalesLedgerTable());
         }
 
-        public static PrintDocument CreatePaymentReceiptDocument(Payment payment, Invoice invoice)
+        public static AquaPrintSource CreatePaymentReceiptSource(Payment payment, Invoice invoice)
         {
-            return BuildPaymentReceiptDocument(payment, invoice);
+            return BuildPaymentReceiptSource(payment, invoice);
         }
 
-        public static PrintDocument CreateCashReceiptDocument(Payment payment, Invoice invoice)
+        public static AquaPrintSource CreateCashReceiptSource(Payment payment, Invoice invoice)
         {
-            return BuildCashReceiptDocument(payment, invoice);
+            return BuildCashReceiptSource(payment, invoice);
         }
 
-        public static PrintDocument CreateDebtNoticeDocument(DebtRow debt, Invoice invoice)
+        public static AquaPrintSource CreateDebtNoticeSource(DebtRow debt, Invoice invoice)
         {
-            return BuildDebtNoticeDocument(debt, invoice);
+            return BuildDebtNoticeSource(debt, invoice);
         }
 
-        public static PrintDocument CreateRegistrationFormDocument(Customer customer)
+        public static AquaPrintSource CreateRegistrationFormSource(Customer customer)
         {
             if (customer == null) return null;
             WaterMeter meter = FindPrimaryMeterForCustomer(customer.Id);
             List<CustomerType> types = AppRepositories.GetCustomerTypes();
-            return BuildRegistrationFormDocument(customer, meter, types);
+            return BuildRegistrationFormSource(customer, meter, types);
+        }
+
+        public static AquaPrintSource CreateWaterContractSource(Customer customer)
+        {
+            if (customer == null) return null;
+            WaterMeter meter = FindPrimaryMeterForCustomer(customer.Id);
+            return BuildWaterContractSource(customer, meter);
+        }
+
+        public static AquaPrintSource CreateReadingBookSource(List<MeterReading> readings)
+        {
+            return BuildReadingBookSource(readings);
+        }
+
+        public static PrintDocument CreateInvoicePrintDocument(int invoiceId)
+        {
+            AquaPrintSource src = CreateInvoicePrintSource(invoiceId);
+            return src != null ? src.ToPrintDocument() : null;
+        }
+
+        public static PrintDocument CreateRevenuePrintDocument()
+        {
+            return CreateRevenuePrintSource().ToPrintDocument();
+        }
+
+        public static PrintDocument CreateDebtPrintDocument()
+        {
+            return CreateDebtPrintSource().ToPrintDocument();
+        }
+
+        public static PrintDocument CreateVatSalesLedgerDocument()
+        {
+            return CreateVatSalesLedgerSource().ToPrintDocument();
+        }
+
+        public static PrintDocument CreatePaymentReceiptDocument(Payment payment, Invoice invoice)
+        {
+            return CreatePaymentReceiptSource(payment, invoice).ToPrintDocument();
+        }
+
+        public static PrintDocument CreateCashReceiptDocument(Payment payment, Invoice invoice)
+        {
+            return CreateCashReceiptSource(payment, invoice).ToPrintDocument();
+        }
+
+        public static PrintDocument CreateDebtNoticeDocument(DebtRow debt, Invoice invoice)
+        {
+            return CreateDebtNoticeSource(debt, invoice).ToPrintDocument();
+        }
+
+        public static PrintDocument CreateRegistrationFormDocument(Customer customer)
+        {
+            AquaPrintSource src = CreateRegistrationFormSource(customer);
+            return src != null ? src.ToPrintDocument() : null;
         }
 
         public static PrintDocument CreateWaterContractDocument(Customer customer)
         {
-            if (customer == null) return null;
-            WaterMeter meter = FindPrimaryMeterForCustomer(customer.Id);
-            return BuildWaterContractDocument(customer, meter);
+            AquaPrintSource src = CreateWaterContractSource(customer);
+            return src != null ? src.ToPrintDocument() : null;
         }
 
         public static PrintDocument CreateReadingBookDocument(List<MeterReading> readings)
         {
-            return BuildReadingBookDocument(readings);
+            return CreateReadingBookSource(readings).ToPrintDocument();
         }
 
         public static void PreviewInvoice(int invoiceId)
@@ -203,7 +335,7 @@ namespace AquaBill.WinForms.Reports
                 return;
             }
 
-            ShowPreviewDialog(CreateRevenuePrintDocument(), "Báo cáo Tổng hợp Doanh thu & Sản lượng nước - Xem trước bản in", 1080, 740);
+            ShowPreviewDialog(CreateRevenuePrintSource(), "Báo cáo Tổng hợp Doanh thu & Sản lượng nước - Xem trước bản in", 1120, 760);
         }
 
         public static void PreviewDebtReport()
@@ -214,33 +346,33 @@ namespace AquaBill.WinForms.Reports
                 return;
             }
 
-            ShowPreviewDialog(CreateDebtPrintDocument(), "Báo cáo Công nợ phải thu theo tuổi nợ (TK 131) - Xem trước bản in", 1080, 740);
+            ShowPreviewDialog(CreateDebtPrintSource(), "Báo cáo Công nợ phải thu theo tuổi nợ (TK 131) - Xem trước bản in", 1120, 760);
         }
 
         public static void PreviewVatSalesLedger()
         {
-            ShowPreviewDialog(CreateVatSalesLedgerDocument(), "Bảng kê Hóa đơn Bán ra (Mẫu 01-1/GTGT) - Xem trước bản in", 1080, 740);
+            ShowPreviewDialog(CreateVatSalesLedgerSource(), "Bảng kê Hóa đơn Bán ra (Mẫu 01-1/GTGT) - Xem trước bản in", 1120, 760);
         }
 
         public static void PreviewPaymentReceipt(Payment payment)
         {
             if (payment == null) return;
             Invoice inv = AppRepositories.GetInvoiceById(payment.InvoiceId);
-            ShowPreviewDialog(CreatePaymentReceiptDocument(payment, inv), "Biên lai Thu tiền (Mẫu số 06-TT - TT 99/2025/TT-BTC) - " + payment.TransactionCode, 960, 740);
+            ShowPreviewDialog(CreatePaymentReceiptSource(payment, inv), "Biên lai Thu tiền (Mẫu số 06-TT - TT 99/2025/TT-BTC) - " + payment.TransactionCode, 980, 760);
         }
 
         public static void PreviewCashReceipt(Payment payment)
         {
             if (payment == null) return;
             Invoice inv = AppRepositories.GetInvoiceById(payment.InvoiceId);
-            ShowPreviewDialog(CreateCashReceiptDocument(payment, inv), "Phiếu thu (Mẫu số 01-TT - TT 99/2025/TT-BTC) - " + payment.TransactionCode, 960, 740);
+            ShowPreviewDialog(CreateCashReceiptSource(payment, inv), "Phiếu thu (Mẫu số 01-TT - TT 99/2025/TT-BTC) - " + payment.TransactionCode, 980, 760);
         }
 
         public static void PreviewDebtNotice(DebtRow debt)
         {
             if (debt == null) return;
             Invoice inv = AppRepositories.GetInvoiceById(debt.InvoiceId);
-            ShowPreviewDialog(CreateDebtNoticeDocument(debt, inv), "Thông báo nợ cước & Giấy báo nợ tiền nước - " + debt.InvoiceCode, 960, 760);
+            ShowPreviewDialog(CreateDebtNoticeSource(debt, inv), "Thông báo nợ cước & Giấy báo nợ tiền nước - " + debt.InvoiceCode, 980, 780);
         }
 
         public static void PreviewReadingBook(List<MeterReading> readings)
@@ -250,31 +382,217 @@ namespace AquaBill.WinForms.Reports
                 UiTheme.ShowMessage("Không có dữ liệu chỉ số để in sổ ghi chỉ số.", "AquaBill", MessageBoxButtons.OK, MessageBoxIcon.Information);
                 return;
             }
-            ShowPreviewDialog(CreateReadingBookDocument(readings), "Sổ ghi chỉ số đồng hồ nước - Xem trước bản in", 1080, 740);
+            ShowPreviewDialog(CreateReadingBookSource(readings), "Sổ ghi chỉ số đồng hồ nước - Xem trước bản in", 1120, 760);
         }
 
         public static void PreviewRegistrationForm(Customer customer)
         {
             if (customer == null) return;
-            ShowPreviewDialog(CreateRegistrationFormDocument(customer), "Phiếu đăng ký sử dụng nước sạch - " + customer.CustomerCode, 960, 760);
+            ShowPreviewDialog(CreateRegistrationFormSource(customer), "Phiếu đăng ký sử dụng nước sạch - " + customer.CustomerCode, 980, 780);
         }
 
         public static void PreviewWaterContract(Customer customer)
         {
             if (customer == null) return;
-            ShowPreviewDialog(CreateWaterContractDocument(customer), "Hợp đồng dịch vụ cấp nước - " + customer.CustomerCode, 960, 760);
+            ShowPreviewDialog(CreateWaterContractSource(customer), "Hợp đồng dịch vụ cấp nước - " + customer.CustomerCode, 980, 780);
         }
 
-        private static void ShowPreviewDialog(PrintDocument doc, string title, int width, int height)
+        public static bool SaveSourcePagesAsPng(AquaPrintSource source, string suggestedFileName)
         {
-            if (doc == null) return;
-            using (doc)
-            using (PrintPreviewDialog dlg = new PrintPreviewDialog())
+            if (source == null) return false;
+            List<Bitmap> pages = source.RenderPages(1.8f);
+            if (pages.Count == 0) return false;
+
+            try
             {
-                dlg.Document = doc;
-                dlg.Width = width;
-                dlg.Height = height;
-                dlg.Text = title;
+                using (SaveFileDialog sfd = new SaveFileDialog())
+                {
+                    sfd.Filter = "PNG Image (*.png)|*.png";
+                    sfd.Title = "Lưu mẫu chứng từ / báo cáo thành ảnh PNG";
+                    sfd.FileName = string.IsNullOrEmpty(suggestedFileName) ? "AquaBill_ChungTu.png" : suggestedFileName;
+                    if (sfd.ShowDialog() != DialogResult.OK) return false;
+
+                    string basePath = sfd.FileName;
+                    if (pages.Count == 1)
+                    {
+                        pages[0].Save(basePath, System.Drawing.Imaging.ImageFormat.Png);
+                        UiTheme.ShowMessage("Đã lưu chứng từ thành ảnh:\n" + basePath, "Xuất ảnh thành công", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    }
+                    else
+                    {
+                        string dir = Path.GetDirectoryName(basePath);
+                        string stem = Path.GetFileNameWithoutExtension(basePath);
+                        string ext = Path.GetExtension(basePath);
+                        if (string.IsNullOrEmpty(ext)) ext = ".png";
+                        for (int i = 0; i < pages.Count; i++)
+                        {
+                            string pagePath = Path.Combine(dir, string.Format("{0}_Trang{1}{2}", stem, i + 1, ext));
+                            pages[i].Save(pagePath, System.Drawing.Imaging.ImageFormat.Png);
+                        }
+                        UiTheme.ShowMessage(string.Format("Đã lưu {0} trang báo cáo vào thư mục:\n{1}", pages.Count, dir), "Xuất ảnh thành công", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    }
+                    return true;
+                }
+            }
+            catch (Exception ex)
+            {
+                UiTheme.ShowMessage("Không thể lưu ảnh: " + ex.Message, "Lỗi xuất ảnh", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                return false;
+            }
+            finally
+            {
+                foreach (Bitmap bmp in pages)
+                {
+                    if (bmp != null) bmp.Dispose();
+                }
+            }
+        }
+
+        public static void PrintSourceWithFallback(AquaPrintSource source, string suggestedFileName)
+        {
+            if (source == null) return;
+            if (!HasInstalledPrinters())
+            {
+                DialogResult ans = UiTheme.ShowMessage(
+                    "Máy tính hiện chưa cài đặt máy in nào (kể cả máy in PDF ảo nên không thể gửi lệnh in trực tiếp).\n\nBạn có muốn xuất chứng từ / báo cáo này ra ảnh PNG độ phân giải cao để lưu hoặc gửi in không?",
+                    "Chưa có máy in",
+                    MessageBoxButtons.YesNo,
+                    MessageBoxIcon.Information);
+                if (ans == DialogResult.Yes)
+                {
+                    SaveSourcePagesAsPng(source, suggestedFileName);
+                }
+                return;
+            }
+
+            try
+            {
+                using (PrintDocument doc = source.ToPrintDocument())
+                using (PrintDialog dlg = new PrintDialog())
+                {
+                    dlg.Document = doc;
+                    dlg.UseEXDialog = true;
+                    if (dlg.ShowDialog() == DialogResult.OK)
+                    {
+                        doc.Print();
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                UiTheme.ShowMessage("Không thể thực hiện in: " + ex.Message, "Lỗi in ấn", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
+        }
+
+        public static void ShowPreviewDialog(AquaPrintSource source, string title, int width, int height)
+        {
+            if (source == null) return;
+            List<Bitmap> pages = source.RenderPages(1.6f);
+
+            using (Form dlg = new Form())
+            {
+                dlg.Text = string.IsNullOrEmpty(title) ? "Xem trước chứng từ & báo cáo - AquaBill" : title;
+                dlg.StartPosition = FormStartPosition.CenterScreen;
+                dlg.Size = new Size(Math.Max(820, width), Math.Max(580, height));
+                dlg.MinimumSize = new Size(740, 520);
+                dlg.BackColor = UiTheme.Background;
+                dlg.Font = UiTheme.FontBody;
+
+                Panel topBar = new Panel
+                {
+                    Dock = DockStyle.Top,
+                    Height = 54,
+                    BackColor = UiTheme.Surface,
+                    Padding = new Padding(14, 9, 14, 9)
+                };
+                topBar.Paint += delegate(object s, PaintEventArgs pe)
+                {
+                    using (Pen p = new Pen(UiTheme.Border))
+                    {
+                        pe.Graphics.DrawLine(p, 0, topBar.Height - 1, topBar.Width, topBar.Height - 1);
+                    }
+                };
+
+                Label lblPageInfo = new Label
+                {
+                    Text = string.Format("Tổng số trang: {0} ({1})", pages.Count, source.Landscape ? "Khổ ngang A4" : "Khổ dọc A4"),
+                    Font = UiTheme.FontBold,
+                    ForeColor = UiTheme.TextPrimary,
+                    AutoSize = false,
+                    AutoEllipsis = true,
+                    Dock = DockStyle.Fill,
+                    TextAlign = ContentAlignment.MiddleLeft
+                };
+
+                FlowLayoutPanel actions = new FlowLayoutPanel
+                {
+                    Dock = DockStyle.Right,
+                    AutoSize = true,
+                    AutoSizeMode = AutoSizeMode.GrowAndShrink,
+                    WrapContents = false,
+                    FlowDirection = FlowDirection.LeftToRight,
+                    BackColor = Color.Transparent
+                };
+
+                ComboBox cboScale = new ComboBox();
+                cboScale.Items.AddRange(new object[] { "Tự động vừa trang", "100%", "125%", "150%", "75%" });
+                cboScale.SelectedIndex = 0;
+                int zoomW = Math.Max(212, TextRenderer.MeasureText("Tự động vừa trang", UiTheme.FontBody).Width + 72);
+                ErpCard scaleWrap = UiTheme.CreateComboWrapper(cboScale, zoomW, new Padding(0, 0, 10, 0));
+
+                ErpButton btnExportPng = new ErpButton
+                {
+                    Text = "Lưu ảnh (.png)",
+                    Kind = ErpButtonKind.Secondary,
+                    Icon = ErpIcon.Invoice,
+                    Height = 36,
+                    Margin = new Padding(0, 0, 8, 0)
+                };
+                ErpButton btnPrint = new ErpButton
+                {
+                    Text = "In chứng từ",
+                    Kind = ErpButtonKind.Primary,
+                    Icon = ErpIcon.Printer,
+                    Height = 36,
+                    Margin = new Padding(0, 0, 8, 0)
+                };
+                ErpButton btnClose = new ErpButton
+                {
+                    Text = "Đóng",
+                    Kind = ErpButtonKind.Secondary,
+                    Height = 36,
+                    Margin = new Padding(0)
+                };
+
+                actions.Controls.Add(scaleWrap);
+                actions.Controls.Add(btnExportPng);
+                actions.Controls.Add(btnPrint);
+                actions.Controls.Add(btnClose);
+                topBar.Controls.Add(lblPageInfo);
+                topBar.Controls.Add(actions);
+
+                SoftwarePrintPreviewControl viewer = new SoftwarePrintPreviewControl
+                {
+                    Dock = DockStyle.Fill,
+                    AutoZoom = true
+                };
+                viewer.SetPages(pages);
+
+                cboScale.SelectedIndexChanged += delegate
+                {
+                    string sel = cboScale.SelectedItem != null ? cboScale.SelectedItem.ToString() : "Tự động vừa trang";
+                    if (sel == "100%") { viewer.AutoZoom = false; viewer.Zoom = 1.0; }
+                    else if (sel == "125%") { viewer.AutoZoom = false; viewer.Zoom = 1.25; }
+                    else if (sel == "150%") { viewer.AutoZoom = false; viewer.Zoom = 1.5; }
+                    else if (sel == "75%") { viewer.AutoZoom = false; viewer.Zoom = 0.75; }
+                    else { viewer.AutoZoom = true; }
+                };
+                btnExportPng.Click += delegate { SaveSourcePagesAsPng(source, source.DocumentName); };
+                btnPrint.Click += delegate { PrintSourceWithFallback(source, source.DocumentName); };
+                btnClose.Click += delegate { dlg.Close(); };
+
+                dlg.Controls.Add(viewer);
+                dlg.Controls.Add(topBar);
                 dlg.ShowDialog();
             }
         }
@@ -361,15 +679,19 @@ namespace AquaBill.WinForms.Reports
         // =========================================================================
         // 1. HÓA ĐƠN GIÁ TRỊ GIA TĂNG (TIỀN NƯỚC SẠCH) - NĐ 70/2025/NĐ-CP & TT 32/2025/TT-BTC
         // =========================================================================
-        private static PrintDocument BuildInvoiceDocument(DataTable dt)
+        private static AquaPrintSource BuildInvoiceSource(DataTable dt)
         {
             DataRow head = dt.Rows[0];
             SystemSettingsModel cfg = AppRepositories.GetSettings();
             int invoiceId = DbHelper.SafeInt(head, "invoice_id");
             InvoiceExtraMeta meta = LoadInvoiceExtraMeta(invoiceId, cfg);
 
-            PrintDocument doc = new PrintDocument();
-            doc.PrintPage += delegate(object sender, PrintPageEventArgs e)
+            AquaPrintSource doc = new AquaPrintSource
+            {
+                DocumentName = "HoaDon_GTGT_" + DbHelper.SafeString(head, "invoice_code"),
+                Landscape = false
+            };
+            doc.PrintPageHandler = delegate(object sender, PrintPageEventArgs e)
             {
                 Graphics g = e.Graphics;
                 g.SmoothingMode = SmoothingMode.AntiAlias;
@@ -609,7 +931,7 @@ namespace AquaBill.WinForms.Reports
         // =========================================================================
         // 2. BÁO CÁO DOANH THU & SẢN LƯỢNG (CHUẨN BCTC - THÔNG TƯ 99/2025/TT-BTC)
         // =========================================================================
-        private static PrintDocument BuildRevenueReportDocument(DataTable dt)
+        private static AquaPrintSource BuildRevenueReportSource(DataTable dt)
         {
             ReportColumnSpec[] cols = new ReportColumnSpec[]
             {
@@ -625,7 +947,7 @@ namespace AquaBill.WinForms.Reports
                 new ReportColumnSpec("total_collected", "Đã thu (đ)", 96f, StringAlignment.Far, true, true),
                 new ReportColumnSpec("total_outstanding", "Còn nợ (đ)", 96f, StringAlignment.Far, true, true)
             };
-            return BuildStructuredLedgerDocument(
+            return BuildStructuredLedgerSource(
                 dt,
                 cols,
                 "BÁO CÁO TỔNG HỢP DOANH THU & SẢN LƯỢNG NƯỚC SẠCH",
@@ -641,7 +963,7 @@ namespace AquaBill.WinForms.Reports
         // =========================================================================
         // 3. BÁO CÁO CÔNG NỢ PHẢI THU THEO TUỔI NỢ (TK 131 - MẪU S31-DN TT 99/2025/TT-BTC)
         // =========================================================================
-        private static PrintDocument BuildDebtReportDocument(DataTable dt)
+        private static AquaPrintSource BuildDebtReportSource(DataTable dt)
         {
             ReportColumnSpec[] cols = new ReportColumnSpec[]
             {
@@ -656,7 +978,7 @@ namespace AquaBill.WinForms.Reports
                 new ReportColumnSpec("overdue_days", "Quá hạn (ngày)", 80f, StringAlignment.Far, true, false),
                 new ReportColumnSpec("aging_bucket", "Nhóm tuổi nợ", 104f, StringAlignment.Center, false, false)
             };
-            return BuildStructuredLedgerDocument(
+            return BuildStructuredLedgerSource(
                 dt,
                 cols,
                 "BÁO CÁO TỔNG HỢP CÔNG NỢ PHẢI THU KHÁCH HÀNG THEO TUỔI NỢ",
@@ -672,7 +994,7 @@ namespace AquaBill.WinForms.Reports
         // =========================================================================
         // 4. BẢNG KÊ HÓA ĐƠN BÁN RA GTGT (MẪU 01-1/GTGT - TT 80/2021 & NĐ 70/2025)
         // =========================================================================
-        private static PrintDocument BuildVatSalesLedgerDocument(DataTable dt)
+        private static AquaPrintSource BuildVatSalesLedgerSource(DataTable dt)
         {
             if (!dt.Columns.Contains("invoice_symbol"))
             {
@@ -699,7 +1021,7 @@ namespace AquaBill.WinForms.Reports
                 new ReportColumnSpec("env_fee_amount", "Phí BVMT", 84f, StringAlignment.Far, true, true),
                 new ReportColumnSpec("total_amount", "Tổng thanh toán", 104f, StringAlignment.Far, true, true)
             };
-            return BuildStructuredLedgerDocument(
+            return BuildStructuredLedgerSource(
                 dt,
                 cols,
                 "BẢNG KÊ HÓA ĐƠN, CHỨNG TỪ HÀNG HÓA, DỊCH VỤ BÁN RA",
@@ -715,7 +1037,7 @@ namespace AquaBill.WinForms.Reports
         // =========================================================================
         // 5. SỔ GHI CHỈ SỐ ĐỒNG HỒ NƯỚC (CHUẨN MẪU THỰC TẾ ẢNH 5)
         // =========================================================================
-        private static PrintDocument BuildReadingBookDocument(List<MeterReading> readings)
+        private static AquaPrintSource BuildReadingBookSource(List<MeterReading> readings)
         {
             DataTable dt = new DataTable();
             dt.Columns.Add("customer_code", typeof(string));
@@ -796,7 +1118,7 @@ namespace AquaBill.WinForms.Reports
             };
 
             string subtitle = string.Format("Kỳ ghi chỉ số: {0}   |   Tuyến đọc: Toàn tuyến cấp nước   |   Nhân viên ghi: {1}", periodLabel, staffLabel);
-            return BuildStructuredLedgerDocument(
+            return BuildStructuredLedgerSource(
                 dt,
                 cols,
                 "SỔ GHI CHỈ SỐ ĐỒNG HỒ NƯỚC",
@@ -812,11 +1134,15 @@ namespace AquaBill.WinForms.Reports
         // =========================================================================
         // 6. PHIẾU ĐĂNG KÝ SỬ DỤNG NƯỚC SẠCH
         // =========================================================================
-        private static PrintDocument BuildRegistrationFormDocument(Customer customer, WaterMeter meter, List<CustomerType> customerTypes)
+        private static AquaPrintSource BuildRegistrationFormSource(Customer customer, WaterMeter meter, List<CustomerType> customerTypes)
         {
             SystemSettingsModel cfg = AppRepositories.GetSettings();
-            PrintDocument doc = new PrintDocument();
-            doc.PrintPage += delegate(object sender, PrintPageEventArgs e)
+            AquaPrintSource doc = new AquaPrintSource
+            {
+                DocumentName = "PhieuDangKyNuoc_" + customer.CustomerCode,
+                Landscape = false
+            };
+            doc.PrintPageHandler = delegate(object sender, PrintPageEventArgs e)
             {
                 Graphics g = e.Graphics;
                 using (Font titleFont = new Font("Segoe UI", 14.5f, FontStyle.Bold))
@@ -941,11 +1267,15 @@ namespace AquaBill.WinForms.Reports
         // =========================================================================
         // 7. HỢP ĐỒNG DỊCH VỤ CẤP NƯỚC (NĐ 117/2007, TT 01/2008, LUẬT 19/2023 & NĐ 55/2024)
         // =========================================================================
-        private static PrintDocument BuildWaterContractDocument(Customer customer, WaterMeter meter)
+        private static AquaPrintSource BuildWaterContractSource(Customer customer, WaterMeter meter)
         {
             SystemSettingsModel cfg = AppRepositories.GetSettings();
-            PrintDocument doc = new PrintDocument();
-            doc.PrintPage += delegate(object sender, PrintPageEventArgs e)
+            AquaPrintSource doc = new AquaPrintSource
+            {
+                DocumentName = "HopDongCapNuoc_" + customer.CustomerCode,
+                Landscape = false
+            };
+            doc.PrintPageHandler = delegate(object sender, PrintPageEventArgs e)
             {
                 Graphics g = e.Graphics;
                 using (Font titleFont = new Font("Segoe UI", 14.5f, FontStyle.Bold))
@@ -1051,11 +1381,15 @@ namespace AquaBill.WinForms.Reports
         // =========================================================================
         // 8. BIÊN LAI THU TIỀN (MẪU SỐ 06-TT - THÔNG TƯ 99/2025/TT-BTC)
         // =========================================================================
-        private static PrintDocument BuildPaymentReceiptDocument(Payment payment, Invoice invoice)
+        private static AquaPrintSource BuildPaymentReceiptSource(Payment payment, Invoice invoice)
         {
             SystemSettingsModel cfg = AppRepositories.GetSettings();
-            PrintDocument doc = new PrintDocument();
-            doc.PrintPage += delegate(object sender, PrintPageEventArgs e)
+            AquaPrintSource doc = new AquaPrintSource
+            {
+                DocumentName = "BienLaiThuTien_" + (payment != null ? payment.TransactionCode : "BL"),
+                Landscape = false
+            };
+            doc.PrintPageHandler = delegate(object sender, PrintPageEventArgs e)
             {
                 Graphics g = e.Graphics;
                 using (Font titleFont = new Font("Segoe UI", 16f, FontStyle.Bold))
@@ -1149,11 +1483,15 @@ namespace AquaBill.WinForms.Reports
         // =========================================================================
         // 9. GIẤY BÁO NỢ & THÔNG BÁO THANH TOÁN TIỀN NƯỚC QUÁ HẠN
         // =========================================================================
-        private static PrintDocument BuildDebtNoticeDocument(DebtRow debt, Invoice invoice)
+        private static AquaPrintSource BuildDebtNoticeSource(DebtRow debt, Invoice invoice)
         {
             SystemSettingsModel cfg = AppRepositories.GetSettings();
-            PrintDocument doc = new PrintDocument();
-            doc.PrintPage += delegate(object sender, PrintPageEventArgs e)
+            AquaPrintSource doc = new AquaPrintSource
+            {
+                DocumentName = "GiayBaoNo_" + (debt != null ? debt.InvoiceCode : "BN"),
+                Landscape = false
+            };
+            doc.PrintPageHandler = delegate(object sender, PrintPageEventArgs e)
             {
                 Graphics g = e.Graphics;
                 using (Font titleFont = new Font("Segoe UI", 15.5f, FontStyle.Bold))
@@ -1246,11 +1584,15 @@ namespace AquaBill.WinForms.Reports
         // =========================================================================
         // 10. PHIẾU THU TIỀN MẶT (MẪU SỐ 01-TT - THÔNG TƯ 99/2025/TT-BTC)
         // =========================================================================
-        private static PrintDocument BuildCashReceiptDocument(Payment payment, Invoice invoice)
+        private static AquaPrintSource BuildCashReceiptSource(Payment payment, Invoice invoice)
         {
             SystemSettingsModel cfg = AppRepositories.GetSettings();
-            PrintDocument doc = new PrintDocument();
-            doc.PrintPage += delegate(object sender, PrintPageEventArgs e)
+            AquaPrintSource doc = new AquaPrintSource
+            {
+                DocumentName = "PhieuThu_" + (payment != null ? payment.TransactionCode : "PT"),
+                Landscape = false
+            };
+            doc.PrintPageHandler = delegate(object sender, PrintPageEventArgs e)
             {
                 Graphics g = e.Graphics;
                 using (Font titleFont = new Font("Segoe UI", 16f, FontStyle.Bold))
@@ -1353,7 +1695,7 @@ namespace AquaBill.WinForms.Reports
         // =========================================================================
         // HELPER DỰNG BÁO CÁO BẢNG CHUẨN KẾ TOÁN (PHÂN CỘT THEO TRỌNG SỐ + TỔNG CỘNG GẠCH ĐÔI)
         // =========================================================================
-        private static PrintDocument BuildStructuredLedgerDocument(
+        private static AquaPrintSource BuildStructuredLedgerSource(
             DataTable dt,
             ReportColumnSpec[] cols,
             string title,
@@ -1385,16 +1727,19 @@ namespace AquaBill.WinForms.Reports
                 }
             }
 
-            PrintDocument doc = new PrintDocument();
-            doc.DefaultPageSettings.Landscape = true;
-            doc.BeginPrint += delegate
+            AquaPrintSource doc = new AquaPrintSource
+            {
+                DocumentName = string.IsNullOrEmpty(formCode) ? "BaoCao_AquaBill" : formCode,
+                Landscape = true
+            };
+            doc.BeginPrintAction = delegate
             {
                 currentRow = 0;
                 pageNumber = 0;
                 totalsDrawn = false;
             };
 
-            doc.PrintPage += delegate(object sender, PrintPageEventArgs e)
+            doc.PrintPageHandler = delegate(object sender, PrintPageEventArgs e)
             {
                 pageNumber++;
                 Graphics g = e.Graphics;
@@ -1595,7 +1940,7 @@ namespace AquaBill.WinForms.Reports
 
         private static void ShowBuiltInInvoicePreview(DataTable dt)
         {
-            ShowPreviewDialog(BuildInvoiceDocument(dt), "Xem trước & In Hóa đơn GTGT Tiền nước", 980, 740);
+            ShowPreviewDialog(BuildInvoiceSource(dt), "Xem trước & In Hóa đơn GTGT Tiền nước", 1000, 760);
         }
     }
 }
