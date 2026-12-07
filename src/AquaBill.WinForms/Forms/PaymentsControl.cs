@@ -59,10 +59,13 @@ namespace AquaBill.WinForms.Forms
             ErpButton btnPrintReceipt = new ErpButton { Text = "In biên lai (06-TT)", Kind = ErpButtonKind.Secondary, Icon = ErpIcon.Printer, Width = 166, Margin = new Padding(0, 2, 8, 2) };
             btnPrintReceipt.Click += OnPrintReceiptClick;
 
+            ErpButton btnPrintCash = new ErpButton { Text = "In phiếu thu (01-TT)", Kind = ErpButtonKind.Secondary, Icon = ErpIcon.Invoice, Width = 166, Margin = new Padding(0, 2, 8, 2) };
+            btnPrintCash.Click += OnPrintCashReceiptClick;
+
             ErpButton btnRefresh = new ErpButton { Text = "Làm mới", Kind = ErpButtonKind.Secondary, Icon = ErpIcon.Refresh, Width = 106, Margin = new Padding(0, 2, 4, 2) };
             btnRefresh.Click += delegate { LoadData(); };
 
-            flow.Controls.AddRange(new Control[] { searchWrap, methodWrap, btnAdd, btnPrintReceipt, btnRefresh });
+            flow.Controls.AddRange(new Control[] { searchWrap, methodWrap, btnAdd, btnPrintReceipt, btnPrintCash, btnRefresh });
 
             grid = new DataGridView();
             UiTheme.StyleGrid(grid);
@@ -136,6 +139,26 @@ namespace AquaBill.WinForms.Forms
             catch (Exception ex)
             {
                 UiTheme.ShowMessage("Lỗi mở biên lai thu tiền: " + ex.Message, "AquaBill", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
+        }
+
+        private void OnPrintCashReceiptClick(object sender, EventArgs e)
+        {
+            if (grid.SelectedRows.Count == 0)
+            {
+                UiTheme.ShowMessage("Vui lòng chọn một giao dịch thanh toán để in phiếu thu (Mẫu 01-TT).", "AquaBill");
+                return;
+            }
+            int paymentId = Convert.ToInt32(grid.SelectedRows[0].Cells["Id"].Value);
+            Payment target = allPayments.FirstOrDefault(p => p.Id == paymentId);
+            if (target == null) return;
+            try
+            {
+                CrystalReportService.PreviewCashReceipt(target);
+            }
+            catch (Exception ex)
+            {
+                UiTheme.ShowMessage("Lỗi mở phiếu thu tiền mặt: " + ex.Message, "AquaBill", MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
         }
 

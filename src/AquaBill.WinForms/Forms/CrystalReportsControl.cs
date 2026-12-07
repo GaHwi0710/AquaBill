@@ -59,7 +59,7 @@ namespace AquaBill.WinForms.Forms
                 BackColor = UiTheme.Background,
                 Padding = new Padding(0, 4, 0, 0)
             };
-            mainSplit.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 368f));
+            mainSplit.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 344f));
             mainSplit.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f));
             mainSplit.RowStyles.Add(new RowStyle(SizeType.Percent, 100f));
 
@@ -92,16 +92,17 @@ namespace AquaBill.WinForms.Forms
             };
             leftStack.Controls.Add(lblLeftHdr);
 
-            const int cardWidth = 304;
-            AddOptionCard(leftStack, cardWidth, 0, "1. Hóa đơn Tiền nước sạch", "In chi tiết bậc thang tiêu thụ, VAT và phí BVMT theo từng hóa đơn.");
-            AddOptionCard(leftStack, cardWidth, 1, "2. Báo cáo Doanh thu & Sản lượng", "Tổng hợp doanh thu phải thu, đã thu, còn nợ theo kỳ và nhóm KH.");
-            AddOptionCard(leftStack, cardWidth, 2, "3. Báo cáo Công nợ theo tuổi nợ", "Danh sách hóa đơn dư nợ, số ngày quá hạn và phân nhóm tuổi nợ.");
-            AddOptionCard(leftStack, cardWidth, 3, "4. Bảng kê Hóa đơn Bán ra (GTGT 5%)", "Liệt kê hóa đơn phát hành, doanh số chưa thuế, VAT 5% và phí BVMT.");
-            AddOptionCard(leftStack, cardWidth, 4, "5. Sổ ghi chỉ số Đồng hồ nước", "Danh sách ghi chỉ số kỳ trước, kỳ này, sản lượng tiêu thụ theo kỳ.");
-            AddOptionCard(leftStack, cardWidth, 5, "6. Phiếu đăng ký sử dụng nước sạch", "In phiếu tiếp nhận thông tin đăng ký và gắn đồng hồ cho khách hàng.");
-            AddOptionCard(leftStack, cardWidth, 6, "7. Hợp đồng dịch vụ cấp nước", "In hợp đồng cung cấp nước sạch giữa đơn vị cấp nước và khách hàng.");
-            AddOptionCard(leftStack, cardWidth, 7, "8. Biên lai Thu tiền (Mẫu số 06-TT)", "In biên lai thu tiền nước sạch theo từng giao dịch thanh toán.");
-            AddOptionCard(leftStack, cardWidth, 8, "9. Giấy báo nợ tiền nước quá hạn", "In thông báo nhắc nợ, số tiền còn nợ và nhóm tuổi nợ gửi khách hàng.");
+            const int cardWidth = 282;
+            AddOptionCard(leftStack, cardWidth, 0, "1. Hóa đơn GTGT Tiền nước sạch", "Theo NĐ 70/2025 & TT 32/2025/TT-BTC (chi tiết bậc giá, VAT, BVMT).");
+            AddOptionCard(leftStack, cardWidth, 1, "2. Báo cáo Doanh thu & Sản lượng", "Tổng hợp doanh thu, sản lượng, đã thu, còn nợ (TT 99/2025/TT-BTC).");
+            AddOptionCard(leftStack, cardWidth, 2, "3. Báo cáo Công nợ (Mẫu S31-DN)", "Tổng hợp công nợ phải thu TK 131 theo tuổi nợ (TT 99/2025/TT-BTC).");
+            AddOptionCard(leftStack, cardWidth, 3, "4. Bảng kê Bán ra (01-1/GTGT)", "Bảng kê hóa đơn chịu thuế GTGT 5% (TT 80/2021 & NĐ 70/2025).");
+            AddOptionCard(leftStack, cardWidth, 4, "5. Sổ ghi chỉ số Đồng hồ nước", "Danh sách ghi chỉ số theo kỳ, tổng sản lượng và xác nhận kiểm soát.");
+            AddOptionCard(leftStack, cardWidth, 5, "6. Phiếu đăng ký sử dụng nước", "Tiếp nhận đăng ký, khảo sát và xác nhận lắp đặt đồng hồ nước.");
+            AddOptionCard(leftStack, cardWidth, 6, "7. Hợp đồng dịch vụ cấp nước", "Theo NĐ 117/2007, TT 01/2008/TT-BXD và Luật 19/2023/QH15.");
+            AddOptionCard(leftStack, cardWidth, 7, "8. Biên lai Thu tiền (Mẫu 06-TT)", "Biên lai thu tiền nước theo Thông tư 99/2025/TT-BTC.");
+            AddOptionCard(leftStack, cardWidth, 8, "9. Giấy báo nợ tiền nước quá hạn", "Thông báo nợ cước quá hạn và yêu cầu thanh toán theo hợp đồng.");
+            AddOptionCard(leftStack, cardWidth, 9, "10. Phiếu thu (Mẫu số 01-TT)", "Phiếu thu hạch toán sổ quỹ theo Thông tư 99/2025/TT-BTC.");
 
             invoicePickSection = CreatePickerSection("Chọn hóa đơn cần xem / in:", cardWidth, out cboInvoice,
                 delegate { if (!isBindingData && selectedReportIndex == 0) RefreshLivePreview(); });
@@ -111,8 +112,8 @@ namespace AquaBill.WinForms.Forms
                 delegate { if (!isBindingData && (selectedReportIndex == 5 || selectedReportIndex == 6)) RefreshLivePreview(); });
             leftStack.Controls.Add(customerPickSection);
 
-            paymentPickSection = CreatePickerSection("Chọn giao dịch thanh toán (06-TT):", cardWidth, out cboPayment,
-                delegate { if (!isBindingData && selectedReportIndex == 7) RefreshLivePreview(); });
+            paymentPickSection = CreatePickerSection("Chọn giao dịch (Mẫu 06-TT / 01-TT):", cardWidth, out cboPayment,
+                delegate { if (!isBindingData && (selectedReportIndex == 7 || selectedReportIndex == 9)) RefreshLivePreview(); });
             leftStack.Controls.Add(paymentPickSection);
 
             debtPickSection = CreatePickerSection("Chọn hóa đơn còn nợ (Giấy báo nợ):", cardWidth, out cboDebt,
@@ -169,7 +170,7 @@ namespace AquaBill.WinForms.Forms
             Panel previewTopBar = new Panel
             {
                 Dock = DockStyle.Top,
-                Height = 46,
+                Height = 54,
                 BackColor = UiTheme.Surface,
                 Padding = new Padding(0, 0, 0, 8)
             };
@@ -177,14 +178,14 @@ namespace AquaBill.WinForms.Forms
 
             lblPreviewTitle = new Label
             {
-                Text = "Xem trước: Hóa đơn Tiền nước sạch",
-                Font = UiTheme.FontSection,
+                Text = "Xem trước: Hóa đơn GTGT Tiền nước sạch",
+                Font = UiTheme.FontBold,
                 ForeColor = UiTheme.TextPrimary,
                 AutoSize = false,
                 Dock = DockStyle.Fill,
                 TextAlign = ContentAlignment.MiddleLeft,
                 AutoEllipsis = true,
-                Padding = new Padding(2, 0, 12, 0),
+                Padding = new Padding(2, 0, 8, 0),
                 UseMnemonic = false
             };
 
@@ -215,7 +216,7 @@ namespace AquaBill.WinForms.Forms
             });
             cboZoom.SelectedIndex = 0;
             cboZoom.SelectedIndexChanged += delegate { ApplyZoom(); };
-            ErpCard zoomWrap = UiTheme.CreateComboWrapper(cboZoom, 165, new Padding(0));
+            ErpCard zoomWrap = UiTheme.CreateComboWrapper(cboZoom, 168, new Padding(0));
 
             zoomBar.Controls.Add(lZoom);
             zoomBar.Controls.Add(zoomWrap);
@@ -291,7 +292,7 @@ namespace AquaBill.WinForms.Forms
             Panel p = new Panel
             {
                 Width = width,
-                Height = 72,
+                Height = 84,
                 Margin = new Padding(0, 0, 0, 8),
                 Cursor = Cursors.Hand,
                 BackColor = UiTheme.Background
@@ -326,16 +327,17 @@ namespace AquaBill.WinForms.Forms
                 ForeColor = UiTheme.TextPrimary,
                 Location = new Point(12, 8),
                 Size = new Size(width - 20, 22),
+                AutoEllipsis = true,
                 UseMnemonic = false,
                 Cursor = Cursors.Hand
             };
             Label lDesc = new Label
             {
                 Text = desc,
-                Font = new Font("Segoe UI", 8.3f),
+                Font = new Font("Segoe UI", 8.2f),
                 ForeColor = UiTheme.TextSecondary,
-                Location = new Point(12, 32),
-                Size = new Size(width - 20, 34),
+                Location = new Point(12, 31),
+                Size = new Size(width - 20, 44),
                 UseMnemonic = false,
                 Cursor = Cursors.Hand
             };
@@ -364,20 +366,21 @@ namespace AquaBill.WinForms.Forms
             }
             if (invoicePickSection != null) invoicePickSection.Visible = (selectedReportIndex == 0);
             if (customerPickSection != null) customerPickSection.Visible = (selectedReportIndex == 5 || selectedReportIndex == 6);
-            if (paymentPickSection != null) paymentPickSection.Visible = (selectedReportIndex == 7);
+            if (paymentPickSection != null) paymentPickSection.Visible = (selectedReportIndex == 7 || selectedReportIndex == 9);
             if (debtPickSection != null) debtPickSection.Visible = (selectedReportIndex == 8);
 
             if (lblPreviewTitle != null)
             {
-                if (selectedReportIndex == 0) lblPreviewTitle.Text = "Xem trước: Hóa đơn Tiền nước sạch";
-                else if (selectedReportIndex == 1) lblPreviewTitle.Text = "Xem trước: Báo cáo Doanh thu & Sản lượng";
-                else if (selectedReportIndex == 2) lblPreviewTitle.Text = "Xem trước: Báo cáo Công nợ theo tuổi nợ";
-                else if (selectedReportIndex == 3) lblPreviewTitle.Text = "Xem trước: Bảng kê Hóa đơn Bán ra (GTGT 5%)";
-                else if (selectedReportIndex == 4) lblPreviewTitle.Text = "Xem trước: Sổ ghi chỉ số Đồng hồ nước";
-                else if (selectedReportIndex == 5) lblPreviewTitle.Text = "Xem trước: Phiếu đăng ký sử dụng nước sạch";
+                if (selectedReportIndex == 0) lblPreviewTitle.Text = "Xem trước: Hóa đơn GTGT Tiền nước";
+                else if (selectedReportIndex == 1) lblPreviewTitle.Text = "Xem trước: Doanh thu & Sản lượng";
+                else if (selectedReportIndex == 2) lblPreviewTitle.Text = "Xem trước: Công nợ (Mẫu S31-DN)";
+                else if (selectedReportIndex == 3) lblPreviewTitle.Text = "Xem trước: Bảng kê Bán ra (01-1/GTGT)";
+                else if (selectedReportIndex == 4) lblPreviewTitle.Text = "Xem trước: Sổ ghi chỉ số Đồng hồ";
+                else if (selectedReportIndex == 5) lblPreviewTitle.Text = "Xem trước: Phiếu đăng ký cấp nước";
                 else if (selectedReportIndex == 6) lblPreviewTitle.Text = "Xem trước: Hợp đồng dịch vụ cấp nước";
-                else if (selectedReportIndex == 7) lblPreviewTitle.Text = "Xem trước: Biên lai Thu tiền (Mẫu số 06-TT)";
-                else lblPreviewTitle.Text = "Xem trước: Giấy báo nợ tiền nước quá hạn";
+                else if (selectedReportIndex == 7) lblPreviewTitle.Text = "Xem trước: Biên lai Thu tiền 06-TT";
+                else if (selectedReportIndex == 8) lblPreviewTitle.Text = "Xem trước: Giấy báo nợ tiền nước";
+                else lblPreviewTitle.Text = "Xem trước: Phiếu thu (Mẫu số 01-TT)";
             }
         }
 
@@ -513,12 +516,14 @@ namespace AquaBill.WinForms.Forms
                     ? CrystalReportService.CreateRegistrationFormDocument(cOpt.Item)
                     : CrystalReportService.CreateWaterContractDocument(cOpt.Item);
             }
-            if (selectedReportIndex == 7)
+            if (selectedReportIndex == 7 || selectedReportIndex == 9)
             {
                 ReportOption<Payment> pOpt = cboPayment.SelectedItem as ReportOption<Payment>;
                 if (pOpt == null || pOpt.Item == null) return null;
                 Invoice inv = AppRepositories.GetInvoiceById(pOpt.Item.InvoiceId);
-                return CrystalReportService.CreatePaymentReceiptDocument(pOpt.Item, inv);
+                return selectedReportIndex == 7
+                    ? CrystalReportService.CreatePaymentReceiptDocument(pOpt.Item, inv)
+                    : CrystalReportService.CreateCashReceiptDocument(pOpt.Item, inv);
             }
             ReportOption<DebtRow> dOpt = cboDebt.SelectedItem as ReportOption<DebtRow>;
             if (dOpt == null || dOpt.Item == null) return null;
@@ -636,15 +641,16 @@ namespace AquaBill.WinForms.Forms
                     if (selectedReportIndex == 5) CrystalReportService.PreviewRegistrationForm(cOpt.Item);
                     else CrystalReportService.PreviewWaterContract(cOpt.Item);
                 }
-                else if (selectedReportIndex == 7)
+                else if (selectedReportIndex == 7 || selectedReportIndex == 9)
                 {
                     ReportOption<Payment> pOpt = cboPayment.SelectedItem as ReportOption<Payment>;
                     if (pOpt == null || pOpt.Item == null)
                     {
-                        UiTheme.ShowMessage("Không có giao dịch thanh toán nào để in biên lai.", "AquaBill", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                        UiTheme.ShowMessage("Không có giao dịch thanh toán nào để in chứng từ thu tiền.", "AquaBill", MessageBoxButtons.OK, MessageBoxIcon.Information);
                         return;
                     }
-                    CrystalReportService.PreviewPaymentReceipt(pOpt.Item);
+                    if (selectedReportIndex == 7) CrystalReportService.PreviewPaymentReceipt(pOpt.Item);
+                    else CrystalReportService.PreviewCashReceipt(pOpt.Item);
                 }
                 else
                 {

@@ -4,10 +4,12 @@ using System.Configuration;
 using System.Data;
 using System.Data.SqlClient;
 using System.Drawing;
+using System.Drawing.Drawing2D;
 using System.Drawing.Printing;
 using System.IO;
 using System.Reflection;
 using System.Windows.Forms;
+using AquaBill.WinForms.Components;
 using AquaBill.WinForms.Data;
 using AquaBill.WinForms.Forms;
 using AquaBill.WinForms.Models;
@@ -17,11 +19,74 @@ namespace AquaBill.WinForms.Reports
 {
     public static class CrystalReportService
     {
+        private class InvoiceExtraMeta
+        {
+            public string MeterCode { get; set; }
+            public decimal TaxRate { get; set; }
+            public decimal EnvFeeRate { get; set; }
+            public string Note { get; set; }
+        }
+
+        private sealed class ReportColumnSpec
+        {
+            public string Key { get; set; }
+            public string Header { get; set; }
+            public float Weight { get; set; }
+            public StringAlignment Alignment { get; set; }
+            public bool IsNumeric { get; set; }
+            public bool IsSum { get; set; }
+
+            public ReportColumnSpec(string key, string header, float weight, StringAlignment alignment, bool isNumeric, bool isSum)
+            {
+                Key = key;
+                Header = header;
+                Weight = weight;
+                Alignment = alignment;
+                IsNumeric = isNumeric;
+                IsSum = isSum;
+            }
+        }
+
         public static DataTable LoadInvoicePrintTable(int invoiceId)
         {
             return DbHelper.QueryTable(
                 "SELECT * FROM dbo.vw_InvoicePrint WHERE invoice_id = @id ORDER BY tier_order ASC",
                 new SqlParameter("@id", invoiceId));
+        }
+
+        private static InvoiceExtraMeta LoadInvoiceExtraMeta(int invoiceId, SystemSettingsModel cfg)
+        {
+            InvoiceExtraMeta meta = new InvoiceExtraMeta
+            {
+                MeterCode = "-",
+                TaxRate = cfg.DefaultVat / 100m,
+                EnvFeeRate = cfg.DefaultEnvFee / 100m,
+                Note = string.Empty
+            };
+            try
+            {
+                DataTable dt = DbHelper.QueryTable(
+                    "SELECT wm.meter_code, wt.tax_rate, wt.env_fee_rate, i.note " +
+                    "FROM dbo.invoices i " +
+                    "LEFT JOIN dbo.meter_readings mr ON mr.id = i.meter_reading_id " +
+                    "LEFT JOIN dbo.water_meters wm ON wm.id = mr.water_meter_id " +
+                    "LEFT JOIN dbo.water_tariffs wt ON wt.id = i.tariff_id " +
+                    "WHERE i.id = @id",
+                    new SqlParameter("@id", invoiceId));
+                if (dt.Rows.Count > 0)
+                {
+                    DataRow r = dt.Rows[0];
+                    string mc = DbHelper.SafeString(r, "meter_code");
+                    if (!string.IsNullOrEmpty(mc)) meta.MeterCode = mc;
+                    if (r["tax_rate"] != DBNull.Value) meta.TaxRate = DbHelper.SafeDecimal(r, "tax_rate");
+                    if (r["env_fee_rate"] != DBNull.Value) meta.EnvFeeRate = DbHelper.SafeDecimal(r, "env_fee_rate");
+                    meta.Note = DbHelper.SafeString(r, "note");
+                }
+            }
+            catch
+            {
+            }
+            return meta;
         }
 
         public static DataTable LoadRevenueReportTable()
@@ -46,7 +111,7 @@ namespace AquaBill.WinForms.Reports
         public static DataTable LoadVatSalesLedgerTable()
         {
             return DbHelper.QueryTable(
-                "SELECT invoice_code, CONVERT(VARCHAR(10), issue_date, 103) AS issue_date_text, customer_name, period, consumption, water_amount, tax_amount, env_fee_amount, total_amount " +
+                "SELECT invoice_code, CONVERT(VARCHAR(10), issue_date, 103) AS issue_date_text, issue_date, customer_code, customer_name, period, consumption, water_amount, tax_amount, env_fee_amount, total_amount " +
                 "FROM dbo.vw_InvoiceSummary WHERE status <> 'cancelled' ORDER BY issue_date DESC, id DESC");
         }
 
@@ -63,30 +128,29 @@ namespace AquaBill.WinForms.Reports
         public static PrintDocument CreateRevenuePrintDocument()
         {
             DataTable dt = LoadRevenueReportTable();
-            return BuildTableDocument("BÁO CÁO DOANH THU TIỀN NƯỚC THEO KỲ", dt,
-                new string[] { "period", "customer_type_name", "invoice_count", "total_consumption", "total_water_amount", "total_tax_amount", "total_env_fee_amount", "total_billed", "total_collected", "total_outstanding" },
-                new string[] { "Kỳ", "Nhóm khách hàng", "Số HĐ", "Sản lượng (m³)", "Tiền nước", "VAT", "BVMT", "Phải thu", "Đã thu", "Còn nợ" });
+            return BuildRevenueReportDocument(dt);
         }
 
         public static PrintDocument CreateDebtPrintDocument()
         {
             DataTable dt = LoadDebtReportTable();
-            return BuildTableDocument("BÁO CÁO CÔNG NỢ KHÁCH HÀNG THEO TUỔI NỢ", dt,
-                new string[] { "invoice_code", "customer_name", "period", "total_amount", "paid_amount", "remaining_amount", "overdue_days", "aging_bucket" },
-                new string[] { "Mã HĐ", "Khách hàng", "Kỳ", "Tổng tiền", "Đã trả", "Còn nợ", "Quá hạn (ngày)", "Nhóm tuổi nợ" });
+            return BuildDebtReportDocument(dt);
         }
 
         public static PrintDocument CreateVatSalesLedgerDocument()
         {
             DataTable dt = LoadVatSalesLedgerTable();
-            return BuildTableDocument("BẢNG KÊ HÓA ĐƠN BÁN RA (CHỊU THUẾ GTGT 5%)", dt,
-                new string[] { "invoice_code", "issue_date_text", "customer_name", "period", "consumption", "water_amount", "tax_amount", "env_fee_amount", "total_amount" },
-                new string[] { "Số HĐ", "Ngày PH", "Khách hàng", "Kỳ", "SL (m³)", "Doanh số chưa thuế", "Thuế GTGT 5%", "Phí BVMT", "Tổng tiền" });
+            return BuildVatSalesLedgerDocument(dt);
         }
 
         public static PrintDocument CreatePaymentReceiptDocument(Payment payment, Invoice invoice)
         {
             return BuildPaymentReceiptDocument(payment, invoice);
+        }
+
+        public static PrintDocument CreateCashReceiptDocument(Payment payment, Invoice invoice)
+        {
+            return BuildCashReceiptDocument(payment, invoice);
         }
 
         public static PrintDocument CreateDebtNoticeDocument(DebtRow debt, Invoice invoice)
@@ -111,40 +175,7 @@ namespace AquaBill.WinForms.Reports
 
         public static PrintDocument CreateReadingBookDocument(List<MeterReading> readings)
         {
-            DataTable dt = new DataTable();
-            dt.Columns.Add("stt", typeof(int));
-            dt.Columns.Add("period", typeof(string));
-            dt.Columns.Add("meter_code", typeof(string));
-            dt.Columns.Add("customer_name", typeof(string));
-            dt.Columns.Add("prev_reading", typeof(decimal));
-            dt.Columns.Add("curr_reading", typeof(decimal));
-            dt.Columns.Add("consumption", typeof(decimal));
-            dt.Columns.Add("reading_type", typeof(string));
-            dt.Columns.Add("invoiced_text", typeof(string));
-
-            int idx = 1;
-            if (readings != null)
-            {
-                foreach (MeterReading r in readings)
-                {
-                    dt.Rows.Add(
-                        idx++,
-                        r.Period ?? string.Empty,
-                        r.MeterCode ?? string.Empty,
-                        r.CustomerName ?? string.Empty,
-                        r.PreviousReading,
-                        r.CurrentReading,
-                        r.Consumption,
-                        UiTheme.TranslateReadingType(r.ReadingType),
-                        r.Invoiced ? "Đã lập HĐ" : "Chờ lập HĐ");
-                }
-            }
-
-            return BuildTableDocument(
-                "SỔ GHI CHỈ SỐ ĐỒNG HỒ NƯỚC",
-                dt,
-                new string[] { "stt", "period", "meter_code", "customer_name", "prev_reading", "curr_reading", "consumption", "reading_type", "invoiced_text" },
-                new string[] { "STT", "Kỳ ghi", "Mã ĐH", "Khách hàng", "Chỉ số cũ", "Chỉ số mới", "Tiêu thụ (m³)", "Loại ghi", "Trạng thái HĐ" });
+            return BuildReadingBookDocument(readings);
         }
 
         public static void PreviewInvoice(int invoiceId)
@@ -156,7 +187,7 @@ namespace AquaBill.WinForms.Reports
                 return;
             }
 
-            if (TryOpenCrystalViewer("rptHoaDonNuoc.rpt", dt, "In Hóa Đơn Tiền Nước"))
+            if (TryOpenCrystalViewer("rptHoaDonNuoc.rpt", dt, "In Hóa Đơn GTGT Tiền Nước"))
             {
                 return;
             }
@@ -172,65 +203,44 @@ namespace AquaBill.WinForms.Reports
                 return;
             }
 
-            ShowBuiltInTablePreview("BÁO CÁO DOANH THU TIỀN NƯỚC THEO KỲ", dt,
-                new string[] { "period", "customer_type_name", "invoice_count", "total_consumption", "total_water_amount", "total_tax_amount", "total_env_fee_amount", "total_billed", "total_collected", "total_outstanding" },
-                new string[] { "Kỳ", "Nhóm khách hàng", "Số HĐ", "Sản lượng (m³)", "Tiền nước", "VAT", "BVMT", "Phải thu", "Đã thu", "Còn nợ" });
+            ShowPreviewDialog(CreateRevenuePrintDocument(), "Báo cáo Tổng hợp Doanh thu & Sản lượng nước - Xem trước bản in", 1080, 740);
         }
 
         public static void PreviewDebtReport()
         {
             DataTable dt = LoadDebtReportTable();
-            if (TryOpenCrystalViewer("rptCongNo.rpt", dt, "Báo Cáo Công Nợ Quá Hạn"))
+            if (TryOpenCrystalViewer("rptCongNo.rpt", dt, "Báo Cáo Công Nợ Phải Thu"))
             {
                 return;
             }
 
-            ShowBuiltInTablePreview("BÁO CÁO CÔNG NỢ KHÁCH HÀNG THEO TUỔI NỢ", dt,
-                new string[] { "invoice_code", "customer_name", "period", "total_amount", "paid_amount", "remaining_amount", "overdue_days", "aging_bucket" },
-                new string[] { "Mã HĐ", "Khách hàng", "Kỳ", "Tổng tiền", "Đã trả", "Còn nợ", "Quá hạn (ngày)", "Nhóm tuổi nợ" });
+            ShowPreviewDialog(CreateDebtPrintDocument(), "Báo cáo Công nợ phải thu theo tuổi nợ (TK 131) - Xem trước bản in", 1080, 740);
         }
 
         public static void PreviewVatSalesLedger()
         {
-            using (PrintDocument doc = CreateVatSalesLedgerDocument())
-            using (PrintPreviewDialog dlg = new PrintPreviewDialog())
-            {
-                dlg.Document = doc;
-                dlg.Width = 1080;
-                dlg.Height = 740;
-                dlg.Text = "Bảng kê Hóa đơn Bán ra (GTGT 5%) - Xem trước bản in";
-                dlg.ShowDialog();
-            }
+            ShowPreviewDialog(CreateVatSalesLedgerDocument(), "Bảng kê Hóa đơn Bán ra (Mẫu 01-1/GTGT) - Xem trước bản in", 1080, 740);
         }
 
         public static void PreviewPaymentReceipt(Payment payment)
         {
             if (payment == null) return;
             Invoice inv = AppRepositories.GetInvoiceById(payment.InvoiceId);
-            using (PrintDocument doc = CreatePaymentReceiptDocument(payment, inv))
-            using (PrintPreviewDialog dlg = new PrintPreviewDialog())
-            {
-                dlg.Document = doc;
-                dlg.Width = 960;
-                dlg.Height = 720;
-                dlg.Text = "Biên lai Thu tiền (Mẫu số 06-TT) - " + payment.TransactionCode;
-                dlg.ShowDialog();
-            }
+            ShowPreviewDialog(CreatePaymentReceiptDocument(payment, inv), "Biên lai Thu tiền (Mẫu số 06-TT - TT 99/2025/TT-BTC) - " + payment.TransactionCode, 960, 740);
+        }
+
+        public static void PreviewCashReceipt(Payment payment)
+        {
+            if (payment == null) return;
+            Invoice inv = AppRepositories.GetInvoiceById(payment.InvoiceId);
+            ShowPreviewDialog(CreateCashReceiptDocument(payment, inv), "Phiếu thu (Mẫu số 01-TT - TT 99/2025/TT-BTC) - " + payment.TransactionCode, 960, 740);
         }
 
         public static void PreviewDebtNotice(DebtRow debt)
         {
             if (debt == null) return;
             Invoice inv = AppRepositories.GetInvoiceById(debt.InvoiceId);
-            using (PrintDocument doc = CreateDebtNoticeDocument(debt, inv))
-            using (PrintPreviewDialog dlg = new PrintPreviewDialog())
-            {
-                dlg.Document = doc;
-                dlg.Width = 960;
-                dlg.Height = 740;
-                dlg.Text = "Giấy báo nợ tiền nước - " + debt.InvoiceCode;
-                dlg.ShowDialog();
-            }
+            ShowPreviewDialog(CreateDebtNoticeDocument(debt, inv), "Thông báo nợ cước & Giấy báo nợ tiền nước - " + debt.InvoiceCode, 960, 760);
         }
 
         public static void PreviewReadingBook(List<MeterReading> readings)
@@ -240,41 +250,31 @@ namespace AquaBill.WinForms.Reports
                 UiTheme.ShowMessage("Không có dữ liệu chỉ số để in sổ ghi chỉ số.", "AquaBill", MessageBoxButtons.OK, MessageBoxIcon.Information);
                 return;
             }
-            using (PrintDocument doc = CreateReadingBookDocument(readings))
-            using (PrintPreviewDialog dlg = new PrintPreviewDialog())
-            {
-                dlg.Document = doc;
-                dlg.Width = 1080;
-                dlg.Height = 740;
-                dlg.Text = "Sổ ghi chỉ số đồng hồ nước - Xem trước bản in";
-                dlg.ShowDialog();
-            }
+            ShowPreviewDialog(CreateReadingBookDocument(readings), "Sổ ghi chỉ số đồng hồ nước - Xem trước bản in", 1080, 740);
         }
 
         public static void PreviewRegistrationForm(Customer customer)
         {
             if (customer == null) return;
-            using (PrintDocument doc = CreateRegistrationFormDocument(customer))
-            using (PrintPreviewDialog dlg = new PrintPreviewDialog())
-            {
-                dlg.Document = doc;
-                dlg.Width = 960;
-                dlg.Height = 760;
-                dlg.Text = "Phiếu đăng ký sử dụng nước sạch - " + customer.CustomerCode;
-                dlg.ShowDialog();
-            }
+            ShowPreviewDialog(CreateRegistrationFormDocument(customer), "Phiếu đăng ký sử dụng nước sạch - " + customer.CustomerCode, 960, 760);
         }
 
         public static void PreviewWaterContract(Customer customer)
         {
             if (customer == null) return;
-            using (PrintDocument doc = CreateWaterContractDocument(customer))
+            ShowPreviewDialog(CreateWaterContractDocument(customer), "Hợp đồng dịch vụ cấp nước - " + customer.CustomerCode, 960, 760);
+        }
+
+        private static void ShowPreviewDialog(PrintDocument doc, string title, int width, int height)
+        {
+            if (doc == null) return;
+            using (doc)
             using (PrintPreviewDialog dlg = new PrintPreviewDialog())
             {
                 dlg.Document = doc;
-                dlg.Width = 960;
-                dlg.Height = 760;
-                dlg.Text = "Hợp đồng dịch vụ cấp nước - " + customer.CustomerCode;
+                dlg.Width = width;
+                dlg.Height = height;
+                dlg.Text = title;
                 dlg.ShowDialog();
             }
         }
@@ -352,282 +352,466 @@ namespace AquaBill.WinForms.Reports
             }
         }
 
+        private static string FormatInvoiceSymbol(DateTime issueDate)
+        {
+            int yy = issueDate.Year % 100;
+            return string.Format("1C{0:00}GNS", yy);
+        }
+
+        // =========================================================================
+        // 1. HÓA ĐƠN GIÁ TRỊ GIA TĂNG (TIỀN NƯỚC SẠCH) - NĐ 70/2025/NĐ-CP & TT 32/2025/TT-BTC
+        // =========================================================================
         private static PrintDocument BuildInvoiceDocument(DataTable dt)
         {
             DataRow head = dt.Rows[0];
             SystemSettingsModel cfg = AppRepositories.GetSettings();
+            int invoiceId = DbHelper.SafeInt(head, "invoice_id");
+            InvoiceExtraMeta meta = LoadInvoiceExtraMeta(invoiceId, cfg);
 
             PrintDocument doc = new PrintDocument();
             doc.PrintPage += delegate(object sender, PrintPageEventArgs e)
             {
                 Graphics g = e.Graphics;
-                using (Font titleFont = new Font("Segoe UI", 16f, FontStyle.Bold))
-                using (Font h2Font = new Font("Segoe UI", 11.5f, FontStyle.Bold))
-                using (Font bodyFont = new Font("Segoe UI", 10f, FontStyle.Regular))
-                using (Font boldFont = new Font("Segoe UI", 10f, FontStyle.Bold))
+                g.SmoothingMode = SmoothingMode.AntiAlias;
+
+                using (Font titleFont = new Font("Segoe UI", 14.5f, FontStyle.Bold))
+                using (Font h2Font = new Font("Segoe UI", 10.5f, FontStyle.Bold))
+                using (Font bodyFont = new Font("Segoe UI", 9.5f, FontStyle.Regular))
+                using (Font smallFont = new Font("Segoe UI", 8.5f, FontStyle.Regular))
+                using (Font italicFont = new Font("Segoe UI", 9f, FontStyle.Italic))
+                using (Font boldFont = new Font("Segoe UI", 9.5f, FontStyle.Bold))
                 using (Brush dark = new SolidBrush(UiTheme.TextPrimary))
                 using (Brush primary = new SolidBrush(UiTheme.Primary))
+                using (Brush primaryDark = new SolidBrush(UiTheme.PrimaryDark))
+                using (Brush danger = new SolidBrush(UiTheme.Danger))
+                using (Brush success = new SolidBrush(UiTheme.Success))
                 using (Brush muted = new SolidBrush(UiTheme.TextSecondary))
                 using (Brush headerFill = new SolidBrush(UiTheme.SurfaceTint))
                 using (Brush totalFill = new SolidBrush(UiTheme.SurfaceTintSoft))
-                using (Pen linePen = new Pen(UiTheme.Border))
+                using (Brush signFill = new SolidBrush(Color.FromArgb(240, 253, 244)))
+                using (Pen outerPen = new Pen(UiTheme.Primary, 1.5f))
+                using (Pen linePen = new Pen(UiTheme.BorderStrong, 1f))
+                using (Pen signPen = new Pen(UiTheme.Success, 1.2f))
                 {
-                    float x = 56f;
-                    float y = 52f;
-                    float right = e.PageBounds.Width - 56f;
-                    float width = Math.Max(420f, right - x);
+                    float x = 44f;
+                    float y = 40f;
+                    float right = e.PageBounds.Width - 44f;
+                    float width = Math.Max(480f, right - x);
+                    float pageBottom = e.PageBounds.Height - 40f;
 
-                    g.DrawString(cfg.CompanyName, h2Font, primary, x, y);
-                    y += 24f;
-                    g.DrawString(string.Format("MST: {0}  |  Tổng đài: {1}  |  {2}", cfg.TaxCode, cfg.Hotline, cfg.Address), bodyFont, muted, x, y);
-                    y += 30f;
+                    StringFormat centerFmt = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center };
+                    StringFormat leftCenterFmt = new StringFormat { Alignment = StringAlignment.Near, LineAlignment = StringAlignment.Center };
+                    StringFormat rightCenterFmt = new StringFormat { Alignment = StringAlignment.Far, LineAlignment = StringAlignment.Center };
 
-                    g.DrawLine(linePen, x, y, right, y);
-                    y += 18f;
+                    g.DrawRectangle(outerPen, x, y, width, pageBottom - y);
 
-                    g.DrawString("HÓA ĐƠN TIỀN NƯỚC SẠCH", titleFont, dark, x, y);
-                    y += 32f;
-                    g.DrawString(string.Format("Mã hóa đơn: {0}   |   Kỳ: {1}   |   Trạng thái: {2}",
-                        DbHelper.SafeString(head, "invoice_code"),
+                    float pad = 14f;
+                    float innerX = x + pad;
+                    float innerW = width - pad * 2f;
+                    float cy = y + 14f;
+
+                    DateTime issueDate = DbHelper.SafeDate(head, "issue_date");
+                    if (issueDate == DateTime.MinValue) issueDate = DateTime.Now;
+                    DateTime? dueDate = DbHelper.SafeNullableDate(head, "due_date");
+                    string invCode = DbHelper.SafeString(head, "invoice_code");
+                    string serialCode = FormatInvoiceSymbol(issueDate);
+
+                    // Logo giọt nước + thông tin đơn vị cấp nước
+                    RectangleF logoBox = new RectangleF(innerX, cy + 2f, 44f, 44f);
+                    using (GraphicsPath gp = VectorIcons.CreateRoundRect(logoBox, 10f))
+                    using (LinearGradientBrush lbr = new LinearGradientBrush(logoBox, UiTheme.Primary, UiTheme.Accent, 45f))
+                    {
+                        g.FillPath(lbr, gp);
+                    }
+                    VectorIcons.Draw(g, ErpIcon.Drop, new RectangleF(logoBox.X + 10f, logoBox.Y + 10f, 24f, 24f), Color.White, 2f);
+
+                    float centerBlockX = innerX + 52f;
+                    float rightBoxW = 192f;
+                    float centerBlockW = innerW - 52f - rightBoxW - 10f;
+
+                    g.DrawString(cfg.CompanyName.ToUpperInvariant(), h2Font, primaryDark, new RectangleF(centerBlockX, cy, centerBlockW, 20f));
+                    g.DrawString(string.Format("Địa chỉ: {0}", cfg.Address), smallFont, muted, new RectangleF(centerBlockX, cy + 20f, centerBlockW, 18f));
+                    g.DrawString(string.Format("MST: {0}   |   Tổng đài CSKH: {1}", cfg.TaxCode, cfg.Hotline), smallFont, muted, new RectangleF(centerBlockX, cy + 36f, centerBlockW, 18f));
+
+                    // Khung Mẫu số / Ký hiệu / Số HĐ theo Thông tư 32/2025/TT-BTC
+                    float rBoxX = innerX + innerW - rightBoxW;
+                    g.FillRectangle(totalFill, rBoxX, cy, rightBoxW, 74f);
+                    g.DrawRectangle(linePen, rBoxX, cy, rightBoxW, 74f);
+                    g.DrawString("Mẫu số: 1  (TT 32/2025/TT-BTC)", smallFont, primaryDark, rBoxX + 8f, cy + 6f);
+                    g.DrawString(string.Format("Ký hiệu: {0}", serialCode), boldFont, dark, rBoxX + 8f, cy + 22f);
+                    g.DrawString(string.Format("Số HĐ: {0}", invCode), boldFont, danger, rBoxX + 8f, cy + 38f);
+                    g.DrawString(string.Format("Mã KH: {0}", DbHelper.SafeString(head, "customer_code")), smallFont, muted, rBoxX + 8f, cy + 54f);
+
+                    cy += 64f;
+                    g.DrawString("HÓA ĐƠN GIÁ TRỊ GIA TĂNG (TIỀN NƯỚC)", titleFont, primaryDark, new RectangleF(innerX, cy, innerW - rightBoxW - 10f, 26f), centerFmt);
+                    cy += 24f;
+                    g.DrawString("(Bản thể hiện của hóa đơn điện tử)", italicFont, muted, new RectangleF(innerX, cy, innerW - rightBoxW - 10f, 18f), centerFmt);
+                    cy += 18f;
+                    g.DrawString(string.Format("Ngày {0:dd} tháng {0:MM} năm {0:yyyy}", issueDate), italicFont, dark, new RectangleF(innerX, cy, innerW, 18f), centerFmt);
+                    cy += 24f;
+
+                    // Khối Thông tin người mua (Khách hàng) theo NĐ 70/2025/NĐ-CP
+                    float custBoxH = 74f;
+                    g.DrawRectangle(linePen, innerX, cy, innerW, custBoxH);
+                    g.DrawString(string.Format("Họ tên người mua / Đơn vị: {0}", DbHelper.SafeString(head, "customer_name")), boldFont, dark, innerX + 10f, cy + 7f);
+                    g.DrawString(string.Format("Nhóm đối tượng: {0}", DbHelper.SafeString(head, "customer_type_name")), bodyFont, primaryDark, innerX + innerW * 0.58f, cy + 7f);
+                    g.DrawString(string.Format("Địa chỉ sử dụng nước: {0}", DbHelper.SafeString(head, "customer_address")), bodyFont, dark, new RectangleF(innerX + 10f, cy + 28f, innerW - 20f, 20f));
+                    g.DrawString(string.Format("Điện thoại: {0}     |     Biểu giá áp dụng: {1} ({2})",
+                        DbHelper.SafeString(head, "customer_phone"),
+                        DbHelper.SafeString(head, "tariff_code"),
+                        DbHelper.SafeString(head, "tariff_name")), smallFont, muted, innerX + 10f, cy + 50f);
+                    cy += custBoxH + 8f;
+
+                    // Bảng chỉ số tiêu thụ (giống mẫu Ảnh 2 & Ảnh 4)
+                    float[] meterCols = { innerW * 0.16f, innerW * 0.14f, innerW * 0.17f, innerW * 0.17f, innerW * 0.18f, innerW * 0.18f };
+                    string[] meterHdrs = { "Mã đồng hồ", "Kỳ hóa đơn", "Chỉ số cũ (m³)", "Chỉ số mới (m³)", "Tiêu thụ (m³)", "Hạn thanh toán" };
+                    string[] meterVals = {
+                        meta.MeterCode,
                         DbHelper.SafeString(head, "period"),
-                        UiTheme.TranslateInvoiceStatus(DbHelper.SafeString(head, "status"))), boldFont, dark, x, y);
-                    y += 28f;
+                        string.Format("{0:N0}", DbHelper.SafeDecimal(head, "previous_reading")),
+                        string.Format("{0:N0}", DbHelper.SafeDecimal(head, "current_reading")),
+                        string.Format("{0:N0}", DbHelper.SafeDecimal(head, "consumption")),
+                        dueDate.HasValue ? dueDate.Value.ToString("dd/MM/yyyy") : "-"
+                    };
+                    float mx = innerX;
+                    g.FillRectangle(headerFill, innerX, cy, innerW, 24f);
+                    for (int c = 0; c < meterCols.Length; c++)
+                    {
+                        g.DrawRectangle(linePen, mx, cy, meterCols[c], 24f);
+                        g.DrawRectangle(linePen, mx, cy + 24f, meterCols[c], 24f);
+                        g.DrawString(meterHdrs[c], smallFont, primaryDark, new RectangleF(mx + 4f, cy, meterCols[c] - 8f, 24f), centerFmt);
+                        g.DrawString(meterVals[c], c == 4 ? boldFont : bodyFont, c == 4 ? primary : dark, new RectangleF(mx + 4f, cy + 24f, meterCols[c] - 8f, 24f), centerFmt);
+                        mx += meterCols[c];
+                    }
+                    cy += 56f;
 
-                    g.DrawString(string.Format("Khách hàng: {0} ({1})", DbHelper.SafeString(head, "customer_name"), DbHelper.SafeString(head, "customer_code")), bodyFont, dark, x, y);
-                    y += 22f;
-                    g.DrawString(string.Format("Nhóm đối tượng: {0}   |   SĐT: {1}", DbHelper.SafeString(head, "customer_type_name"), DbHelper.SafeString(head, "customer_phone")), bodyFont, dark, x, y);
-                    y += 22f;
-                    g.DrawString(string.Format("Địa chỉ: {0}", DbHelper.SafeString(head, "customer_address")), bodyFont, dark, x, y);
-                    y += 28f;
+                    // Bảng chi tiết tiền nước theo bậc lũy tiến
+                    float[] tierCols = { innerW * 0.08f, innerW * 0.36f, innerW * 0.10f, innerW * 0.14f, innerW * 0.15f, innerW * 0.17f };
+                    string[] tierHdrs = { "STT", "Mức tiêu thụ (Bậc giá lũy tiến)", "ĐVT", "Sản lượng", "Đơn giá (đ)", "Thành tiền (đ)" };
+                    float tx = innerX;
+                    g.FillRectangle(headerFill, innerX, cy, innerW, 26f);
+                    for (int c = 0; c < tierCols.Length; c++)
+                    {
+                        g.DrawRectangle(linePen, tx, cy, tierCols[c], 26f);
+                        g.DrawString(tierHdrs[c], boldFont, primaryDark, new RectangleF(tx + 4f, cy, tierCols[c] - 8f, 26f), centerFmt);
+                        tx += tierCols[c];
+                    }
+                    cy += 26f;
 
-                    g.DrawString(string.Format("Chỉ số đầu kỳ: {0:N0} m³   ->   Chỉ số cuối kỳ: {1:N0} m³   |   Tiêu thụ: {2:N0} m³",
-                        DbHelper.SafeDecimal(head, "previous_reading"),
-                        DbHelper.SafeDecimal(head, "current_reading"),
-                        DbHelper.SafeDecimal(head, "consumption")), boldFont, primary, x, y);
-                    y += 32f;
-
-                    g.FillRectangle(headerFill, x, y, width, 28f);
-                    g.DrawRectangle(linePen, x, y, width, 28f);
-                    g.DrawString("Bậc", boldFont, dark, x + 10, y + 5);
-                    g.DrawString("Mức tiêu thụ", boldFont, dark, x + 78, y + 5);
-                    g.DrawString("Sản lượng", boldFont, dark, x + width * 0.48f, y + 5);
-                    g.DrawString("Đơn giá", boldFont, dark, x + width * 0.65f, y + 5);
-                    g.DrawString("Thành tiền", boldFont, dark, x + width * 0.82f, y + 5);
-                    y += 28f;
-
+                    int stt = 1;
                     foreach (DataRow row in dt.Rows)
                     {
-                        g.DrawRectangle(linePen, x, y, width, 26f);
-                        g.DrawString("Bậc " + DbHelper.SafeInt(row, "tier_order"), bodyFont, dark, x + 10, y + 4);
-                        g.DrawString(DbHelper.SafeString(row, "range_label"), bodyFont, dark, x + 78, y + 4);
-                        g.DrawString(string.Format("{0:N0} m³", DbHelper.SafeDecimal(row, "quantity")), bodyFont, dark, x + width * 0.48f, y + 4);
-                        g.DrawString(string.Format("{0:N0} đ", DbHelper.SafeDecimal(row, "unit_price")), bodyFont, dark, x + width * 0.65f, y + 4);
-                        g.DrawString(string.Format("{0:N0} đ", DbHelper.SafeDecimal(row, "tier_amount")), boldFont, dark, x + width * 0.82f, y + 4);
-                        y += 26f;
+                        float rowH = 25f;
+                        tx = innerX;
+                        string[] vals = {
+                            stt.ToString(),
+                            string.Format("Bậc {0}: {1}", DbHelper.SafeInt(row, "tier_order"), DbHelper.SafeString(row, "range_label")),
+                            "m³",
+                            string.Format("{0:N0}", DbHelper.SafeDecimal(row, "quantity")),
+                            string.Format("{0:N0}", DbHelper.SafeDecimal(row, "unit_price")),
+                            string.Format("{0:N0}", DbHelper.SafeDecimal(row, "tier_amount"))
+                        };
+                        StringAlignment[] aligns = {
+                            StringAlignment.Center, StringAlignment.Near, StringAlignment.Center,
+                            StringAlignment.Far, StringAlignment.Far, StringAlignment.Far
+                        };
+                        for (int c = 0; c < tierCols.Length; c++)
+                        {
+                            g.DrawRectangle(linePen, tx, cy, tierCols[c], rowH);
+                            StringFormat fmt = aligns[c] == StringAlignment.Center ? centerFmt : (aligns[c] == StringAlignment.Far ? rightCenterFmt : leftCenterFmt);
+                            g.DrawString(vals[c], c == 5 ? boldFont : bodyFont, dark, new RectangleF(tx + 6f, cy, tierCols[c] - 12f, rowH), fmt);
+                            tx += tierCols[c];
+                        }
+                        cy += rowH;
+                        stt++;
                     }
 
-                    y += 20f;
-                    g.FillRectangle(totalFill, x, y, width, 174f);
-                    g.DrawRectangle(linePen, x, y, width, 174f);
-                    float ty = y + 12f;
+                    // Khối tổng hợp tiền thuế, phí BVMT (NĐ 53/2020/NĐ-CP) và tổng thanh toán
+                    float leftInfoW = innerW * 0.44f;
+                    float labelColW = innerW * 0.39f;
+                    float valColW = innerW - leftInfoW - labelColW;
+
+                    decimal waterAmount = DbHelper.SafeDecimal(head, "water_amount");
+                    decimal taxAmount = DbHelper.SafeDecimal(head, "tax_amount");
+                    decimal envFeeAmount = DbHelper.SafeDecimal(head, "env_fee_amount");
                     decimal totalAmount = DbHelper.SafeDecimal(head, "total_amount");
-                    g.DrawString(string.Format("Tiền nước trước thuế: {0:N0} đ", DbHelper.SafeDecimal(head, "water_amount")), bodyFont, dark, x + 16, ty);
-                    ty += 24f;
-                    g.DrawString(string.Format("Thuế GTGT (VAT): {0:N0} đ", DbHelper.SafeDecimal(head, "tax_amount")), bodyFont, dark, x + 16, ty);
-                    ty += 24f;
-                    g.DrawString(string.Format("Phí bảo vệ môi trường: {0:N0} đ", DbHelper.SafeDecimal(head, "env_fee_amount")), bodyFont, dark, x + 16, ty);
-                    ty += 28f;
-                    g.DrawString(string.Format("TỔNG TIỀN THANH TOÁN: {0:N0} đ", totalAmount), titleFont, primary, x + 16, ty);
-                    ty += 26f;
-                    g.DrawString(string.Format("Bằng chữ: {0}", UiTheme.FormatMoneyInWords(totalAmount)), bodyFont, dark, new RectangleF(x + 16, ty, width - 32, 22f));
-                    ty += 24f;
-                    g.DrawString(string.Format("Đã thanh toán: {0:N0} đ   |   Còn nợ: {1:N0} đ",
-                        DbHelper.SafeDecimal(head, "paid_amount"),
-                        DbHelper.SafeDecimal(head, "remaining_amount")), boldFont, dark, x + 16, ty);
-                }
-                e.HasMorePages = false;
-            };
-            return doc;
-        }
+                    decimal paidAmount = DbHelper.SafeDecimal(head, "paid_amount");
+                    decimal remainingAmount = DbHelper.SafeDecimal(head, "remaining_amount");
 
-        private static PrintDocument BuildPaymentReceiptDocument(Payment payment, Invoice invoice)
-        {
-            SystemSettingsModel cfg = AppRepositories.GetSettings();
-            PrintDocument doc = new PrintDocument();
-            doc.PrintPage += delegate(object sender, PrintPageEventArgs e)
-            {
-                Graphics g = e.Graphics;
-                using (Font titleFont = new Font("Segoe UI", 16f, FontStyle.Bold))
-                using (Font h2Font = new Font("Segoe UI", 11.5f, FontStyle.Bold))
-                using (Font bodyFont = new Font("Segoe UI", 10.5f, FontStyle.Regular))
-                using (Font italicFont = new Font("Segoe UI", 9.5f, FontStyle.Italic))
-                using (Font boldFont = new Font("Segoe UI", 10.5f, FontStyle.Bold))
-                using (Brush dark = new SolidBrush(UiTheme.TextPrimary))
-                using (Brush primary = new SolidBrush(UiTheme.Primary))
-                using (Brush muted = new SolidBrush(UiTheme.TextSecondary))
-                using (Brush boxFill = new SolidBrush(UiTheme.SurfaceTintSoft))
-                using (Pen linePen = new Pen(UiTheme.Border))
-                {
-                    float x = 56f;
-                    float y = 52f;
-                    float right = e.PageBounds.Width - 56f;
-                    float width = Math.Max(420f, right - x);
+                    string[] sumLabels = {
+                        "Cộng tiền nước sạch (chưa thuế GTGT):",
+                        string.Format("Thuế suất GTGT ({0:0.##}%) – Tiền thuế GTGT:", meta.TaxRate * 100m),
+                        string.Format("Phí BVMT nước thải SH ({0:0.##}% – NĐ 53/2020):", meta.EnvFeeRate * 100m),
+                        "TỔNG CỘNG TIỀN THANH TOÁN:"
+                    };
+                    string[] sumVals = {
+                        string.Format("{0:N0} đ", waterAmount),
+                        string.Format("{0:N0} đ", taxAmount),
+                        string.Format("{0:N0} đ", envFeeAmount),
+                        string.Format("{0:N0} đ", totalAmount)
+                    };
 
-                    g.DrawString(cfg.CompanyName, h2Font, primary, x, y);
-                    g.DrawString("Mẫu số: 06 - TT", boldFont, dark, right - 150f, y);
-                    y += 22f;
-                    g.DrawString(string.Format("Địa chỉ: {0}", cfg.Address), bodyFont, muted, x, y);
-                    g.DrawString("(Ban hành theo Thông tư BTC)", italicFont, muted, right - 190f, y);
-                    y += 20f;
-                    g.DrawString(string.Format("MST: {0}  |  Tổng đài: {1}", cfg.TaxCode, cfg.Hotline), bodyFont, muted, x, y);
-                    y += 26f;
-
-                    g.DrawLine(linePen, x, y, right, y);
-                    y += 22f;
-
-                    StringFormat centerFmt = new StringFormat { Alignment = StringAlignment.Center };
-                    g.DrawString("BIÊN LAI THU TIỀN", titleFont, dark, new RectangleF(x, y, width, 30f), centerFmt);
-                    y += 30f;
-                    g.DrawString(string.Format("Ngày {0:dd} tháng {0:MM} năm {0:yyyy}", payment.PaidAt), italicFont, dark, new RectangleF(x, y, width, 22f), centerFmt);
-                    y += 26f;
-                    g.DrawString(string.Format("Số biên lai: {0}   |   Hóa đơn: {1}", payment.TransactionCode, payment.InvoiceCode), boldFont, primary, new RectangleF(x, y, width, 24f), centerFmt);
-                    y += 36f;
-
-                    g.FillRectangle(boxFill, x, y, width, 225f);
-                    g.DrawRectangle(linePen, x, y, width, 225f);
-                    float iy = y + 18f;
-                    float ix = x + 18f;
-                    float iw = width - 36f;
-
-                    string customerAddr = invoice != null && !string.IsNullOrEmpty(invoice.CustomerAddress) ? invoice.CustomerAddress : "(Chưa cập nhật địa chỉ)";
-                    string periodText = invoice != null && !string.IsNullOrEmpty(invoice.Period) ? invoice.Period : "-";
-                    string methodText = UiTheme.TranslatePaymentMethod(payment.PaymentMethod);
-
-                    g.DrawString(string.Format("Họ và tên người nộp: {0}", payment.CustomerName), boldFont, dark, ix, iy);
-                    iy += 28f;
-                    g.DrawString(string.Format("Địa chỉ: {0}", customerAddr), bodyFont, dark, new RectangleF(ix, iy, iw, 24f));
-                    iy += 28f;
-                    g.DrawString(string.Format("Nội dung thu: Thu tiền nước sạch kỳ {0} (Hóa đơn {1})", periodText, payment.InvoiceCode), bodyFont, dark, new RectangleF(ix, iy, iw, 24f));
-                    iy += 28f;
-                    g.DrawString(string.Format("Hình thức thanh toán: {0}", methodText), bodyFont, dark, ix, iy);
-                    iy += 28f;
-                    g.DrawString(string.Format("Số tiền thu: {0:N0} đ", payment.Amount), titleFont, primary, ix, iy);
-                    iy += 30f;
-                    g.DrawString(string.Format("Viết bằng chữ: {0}", UiTheme.FormatMoneyInWords(payment.Amount)), italicFont, dark, new RectangleF(ix, iy, iw, 36f));
-
-                    y += 250f;
-                    if (!string.IsNullOrWhiteSpace(payment.Note))
+                    float sumStartY = cy;
+                    for (int r = 0; r < sumLabels.Length; r++)
                     {
-                        g.DrawString("Ghi chú: " + payment.Note, bodyFont, muted, new RectangleF(x, y, width, 24f));
-                        y += 34f;
+                        float rh = (r == 3) ? 28f : 23f;
+                        if (r == 3)
+                        {
+                            g.FillRectangle(headerFill, innerX + leftInfoW, cy, labelColW + valColW, rh);
+                        }
+                        g.DrawRectangle(linePen, innerX + leftInfoW, cy, labelColW, rh);
+                        g.DrawRectangle(linePen, innerX + leftInfoW + labelColW, cy, valColW, rh);
+                        g.DrawString(sumLabels[r], r == 3 ? boldFont : bodyFont, r == 3 ? primaryDark : dark,
+                            new RectangleF(innerX + leftInfoW + 8f, cy, labelColW - 14f, rh), leftCenterFmt);
+                        g.DrawString(sumVals[r], r == 3 ? h2Font : boldFont, r == 3 ? primaryDark : dark,
+                            new RectangleF(innerX + leftInfoW + labelColW + 6f, cy, valColW - 14f, rh), rightCenterFmt);
+                        cy += rh;
                     }
 
-                    g.DrawString("Người nộp tiền", boldFont, dark, new RectangleF(x + 30f, y, 200f, 22f), centerFmt);
-                    g.DrawString("Người thu tiền", boldFont, dark, new RectangleF(right - 230f, y, 200f, 22f), centerFmt);
-                    y += 22f;
-                    g.DrawString("(Ký, ghi rõ họ tên)", italicFont, muted, new RectangleF(x + 30f, y, 200f, 20f), centerFmt);
-                    g.DrawString("(Ký, ghi rõ họ tên)", italicFont, muted, new RectangleF(right - 230f, y, 200f, 20f), centerFmt);
-                    y += 72f;
-                    g.DrawString(payment.CustomerName, bodyFont, dark, new RectangleF(x + 30f, y, 200f, 22f), centerFmt);
-                    g.DrawString(payment.CollectorName ?? string.Empty, bodyFont, dark, new RectangleF(right - 230f, y, 200f, 22f), centerFmt);
+                    // Ô trái song song phần tổng tiền: Trạng thái & Thanh toán
+                    float sumBoxH = cy - sumStartY;
+                    g.DrawRectangle(linePen, innerX, sumStartY, leftInfoW, sumBoxH);
+                    g.DrawString(string.Format("Trạng thái: {0}", UiTheme.TranslateInvoiceStatus(DbHelper.SafeString(head, "status"))),
+                        boldFont, primaryDark, innerX + 10f, sumStartY + 10f);
+                    g.DrawString(string.Format("Đã thanh toán: {0:N0} đ", paidAmount), bodyFont, dark, innerX + 10f, sumStartY + 34f);
+                    g.DrawString(string.Format("Số tiền còn nợ: {0:N0} đ", remainingAmount),
+                        boldFont, remainingAmount > 0m ? danger : success, innerX + 10f, sumStartY + 56f);
+
+                    // Dòng số tiền bằng chữ
+                    g.FillRectangle(totalFill, innerX, cy, innerW, 28f);
+                    g.DrawRectangle(linePen, innerX, cy, innerW, 28f);
+                    g.DrawString(string.Format("Số tiền viết bằng chữ: {0}", UiTheme.FormatMoneyInWords(totalAmount)),
+                        italicFont, primaryDark, new RectangleF(innerX + 10f, cy, innerW - 20f, 28f), leftCenterFmt);
+                    cy += 42f;
+
+                    // Phần Chữ ký người mua & Khung Chữ ký số người bán (theo Ảnh 4 & NĐ 70/2025/NĐ-CP)
+                    float leftSigW = innerW * 0.45f;
+                    g.DrawString("NGƯỜI MUA HÀNG", boldFont, dark, new RectangleF(innerX, cy, leftSigW, 20f), centerFmt);
+                    g.DrawString("(Ký, ghi rõ họ tên nếu có thỏa thuận)", italicFont, muted, new RectangleF(innerX, cy + 20f, leftSigW, 18f), centerFmt);
+
+                    float signBoxW = innerW * 0.50f;
+                    float signBoxX = innerX + innerW - signBoxW;
+                    g.DrawString("NGƯỜI BÁN HÀNG", boldFont, dark, new RectangleF(signBoxX, cy, signBoxW, 20f), centerFmt);
+                    g.FillRectangle(signFill, signBoxX, cy + 24f, signBoxW, 64f);
+                    g.DrawRectangle(signPen, signBoxX, cy + 24f, signBoxW, 64f);
+                    g.DrawString("✓ Signature Valid", boldFont, success, signBoxX + 12f, cy + 31f);
+                    g.DrawString(string.Format("Ký bởi: {0}", cfg.CompanyName), smallFont, success, new RectangleF(signBoxX + 12f, cy + 50f, signBoxW - 24f, 18f));
+                    g.DrawString(string.Format("Ngày ký: {0:dd/MM/yyyy}", issueDate), smallFont, success, signBoxX + 12f, cy + 68f);
+
+                    g.DrawString("Mẫu hóa đơn điện tử tham chiếu Nghị định 70/2025/NĐ-CP, Thông tư 32/2025/TT-BTC và Nghị định 53/2020/NĐ-CP.",
+                        smallFont, muted, new RectangleF(innerX, pageBottom - 26f, innerW, 18f), centerFmt);
                 }
                 e.HasMorePages = false;
             };
             return doc;
         }
 
-        private static PrintDocument BuildDebtNoticeDocument(DebtRow debt, Invoice invoice)
+        // =========================================================================
+        // 2. BÁO CÁO DOANH THU & SẢN LƯỢNG (CHUẨN BCTC - THÔNG TƯ 99/2025/TT-BTC)
+        // =========================================================================
+        private static PrintDocument BuildRevenueReportDocument(DataTable dt)
         {
-            SystemSettingsModel cfg = AppRepositories.GetSettings();
-            PrintDocument doc = new PrintDocument();
-            doc.PrintPage += delegate(object sender, PrintPageEventArgs e)
+            ReportColumnSpec[] cols = new ReportColumnSpec[]
             {
-                Graphics g = e.Graphics;
-                using (Font titleFont = new Font("Segoe UI", 16f, FontStyle.Bold))
-                using (Font h2Font = new Font("Segoe UI", 11f, FontStyle.Bold))
-                using (Font bodyFont = new Font("Segoe UI", 10.5f, FontStyle.Regular))
-                using (Font italicFont = new Font("Segoe UI", 9.5f, FontStyle.Italic))
-                using (Font boldFont = new Font("Segoe UI", 10.5f, FontStyle.Bold))
-                using (Brush dark = new SolidBrush(UiTheme.TextPrimary))
-                using (Brush primary = new SolidBrush(UiTheme.Primary))
-                using (Brush danger = new SolidBrush(UiTheme.Danger))
-                using (Brush muted = new SolidBrush(UiTheme.TextSecondary))
-                using (Brush boxFill = new SolidBrush(Color.FromArgb(254, 242, 242)))
-                using (Pen linePen = new Pen(UiTheme.Border))
-                {
-                    float x = 56f;
-                    float y = 52f;
-                    float right = e.PageBounds.Width - 56f;
-                    float width = Math.Max(420f, right - x);
-                    StringFormat centerFmt = new StringFormat { Alignment = StringAlignment.Center };
-
-                    g.DrawString(cfg.CompanyName.ToUpperInvariant(), boldFont, primary, new RectangleF(x, y, width * 0.48f, 44f));
-                    g.DrawString("CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM\nĐộc lập – Tự do – Hạnh phúc", boldFont, dark, new RectangleF(x + width * 0.48f, y, width * 0.52f, 44f), centerFmt);
-                    y += 48f;
-                    g.DrawString(string.Format("Số: GBN-{0}", debt.InvoiceCode), bodyFont, muted, x, y);
-                    g.DrawString(string.Format("Ngày {0:dd} tháng {0:MM} năm {0:yyyy}", DateTime.Now), italicFont, muted, new RectangleF(x + width * 0.48f, y, width * 0.52f, 22f), centerFmt);
-                    y += 28f;
-
-                    g.DrawLine(linePen, x, y, right, y);
-                    y += 22f;
-
-                    g.DrawString("GIẤY BÁO NỢ TIỀN NƯỚC", titleFont, danger, new RectangleF(x, y, width, 30f), centerFmt);
-                    y += 40f;
-
-                    string customerAddr = invoice != null && !string.IsNullOrEmpty(invoice.CustomerAddress) ? invoice.CustomerAddress : "(Theo hồ sơ khách hàng)";
-                    string dueText = debt.DueDate.HasValue ? debt.DueDate.Value.ToString("dd/MM/yyyy") : "-";
-                    string overdueText = debt.OverdueDays > 0
-                        ? string.Format("Quá hạn {0} ngày ({1})", debt.OverdueDays, UiTheme.GetDebtAgingBucket(debt.OverdueDays))
-                        : "Chưa đến hạn thanh toán";
-
-                    g.DrawString(string.Format("Kính gửi khách hàng: {0} ({1})", debt.CustomerName, debt.CustomerCode), boldFont, dark, x, y);
-                    y += 24f;
-                    g.DrawString(string.Format("Nhóm đối tượng: {0}   |   SĐT: {1}", debt.CustomerTypeName, debt.CustomerPhone), bodyFont, dark, x, y);
-                    y += 24f;
-                    g.DrawString(string.Format("Địa chỉ: {0}", customerAddr), bodyFont, dark, new RectangleF(x, y, width, 24f));
-                    y += 32f;
-
-                    g.DrawString(string.Format("{0} xin thông báo khoản công nợ tiền nước sạch của Quý khách tính đến ngày {1:dd/MM/yyyy} như sau:", cfg.CompanyName, DateTime.Now),
-                        bodyFont, dark, new RectangleF(x, y, width, 42f));
-                    y += 48f;
-
-                    g.FillRectangle(boxFill, x, y, width, 198f);
-                    g.DrawRectangle(linePen, x, y, width, 198f);
-                    float by = y + 16f;
-                    float bx = x + 18f;
-                    float bw = width - 36f;
-
-                    g.DrawString(string.Format("Hóa đơn: {0}   |   Kỳ tính tiền: {1}", debt.InvoiceCode, debt.Period), boldFont, dark, bx, by);
-                    by += 26f;
-                    g.DrawString(string.Format("Tổng tiền hóa đơn: {0:N0} đ   |   Đã thanh toán: {1:N0} đ", debt.TotalAmount, debt.PaidAmount), bodyFont, dark, bx, by);
-                    by += 26f;
-                    g.DrawString(string.Format("Số tiền còn nợ: {0:N0} VNĐ", debt.RemainingAmount), titleFont, danger, bx, by);
-                    by += 30f;
-                    g.DrawString(string.Format("Số tiền bằng chữ: {0}", UiTheme.FormatMoneyInWords(debt.RemainingAmount)), italicFont, dark, new RectangleF(bx, by, bw, 32f));
-                    by += 34f;
-                    g.DrawString(string.Format("Thời hạn thanh toán: {0}   ({1})", dueText, overdueText), boldFont, dark, bx, by);
-                    by += 26f;
-                    g.DrawString(string.Format("Hình thức thanh toán: Tiền mặt tại quầy hoặc Chuyển khoản (Tổng đài hỗ trợ: {0})", cfg.Hotline), bodyFont, muted, new RectangleF(bx, by, bw, 22f));
-
-                    y += 228f;
-                    g.DrawString("Kính đề nghị Quý khách thanh toán đúng hạn để đảm bảo việc cung cấp nước sạch liên tục. Trân trọng!",
-                        bodyFont, dark, new RectangleF(x, y, width, 36f));
-                    y += 52f;
-
-                    float colW = width / 3f;
-                    g.DrawString("NGƯỜI LẬP", boldFont, dark, new RectangleF(x, y, colW, 22f), centerFmt);
-                    g.DrawString("KẾ TOÁN TRƯỞNG", boldFont, dark, new RectangleF(x + colW, y, colW, 22f), centerFmt);
-                    g.DrawString("GIÁM ĐỐC", boldFont, dark, new RectangleF(x + colW * 2f, y, colW, 22f), centerFmt);
-                    y += 22f;
-                    g.DrawString("(Ký, ghi rõ họ tên)", italicFont, muted, new RectangleF(x, y, colW, 20f), centerFmt);
-                    g.DrawString("(Ký, ghi rõ họ tên)", italicFont, muted, new RectangleF(x + colW, y, colW, 20f), centerFmt);
-                    g.DrawString("(Ký, ghi rõ họ tên)", italicFont, muted, new RectangleF(x + colW * 2f, y, colW, 20f), centerFmt);
-                }
-                e.HasMorePages = false;
+                new ReportColumnSpec("stt", "STT", 42f, StringAlignment.Center, false, false),
+                new ReportColumnSpec("period", "Kỳ", 64f, StringAlignment.Center, false, false),
+                new ReportColumnSpec("customer_type_name", "Nhóm khách hàng", 155f, StringAlignment.Near, false, false),
+                new ReportColumnSpec("invoice_count", "Số HĐ", 54f, StringAlignment.Far, true, true),
+                new ReportColumnSpec("total_consumption", "Sản lượng (m³)", 88f, StringAlignment.Far, true, true),
+                new ReportColumnSpec("total_water_amount", "Tiền nước (đ)", 96f, StringAlignment.Far, true, true),
+                new ReportColumnSpec("total_tax_amount", "VAT 5% (đ)", 82f, StringAlignment.Far, true, true),
+                new ReportColumnSpec("total_env_fee_amount", "Phí BVMT (đ)", 86f, StringAlignment.Far, true, true),
+                new ReportColumnSpec("total_billed", "Phải thu (đ)", 98f, StringAlignment.Far, true, true),
+                new ReportColumnSpec("total_collected", "Đã thu (đ)", 96f, StringAlignment.Far, true, true),
+                new ReportColumnSpec("total_outstanding", "Còn nợ (đ)", 96f, StringAlignment.Far, true, true)
             };
-            return doc;
+            return BuildStructuredLedgerDocument(
+                dt,
+                cols,
+                "BÁO CÁO TỔNG HỢP DOANH THU & SẢN LƯỢNG NƯỚC SẠCH",
+                "Đơn vị tính: Đồng Việt Nam (VNĐ), m³",
+                "Báo cáo quản trị doanh thu",
+                "(Tham chiếu Thông tư số 99/2025/TT-BTC ngày 27/10/2025 của Bộ Tài chính)",
+                "Người lập biểu",
+                "Kế toán trưởng",
+                "Giám đốc",
+                string.Empty);
         }
 
+        // =========================================================================
+        // 3. BÁO CÁO CÔNG NỢ PHẢI THU THEO TUỔI NỢ (TK 131 - MẪU S31-DN TT 99/2025/TT-BTC)
+        // =========================================================================
+        private static PrintDocument BuildDebtReportDocument(DataTable dt)
+        {
+            ReportColumnSpec[] cols = new ReportColumnSpec[]
+            {
+                new ReportColumnSpec("stt", "STT", 42f, StringAlignment.Center, false, false),
+                new ReportColumnSpec("invoice_code", "Mã hóa đơn", 104f, StringAlignment.Center, false, false),
+                new ReportColumnSpec("customer_code", "Mã KH", 64f, StringAlignment.Center, false, false),
+                new ReportColumnSpec("customer_name", "Tên khách hàng (TK 131)", 168f, StringAlignment.Near, false, false),
+                new ReportColumnSpec("period", "Kỳ HĐ", 62f, StringAlignment.Center, false, false),
+                new ReportColumnSpec("total_amount", "Phải thu (đ)", 94f, StringAlignment.Far, true, true),
+                new ReportColumnSpec("paid_amount", "Đã thu (đ)", 88f, StringAlignment.Far, true, true),
+                new ReportColumnSpec("remaining_amount", "Còn nợ (đ)", 94f, StringAlignment.Far, true, true),
+                new ReportColumnSpec("overdue_days", "Quá hạn (ngày)", 80f, StringAlignment.Far, true, false),
+                new ReportColumnSpec("aging_bucket", "Nhóm tuổi nợ", 104f, StringAlignment.Center, false, false)
+            };
+            return BuildStructuredLedgerDocument(
+                dt,
+                cols,
+                "BÁO CÁO TỔNG HỢP CÔNG NỢ PHẢI THU KHÁCH HÀNG THEO TUỔI NỢ",
+                "Theo dõi chi tiết tài khoản 131 – Phải thu của khách hàng",
+                "Mẫu số: S31-DN (Tham chiếu TK 131)",
+                "(Ban hành theo Thông tư số 99/2025/TT-BTC ngày 27/10/2025 của Bộ Tài chính)",
+                "Người lập biểu",
+                "Kế toán trưởng",
+                "Giám đốc",
+                string.Empty);
+        }
+
+        // =========================================================================
+        // 4. BẢNG KÊ HÓA ĐƠN BÁN RA GTGT (MẪU 01-1/GTGT - TT 80/2021 & NĐ 70/2025)
+        // =========================================================================
+        private static PrintDocument BuildVatSalesLedgerDocument(DataTable dt)
+        {
+            if (!dt.Columns.Contains("invoice_symbol"))
+            {
+                dt.Columns.Add("invoice_symbol", typeof(string));
+                foreach (DataRow r in dt.Rows)
+                {
+                    DateTime d = DbHelper.SafeDate(r, "issue_date");
+                    if (d == DateTime.MinValue) d = DateTime.Now;
+                    r["invoice_symbol"] = FormatInvoiceSymbol(d);
+                }
+            }
+
+            ReportColumnSpec[] cols = new ReportColumnSpec[]
+            {
+                new ReportColumnSpec("stt", "STT", 40f, StringAlignment.Center, false, false),
+                new ReportColumnSpec("invoice_symbol", "Ký hiệu HĐ", 82f, StringAlignment.Center, false, false),
+                new ReportColumnSpec("invoice_code", "Số hóa đơn", 104f, StringAlignment.Center, false, false),
+                new ReportColumnSpec("issue_date_text", "Ngày lập", 78f, StringAlignment.Center, false, false),
+                new ReportColumnSpec("customer_name", "Tên người mua", 164f, StringAlignment.Near, false, false),
+                new ReportColumnSpec("period", "Kỳ", 58f, StringAlignment.Center, false, false),
+                new ReportColumnSpec("consumption", "SL (m³)", 68f, StringAlignment.Far, true, true),
+                new ReportColumnSpec("water_amount", "Doanh số chưa thuế", 104f, StringAlignment.Far, true, true),
+                new ReportColumnSpec("tax_amount", "Thuế GTGT 5%", 90f, StringAlignment.Far, true, true),
+                new ReportColumnSpec("env_fee_amount", "Phí BVMT", 84f, StringAlignment.Far, true, true),
+                new ReportColumnSpec("total_amount", "Tổng thanh toán", 104f, StringAlignment.Far, true, true)
+            };
+            return BuildStructuredLedgerDocument(
+                dt,
+                cols,
+                "BẢNG KÊ HÓA ĐƠN, CHỨNG TỪ HÀNG HÓA, DỊCH VỤ BÁN RA",
+                "Mặt hàng chịu thuế suất GTGT 5% (Nước sạch sinh hoạt & sản xuất)",
+                "Mẫu số: 01-1/GTGT",
+                "(Tham chiếu Thông tư 80/2021/TT-BTC & Nghị định 70/2025/NĐ-CP)",
+                "Người lập bảng kê",
+                "Kế toán trưởng",
+                "Người đại diện theo pháp luật",
+                "Ghi chú: Phí BVMT đối với nước thải sinh hoạt thu hộ theo Nghị định 53/2020/NĐ-CP không tính vào doanh số chịu thuế GTGT.");
+        }
+
+        // =========================================================================
+        // 5. SỔ GHI CHỈ SỐ ĐỒNG HỒ NƯỚC (CHUẨN MẪU THỰC TẾ ẢNH 5)
+        // =========================================================================
+        private static PrintDocument BuildReadingBookDocument(List<MeterReading> readings)
+        {
+            DataTable dt = new DataTable();
+            dt.Columns.Add("customer_code", typeof(string));
+            dt.Columns.Add("customer_name", typeof(string));
+            dt.Columns.Add("customer_address", typeof(string));
+            dt.Columns.Add("meter_code", typeof(string));
+            dt.Columns.Add("period", typeof(string));
+            dt.Columns.Add("prev_reading", typeof(decimal));
+            dt.Columns.Add("curr_reading", typeof(decimal));
+            dt.Columns.Add("consumption", typeof(decimal));
+            dt.Columns.Add("note_status", typeof(string));
+
+            Dictionary<int, Customer> customerMap = new Dictionary<int, Customer>();
+            try
+            {
+                foreach (Customer c in AppRepositories.GetCustomers())
+                {
+                    if (!customerMap.ContainsKey(c.Id))
+                    {
+                        customerMap[c.Id] = c;
+                    }
+                }
+            }
+            catch
+            {
+            }
+
+            string periodLabel = "Tất cả kỳ";
+            string staffLabel = "Tổ ghi chỉ số";
+            if (readings != null && readings.Count > 0)
+            {
+                HashSet<string> periods = new HashSet<string>();
+                HashSet<string> staffs = new HashSet<string>();
+                foreach (MeterReading r in readings)
+                {
+                    if (!string.IsNullOrEmpty(r.Period)) periods.Add(r.Period);
+                    if (!string.IsNullOrEmpty(r.StaffName)) staffs.Add(r.StaffName);
+
+                    Customer cust;
+                    customerMap.TryGetValue(r.CustomerId, out cust);
+                    string cCode = cust != null ? cust.CustomerCode : ("KH-" + r.CustomerId);
+                    string cAddr = cust != null && !string.IsNullOrEmpty(cust.Address) ? cust.Address : "-";
+                    string noteTxt = UiTheme.TranslateReadingType(r.ReadingType) + " (" + (r.Invoiced ? "Đã lập HĐ" : "Chờ lập HĐ") + ")";
+
+                    dt.Rows.Add(
+                        cCode,
+                        r.CustomerName ?? string.Empty,
+                        cAddr,
+                        r.MeterCode ?? string.Empty,
+                        r.Period ?? string.Empty,
+                        r.PreviousReading,
+                        r.CurrentReading,
+                        r.Consumption,
+                        noteTxt);
+                }
+                if (periods.Count == 1)
+                {
+                    foreach (string p in periods) periodLabel = p;
+                }
+                if (staffs.Count == 1)
+                {
+                    foreach (string s in staffs) staffLabel = s;
+                }
+            }
+
+            ReportColumnSpec[] cols = new ReportColumnSpec[]
+            {
+                new ReportColumnSpec("stt", "STT", 40f, StringAlignment.Center, false, false),
+                new ReportColumnSpec("customer_code", "Mã KH", 64f, StringAlignment.Center, false, false),
+                new ReportColumnSpec("customer_name", "Họ tên khách hàng", 145f, StringAlignment.Near, false, false),
+                new ReportColumnSpec("customer_address", "Địa chỉ sử dụng nước", 175f, StringAlignment.Near, false, false),
+                new ReportColumnSpec("meter_code", "Mã ĐH", 74f, StringAlignment.Center, false, false),
+                new ReportColumnSpec("period", "Kỳ", 58f, StringAlignment.Center, false, false),
+                new ReportColumnSpec("prev_reading", "CS kỳ trước (m³)", 88f, StringAlignment.Far, true, false),
+                new ReportColumnSpec("curr_reading", "CS kỳ này (m³)", 86f, StringAlignment.Far, true, false),
+                new ReportColumnSpec("consumption", "Tiêu thụ (m³)", 84f, StringAlignment.Far, true, true),
+                new ReportColumnSpec("note_status", "Ghi chú / Trạng thái", 150f, StringAlignment.Near, false, false)
+            };
+
+            string subtitle = string.Format("Kỳ ghi chỉ số: {0}   |   Tuyến đọc: Toàn tuyến cấp nước   |   Nhân viên ghi: {1}", periodLabel, staffLabel);
+            return BuildStructuredLedgerDocument(
+                dt,
+                cols,
+                "SỔ GHI CHỈ SỐ ĐỒNG HỒ NƯỚC",
+                subtitle,
+                "Biểu mẫu nghiệp vụ ghi chỉ số",
+                "(Theo kỳ ghi chỉ số định kỳ)",
+                "Nhân viên ghi chỉ số",
+                "Đại diện khách hàng (nếu có)",
+                "Tổ trưởng / Kiểm soát",
+                "Ghi chú: Lượng tiêu thụ = Chỉ số kỳ này − Chỉ số kỳ trước (hoặc tính theo quy tắc quay vòng / thay đồng hồ).");
+        }
+
+        // =========================================================================
+        // 6. PHIẾU ĐĂNG KÝ SỬ DỤNG NƯỚC SẠCH
+        // =========================================================================
         private static PrintDocument BuildRegistrationFormDocument(Customer customer, WaterMeter meter, List<CustomerType> customerTypes)
         {
             SystemSettingsModel cfg = AppRepositories.GetSettings();
@@ -635,52 +819,53 @@ namespace AquaBill.WinForms.Reports
             doc.PrintPage += delegate(object sender, PrintPageEventArgs e)
             {
                 Graphics g = e.Graphics;
-                using (Font titleFont = new Font("Segoe UI", 15f, FontStyle.Bold))
-                using (Font subFont = new Font("Segoe UI", 10.5f, FontStyle.Bold))
-                using (Font bodyFont = new Font("Segoe UI", 10f, FontStyle.Regular))
-                using (Font smallFont = new Font("Segoe UI", 9f, FontStyle.Regular))
-                using (Font italicFont = new Font("Segoe UI", 9.5f, FontStyle.Italic))
+                using (Font titleFont = new Font("Segoe UI", 14.5f, FontStyle.Bold))
+                using (Font subFont = new Font("Segoe UI", 10f, FontStyle.Bold))
+                using (Font bodyFont = new Font("Segoe UI", 9.8f, FontStyle.Regular))
+                using (Font smallFont = new Font("Segoe UI", 8.8f, FontStyle.Regular))
+                using (Font italicFont = new Font("Segoe UI", 9.2f, FontStyle.Italic))
                 using (Brush dark = new SolidBrush(UiTheme.TextPrimary))
                 using (Brush primary = new SolidBrush(UiTheme.Primary))
+                using (Brush primaryDark = new SolidBrush(UiTheme.PrimaryDark))
                 using (Brush muted = new SolidBrush(UiTheme.TextSecondary))
                 using (Brush boxFill = new SolidBrush(UiTheme.SurfaceTintSoft))
-                using (Pen linePen = new Pen(UiTheme.Border))
-                using (Pen boxPen = new Pen(UiTheme.TextPrimary, 1.2f))
+                using (Pen linePen = new Pen(UiTheme.BorderStrong))
+                using (Pen boxPen = new Pen(UiTheme.PrimaryDark, 1.2f))
                 {
-                    float x = 56f;
-                    float y = 44f;
-                    float right = e.PageBounds.Width - 56f;
+                    float x = 52f;
+                    float y = 42f;
+                    float right = e.PageBounds.Width - 52f;
                     float width = Math.Max(420f, right - x);
                     StringFormat centerFmt = new StringFormat { Alignment = StringAlignment.Center };
 
-                    g.DrawString(cfg.CompanyName.ToUpperInvariant(), subFont, primary, new RectangleF(x, y, width * 0.48f, 36f));
-                    g.DrawString("CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM\nĐộc lập – Tự do – Hạnh phúc", subFont, dark, new RectangleF(x + width * 0.48f, y, width * 0.52f, 40f), centerFmt);
-                    y += 44f;
+                    g.DrawString(cfg.CompanyName.ToUpperInvariant(), subFont, primaryDark, new RectangleF(x, y, width * 0.48f, 36f));
+                    g.DrawString("CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM\nĐộc lập – Tự do – Hạnh phúc", subFont, dark, new RectangleF(x + width * 0.48f, y, width * 0.52f, 38f), centerFmt);
+                    y += 42f;
 
                     g.DrawString(string.Format("MST: {0}  |  Tổng đài: {1}", cfg.TaxCode, cfg.Hotline), smallFont, muted, x, y);
-                    g.DrawString("Mẫu: BM.KT.03.01", smallFont, muted, new RectangleF(x + width * 0.48f, y, width * 0.52f, 20f), centerFmt);
+                    g.DrawString("Mẫu: BM.KT.03.01 (NĐ 117/2007 & Luật 19/2023)", smallFont, muted, new RectangleF(x + width * 0.48f, y, width * 0.52f, 20f), centerFmt);
                     y += 22f;
-                    g.DrawString(string.Format("Ngày tiếp nhận: {0:dd/MM/yyyy}   |   Mã KH: {1}", customer.RegisteredAt, customer.CustomerCode), bodyFont, dark, x, y);
-                    y += 24f;
+                    g.DrawString(string.Format("Ngày tiếp nhận: {0:dd/MM/yyyy}   |   Mã khách hàng: {1}", customer.RegisteredAt, customer.CustomerCode), bodyFont, dark, x, y);
+                    y += 22f;
                     g.DrawLine(linePen, x, y, right, y);
-                    y += 18f;
+                    y += 16f;
 
-                    g.DrawString("PHIẾU ĐĂNG KÝ SỬ DỤNG NƯỚC SẠCH", titleFont, primary, new RectangleF(x, y, width, 28f), centerFmt);
-                    y += 32f;
+                    g.DrawString("PHIẾU ĐĂNG KÝ SỬ DỤNG NƯỚC SẠCH", titleFont, primary, new RectangleF(x, y, width, 26f), centerFmt);
+                    y += 28f;
                     g.DrawString(string.Format("Kính gửi: {0}", cfg.CompanyName), subFont, dark, new RectangleF(x, y, width, 22f), centerFmt);
-                    y += 32f;
+                    y += 28f;
 
-                    g.DrawString(string.Format("Họ tên / Tên đơn vị đăng ký: {0}", customer.FullName), bodyFont, dark, new RectangleF(x, y, width, 22f));
-                    y += 24f;
-                    g.DrawString(string.Format("Điện thoại liên hệ: {0}     |     Email: {1}",
+                    g.DrawString(string.Format("1. Họ tên chủ hộ / Tên đơn vị đăng ký: {0}", customer.FullName), bodyFont, dark, new RectangleF(x, y, width, 22f));
+                    y += 22f;
+                    g.DrawString(string.Format("2. Điện thoại liên hệ: {0}     |     Email: {1}",
                         customer.Phone ?? string.Empty,
                         string.IsNullOrWhiteSpace(customer.Email) ? "(Chưa cung cấp)" : customer.Email), bodyFont, dark, new RectangleF(x, y, width, 22f));
-                    y += 24f;
-                    g.DrawString(string.Format("Địa chỉ lắp đặt & sử dụng nước: {0}", customer.Address), bodyFont, dark, new RectangleF(x, y, width, 34f));
-                    y += 38f;
+                    y += 22f;
+                    g.DrawString(string.Format("3. Địa chỉ lắp đặt & sử dụng nước: {0}", customer.Address), bodyFont, dark, new RectangleF(x, y, width, 34f));
+                    y += 36f;
 
-                    g.DrawString("Đối tượng đăng ký sử dụng nước (đánh dấu nhóm áp giá tương ứng):", subFont, dark, x, y);
-                    y += 24f;
+                    g.DrawString("4. Đối tượng đăng ký sử dụng nước (đánh dấu nhóm áp giá tương ứng):", subFont, dark, x, y);
+                    y += 22f;
                     if (customerTypes != null && customerTypes.Count > 0)
                     {
                         foreach (CustomerType ct in customerTypes)
@@ -694,62 +879,68 @@ namespace AquaBill.WinForms.Reports
                             }
                             string label = string.Format("{0} ({1})", ct.Name, ct.Code);
                             g.DrawString(label, checkedItem ? subFont : bodyFont, dark, x + 42f, y);
-                            y += 24f;
+                            y += 22f;
                         }
                     }
                     else
                     {
                         g.DrawString("• Nhóm đối tượng: " + customer.CustomerTypeName, bodyFont, dark, x + 18f, y);
-                        y += 24f;
+                        y += 22f;
                     }
 
                     y += 6f;
-                    g.DrawString("Tôi / Đơn vị cam kết thực hiện đúng quy định của Nhà nước, các điều khoản hợp đồng dịch vụ cấp nước và thanh toán tiền nước đầy đủ, đúng kỳ hạn.",
+                    g.DrawString("Tôi / Đơn vị cam kết sử dụng nước đúng mục đích, bảo vệ đồng hồ đo nước, thực hiện đúng quy định tại Nghị định 117/2007/NĐ-CP và thanh toán tiền nước đầy đủ, đúng kỳ hạn.",
                         italicFont, dark, new RectangleF(x, y, width, 36f));
-                    y += 42f;
+                    y += 40f;
 
-                    g.DrawString(string.Format("Hà Nội, ngày {0:dd} tháng {0:MM} năm {0:yyyy}", customer.RegisteredAt),
+                    g.DrawString(string.Format("Ngày {0:dd} tháng {0:MM} năm {0:yyyy}", customer.RegisteredAt),
                         italicFont, muted, new RectangleF(x + width * 0.5f, y, width * 0.5f, 20f), centerFmt);
                     y += 20f;
+                    g.DrawString("XÁC NHẬN ĐỊA PHƯƠNG / TỔ DP", subFont, dark, new RectangleF(x + 10f, y, width * 0.45f, 22f), centerFmt);
                     g.DrawString("NGƯỜI ĐĂNG KÝ", subFont, dark, new RectangleF(x + width * 0.5f, y, width * 0.5f, 22f), centerFmt);
                     y += 20f;
+                    g.DrawString("(Nếu là hộ mới tách/chưa có sổ)", italicFont, muted, new RectangleF(x + 10f, y, width * 0.45f, 18f), centerFmt);
                     g.DrawString("(Ký, ghi rõ họ tên)", italicFont, muted, new RectangleF(x + width * 0.5f, y, width * 0.5f, 18f), centerFmt);
-                    y += 46f;
+                    y += 42f;
                     g.DrawString(customer.FullName, subFont, dark, new RectangleF(x + width * 0.5f, y, width * 0.5f, 22f), centerFmt);
-                    y += 32f;
+                    y += 30f;
 
-                    g.FillRectangle(boxFill, x, y, width, 152f);
-                    g.DrawRectangle(linePen, x, y, width, 152f);
+                    g.FillRectangle(boxFill, x, y, width, 146f);
+                    g.DrawRectangle(linePen, x, y, width, 146f);
                     float bx = x + 16f;
                     float by = y + 12f;
                     float bw = width - 32f;
-                    g.DrawString("PHẦN ĐƠN VỊ CẤP NƯỚC XÁC NHẬN & LẮP ĐẶT ĐỒNG HỒ", subFont, primary, bx, by);
-                    by += 26f;
+                    g.DrawString("PHẦN ĐƠN VỊ CẤP NƯỚC KHẢO SÁT, XÁC NHẬN & LẮP ĐẶT ĐỒNG HỒ", subFont, primaryDark, bx, by);
+                    by += 24f;
                     string meterCode = meter != null ? meter.MeterCode : "(Chưa gắn đồng hồ)";
                     string serial = meter != null ? meter.SerialNumber : "-";
                     string installDate = meter != null ? meter.InstalledAt.ToString("dd/MM/yyyy") : "-";
                     string initRead = meter != null ? string.Format("{0:N0} m³", meter.InitialReading) : "-";
-                    g.DrawString(string.Format("- Mã đồng hồ nước: {0}     |     Số seri: {1}", meterCode, serial), bodyFont, dark, bx, by);
-                    by += 24f;
+                    g.DrawString(string.Format("- Mã đồng hồ nước: {0}     |     Số sê-ri: {1}", meterCode, serial), bodyFont, dark, bx, by);
+                    by += 22f;
                     g.DrawString(string.Format("- Ngày lắp đặt: {0}     |     Chỉ số bàn giao ban đầu: {1}", installDate, initRead), bodyFont, dark, bx, by);
-                    by += 24f;
+                    by += 22f;
                     g.DrawString(string.Format("- Tình trạng hồ sơ trên hệ thống AquaBill: {0}", UiTheme.TranslateActiveStatus(customer.Status)), bodyFont, dark, bx, by);
-                    by += 24f;
-                    g.DrawString(string.Format("- Ghi chú kỹ thuật: {0}", meter != null && !string.IsNullOrWhiteSpace(meter.Note) ? meter.Note : "Đủ điều kiện cấp nước và ghi chỉ số định kỳ."),
-                        bodyFont, muted, new RectangleF(bx, by, bw, 32f));
+                    by += 22f;
+                    g.DrawString(string.Format("- Ý kiến kỹ thuật / vị trí lắp đặt: {0}", meter != null && !string.IsNullOrWhiteSpace(meter.Note) ? meter.Note : "Đủ điều kiện cấp nước và ghi chỉ số định kỳ."),
+                        bodyFont, muted, new RectangleF(bx, by, bw, 34f));
 
-                    y += 172f;
-                    g.DrawString("NHÂN VIÊN CSKH / KHẢO SÁT", subFont, dark, new RectangleF(x + 20f, y, 220f, 22f), centerFmt);
-                    g.DrawString("ĐẠI DIỆN ĐƠN VỊ CẤP NƯỚC", subFont, dark, new RectangleF(right - 240f, y, 220f, 22f), centerFmt);
-                    y += 20f;
-                    g.DrawString("(Ký, ghi rõ họ tên)", italicFont, muted, new RectangleF(x + 20f, y, 220f, 18f), centerFmt);
-                    g.DrawString("(Ký, đóng dấu)", italicFont, muted, new RectangleF(right - 240f, y, 220f, 18f), centerFmt);
+                    y += 164f;
+                    float sigW = width * 0.48f;
+                    g.DrawString("NHÂN VIÊN CSKH / KHẢO SÁT", subFont, dark, new RectangleF(x, y, sigW, 24f), centerFmt);
+                    g.DrawString("ĐẠI DIỆN ĐƠN VỊ CẤP NƯỚC", subFont, dark, new RectangleF(right - sigW, y, sigW, 24f), centerFmt);
+                    y += 22f;
+                    g.DrawString("(Ký, ghi rõ họ tên)", italicFont, muted, new RectangleF(x, y, sigW, 18f), centerFmt);
+                    g.DrawString("(Ký, đóng dấu)", italicFont, muted, new RectangleF(right - sigW, y, sigW, 18f), centerFmt);
                 }
                 e.HasMorePages = false;
             };
             return doc;
         }
 
+        // =========================================================================
+        // 7. HỢP ĐỒNG DỊCH VỤ CẤP NƯỚC (NĐ 117/2007, TT 01/2008, LUẬT 19/2023 & NĐ 55/2024)
+        // =========================================================================
         private static PrintDocument BuildWaterContractDocument(Customer customer, WaterMeter meter)
         {
             SystemSettingsModel cfg = AppRepositories.GetSettings();
@@ -757,201 +948,654 @@ namespace AquaBill.WinForms.Reports
             doc.PrintPage += delegate(object sender, PrintPageEventArgs e)
             {
                 Graphics g = e.Graphics;
-                using (Font titleFont = new Font("Segoe UI", 15f, FontStyle.Bold))
-                using (Font subFont = new Font("Segoe UI", 10.5f, FontStyle.Bold))
-                using (Font bodyFont = new Font("Segoe UI", 9.8f, FontStyle.Regular))
-                using (Font italicFont = new Font("Segoe UI", 9.2f, FontStyle.Italic))
+                using (Font titleFont = new Font("Segoe UI", 14.5f, FontStyle.Bold))
+                using (Font subFont = new Font("Segoe UI", 10f, FontStyle.Bold))
+                using (Font bodyFont = new Font("Segoe UI", 9.6f, FontStyle.Regular))
+                using (Font italicFont = new Font("Segoe UI", 9f, FontStyle.Italic))
                 using (Brush dark = new SolidBrush(UiTheme.TextPrimary))
                 using (Brush primary = new SolidBrush(UiTheme.Primary))
+                using (Brush primaryDark = new SolidBrush(UiTheme.PrimaryDark))
                 using (Brush muted = new SolidBrush(UiTheme.TextSecondary))
                 using (Brush boxFill = new SolidBrush(UiTheme.SurfaceTintSoft))
-                using (Pen linePen = new Pen(UiTheme.Border))
+                using (Pen linePen = new Pen(UiTheme.BorderStrong))
                 {
-                    float x = 56f;
-                    float y = 42f;
-                    float right = e.PageBounds.Width - 56f;
+                    float x = 52f;
+                    float y = 38f;
+                    float right = e.PageBounds.Width - 52f;
                     float width = Math.Max(420f, right - x);
                     StringFormat centerFmt = new StringFormat { Alignment = StringAlignment.Center };
 
-                    g.DrawString("CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM\nĐộc lập – Tự do – Hạnh phúc", subFont, dark, new RectangleF(x, y, width, 40f), centerFmt);
-                    y += 46f;
-                    g.DrawString("HỢP ĐỒNG DỊCH VỤ CẤP NƯỚC", titleFont, primary, new RectangleF(x, y, width, 28f), centerFmt);
-                    y += 28f;
+                    g.DrawString("CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM\nĐộc lập – Tự do – Hạnh phúc", subFont, dark, new RectangleF(x, y, width, 38f), centerFmt);
+                    y += 44f;
+                    g.DrawString("HỢP ĐỒNG DỊCH VỤ CẤP NƯỚC", titleFont, primary, new RectangleF(x, y, width, 26f), centerFmt);
+                    y += 26f;
                     g.DrawString(string.Format("Số: HĐN-{0}/{1:yyyy}", customer.CustomerCode, customer.RegisteredAt),
                         subFont, dark, new RectangleF(x, y, width, 22f), centerFmt);
-                    y += 26f;
+                    y += 24f;
 
-                    g.DrawString("Căn cứ Bộ luật Dân sự số 91/2015/QH13 của Quốc hội nước CHXHCN Việt Nam;\nCăn cứ Nghị định số 117/2007/NĐ-CP và Thông tư số 01/2008/TT-BXD về sản xuất, cung cấp và tiêu thụ nước sạch;\nCăn cứ Phiếu đăng ký sử dụng nước sạch và kết quả khảo sát lắp đặt đồng hồ nước,",
+                    g.DrawString(
+                        "Căn cứ Bộ luật Dân sự số 91/2015/QH13 và Luật Bảo vệ quyền lợi người tiêu dùng số 19/2023/QH15 (Nghị định 55/2024/NĐ-CP);\n" +
+                        "Căn cứ Nghị định 117/2007/NĐ-CP, Nghị định 124/2011/NĐ-CP, Thông tư 01/2008/TT-BXD về sản xuất, cung cấp và tiêu thụ nước sạch;\n" +
+                        "Căn cứ Nghị định 53/2020/NĐ-CP về phí BVMT nước thải và Phiếu đăng ký sử dụng nước sạch của khách hàng,",
                         italicFont, muted, new RectangleF(x, y, width, 54f));
-                    y += 58f;
+                    y += 56f;
 
                     g.DrawString(string.Format("Hôm nay, ngày {0:dd} tháng {0:MM} năm {0:yyyy}, tại trụ sở {1}, chúng tôi gồm:", customer.RegisteredAt, cfg.CompanyName),
-                        bodyFont, dark, new RectangleF(x, y, width, 34f));
-                    y += 38f;
+                        bodyFont, dark, new RectangleF(x, y, width, 32f));
+                    y += 34f;
 
-                    g.FillRectangle(boxFill, x, y, width, 96f);
-                    g.DrawRectangle(linePen, x, y, width, 96f);
-                    float ay = y + 10f;
-                    g.DrawString("I. BÊN CUNG CẤP DỊCH VỤ (GỌI TẮT LÀ BÊN A)", subFont, primary, x + 14f, ay);
-                    ay += 22f;
+                    g.FillRectangle(boxFill, x, y, width, 92f);
+                    g.DrawRectangle(linePen, x, y, width, 92f);
+                    float ay = y + 9f;
+                    g.DrawString("I. BÊN CUNG CẤP DỊCH VỤ (BÊN A)", subFont, primaryDark, x + 14f, ay);
+                    ay += 21f;
                     g.DrawString(string.Format("Đơn vị cấp nước: {0}     |     MST: {1}", cfg.CompanyName, cfg.TaxCode), bodyFont, dark, x + 14f, ay);
                     ay += 20f;
                     g.DrawString(string.Format("Trụ sở: {0}", cfg.Address), bodyFont, dark, new RectangleF(x + 14f, ay, width - 28f, 20f));
                     ay += 20f;
-                    g.DrawString(string.Format("Điện thoại hỗ trợ: {0}     |     Đại diện ký kết: Giám đốc / Người được ủy quyền", cfg.Hotline), bodyFont, dark, x + 14f, ay);
-                    y += 108f;
+                    g.DrawString(string.Format("Tổng đài CSKH: {0}     |     Đại diện ký kết: Giám đốc / Người được ủy quyền", cfg.Hotline), bodyFont, dark, x + 14f, ay);
+                    y += 102f;
 
-                    g.DrawString("II. KHÁCH HÀNG SỬ DỤNG NƯỚC (GỌI TẮT LÀ BÊN B)", subFont, primary, x, y);
-                    y += 22f;
+                    g.DrawString("II. KHÁCH HÀNG SỬ DỤNG NƯỚC (BÊN B)", subFont, primaryDark, x, y);
+                    y += 21f;
                     g.DrawString(string.Format("Chủ hộ / Đơn vị: {0}     |     Mã khách hàng: {1}", customer.FullName, customer.CustomerCode), bodyFont, dark, x, y);
                     y += 20f;
-                    g.DrawString(string.Format("Nhóm đối tượng: {0}     |     SĐT: {1}", customer.CustomerTypeName, customer.Phone ?? string.Empty), bodyFont, dark, x, y);
+                    g.DrawString(string.Format("Nhóm đối tượng: {0}     |     Điện thoại: {1}", customer.CustomerTypeName, customer.Phone ?? string.Empty), bodyFont, dark, x, y);
                     y += 20f;
                     g.DrawString(string.Format("Địa chỉ sử dụng nước: {0}", customer.Address), bodyFont, dark, new RectangleF(x, y, width, 24f));
-                    y += 26f;
+                    y += 25f;
                     g.DrawLine(linePen, x, y, right, y);
-                    y += 14f;
+                    y += 12f;
 
                     string meterCode = meter != null ? meter.MeterCode : "(Theo biên bản lắp đặt)";
                     string serial = meter != null ? meter.SerialNumber : "-";
                     string installDate = meter != null ? meter.InstalledAt.ToString("dd/MM/yyyy") : "-";
                     string initRead = meter != null ? string.Format("{0:N0} m³", meter.InitialReading) : "0 m³";
 
-                    g.DrawString("Điều 1. Nội dung hợp đồng và thông số đồng hồ đo nước", subFont, dark, x, y);
-                    y += 22f;
-                    g.DrawString(string.Format("Bên A đồng ý cung cấp nước sạch cho Bên B tại địa chỉ {0} qua đồng hồ đo nước mã {1} (Seri: {2}, lắp đặt ngày {3}, chỉ số bàn giao: {4}).",
-                        customer.Address, meterCode, serial, installDate, initRead), bodyFont, dark, new RectangleF(x, y, width, 42f));
-                    y += 48f;
-
-                    g.DrawString("Điều 2. Biểu giá tiền nước, thuế phí và thanh toán", subFont, dark, x, y);
-                    y += 22f;
-                    g.DrawString(string.Format("- Giá nước áp dụng theo biểu giá bậc thang hiện hành của nhóm đối tượng \"{0}\", cộng thuế GTGT {1:N0}% và phí bảo vệ môi trường {2:N0}%.",
-                        customer.CustomerTypeName, cfg.DefaultVat, cfg.DefaultEnvFee), bodyFont, dark, new RectangleF(x, y, width, 38f));
-                    y += 40f;
-                    g.DrawString(string.Format("- Chỉ số được ghi định kỳ hằng tháng; Bên B thanh toán trong vòng {0} ngày kể từ ngày phát hành hóa đơn bằng tiền mặt, chuyển khoản hoặc ví điện tử.",
-                        cfg.DueDays), bodyFont, dark, new RectangleF(x, y, width, 38f));
+                    g.DrawString("Điều 1. Nội dung hợp đồng và thiết bị đo đếm nước", subFont, dark, x, y);
+                    y += 20f;
+                    g.DrawString(string.Format("Bên A cung cấp nước sạch đạt quy chuẩn kỹ thuật quốc gia cho Bên B tại địa chỉ {0} qua đồng hồ đo nước mã {1} (Số sê-ri: {2}, lắp đặt ngày {3}, chỉ số bàn giao: {4}).",
+                        customer.Address, meterCode, serial, installDate, initRead), bodyFont, dark, new RectangleF(x, y, width, 40f));
                     y += 44f;
 
-                    g.DrawString("Điều 3. Quyền, nghĩa vụ và hiệu lực hợp đồng", subFont, dark, x, y);
-                    y += 22f;
-                    g.DrawString("Bên A đảm bảo chất lượng, áp lực nước sạch và thông báo kịp thời khi tạm ngừng cấp nước; Bên B có trách nhiệm bảo vệ đồng hồ, không tự ý tháo dỡ kẹp chì và thanh toán đúng hạn. Hợp đồng được lập thành 02 bản có giá trị pháp lý như nhau, mỗi bên giữ 01 bản.",
-                        bodyFont, dark, new RectangleF(x, y, width, 58f));
-                    y += 72f;
-
-                    g.DrawString("ĐẠI DIỆN BÊN B (KHÁCH HÀNG)", subFont, dark, new RectangleF(x + 20f, y, 230f, 22f), centerFmt);
-                    g.DrawString("ĐẠI DIỆN BÊN A (ĐƠN VỊ CẤP NƯỚC)", subFont, dark, new RectangleF(right - 250f, y, 230f, 22f), centerFmt);
+                    g.DrawString("Điều 2. Giá bán nước sạch, thuế phí và thanh toán", subFont, dark, x, y);
                     y += 20f;
-                    g.DrawString("(Ký, ghi rõ họ tên)", italicFont, muted, new RectangleF(x + 20f, y, 230f, 18f), centerFmt);
-                    g.DrawString("(Ký, ghi rõ họ tên, đóng dấu)", italicFont, muted, new RectangleF(right - 250f, y, 230f, 18f), centerFmt);
-                    y += 58f;
-                    g.DrawString(customer.FullName, subFont, dark, new RectangleF(x + 20f, y, 230f, 22f), centerFmt);
-                    g.DrawString(cfg.CompanyName, bodyFont, primary, new RectangleF(right - 270f, y, 270f, 22f), centerFmt);
+                    g.DrawString(string.Format("- Đơn giá áp dụng theo biểu giá bậc thang hiện hành của nhóm đối tượng \"{0}\", cộng thuế GTGT {1:0.##}% và phí BVMT đối với nước thải sinh hoạt {2:0.##}% (theo Nghị định 53/2020/NĐ-CP).",
+                        customer.CustomerTypeName, cfg.DefaultVat, cfg.DefaultEnvFee), bodyFont, dark, new RectangleF(x, y, width, 38f));
+                    y += 38f;
+                    g.DrawString(string.Format("- Chỉ số đồng hồ được ghi định kỳ hằng tháng; Bên B thanh toán trong vòng {0} ngày kể từ ngày phát hành hóa đơn điện tử (NĐ 70/2025/NĐ-CP) qua tiền mặt, chuyển khoản hoặc ví điện tử.",
+                        cfg.DueDays), bodyFont, dark, new RectangleF(x, y, width, 38f));
+                    y += 42f;
+
+                    g.DrawString("Điều 3. Quyền, nghĩa vụ và hiệu lực hợp đồng", subFont, dark, x, y);
+                    y += 20f;
+                    g.DrawString("Bên A đảm bảo chất lượng, áp lực cấp nước liên tục và thông báo trước khi tạm ngừng cấp nước theo Luật 19/2023/QH15; Bên B có trách nhiệm bảo vệ đồng hồ, không tự ý tháo dỡ kẹp chì và thanh toán đúng hạn. Hợp đồng lập thành 02 bản có giá trị pháp lý như nhau.",
+                        bodyFont, dark, new RectangleF(x, y, width, 54f));
+                    y += 68f;
+
+                    float sigW = width * 0.48f;
+                    g.DrawString("ĐẠI DIỆN BÊN B (KHÁCH HÀNG)", subFont, dark, new RectangleF(x, y, sigW, 24f), centerFmt);
+                    g.DrawString("ĐẠI DIỆN BÊN A (ĐƠN VỊ CẤP NƯỚC)", subFont, dark, new RectangleF(right - sigW, y, sigW, 24f), centerFmt);
+                    y += 22f;
+                    g.DrawString("(Ký, ghi rõ họ tên)", italicFont, muted, new RectangleF(x, y, sigW, 18f), centerFmt);
+                    g.DrawString("(Ký, ghi rõ họ tên, đóng dấu)", italicFont, muted, new RectangleF(right - sigW, y, sigW, 18f), centerFmt);
+                    y += 52f;
+                    g.DrawString(customer.FullName, subFont, dark, new RectangleF(x, y, sigW, 24f), centerFmt);
+                    g.DrawString(cfg.CompanyName, bodyFont, primary, new RectangleF(right - sigW, y, sigW, 24f), centerFmt);
                 }
                 e.HasMorePages = false;
             };
             return doc;
         }
 
-        private static void ShowBuiltInInvoicePreview(DataTable dt)
+        // =========================================================================
+        // 8. BIÊN LAI THU TIỀN (MẪU SỐ 06-TT - THÔNG TƯ 99/2025/TT-BTC)
+        // =========================================================================
+        private static PrintDocument BuildPaymentReceiptDocument(Payment payment, Invoice invoice)
         {
-            using (PrintDocument doc = BuildInvoiceDocument(dt))
-            using (PrintPreviewDialog dlg = new PrintPreviewDialog())
+            SystemSettingsModel cfg = AppRepositories.GetSettings();
+            PrintDocument doc = new PrintDocument();
+            doc.PrintPage += delegate(object sender, PrintPageEventArgs e)
             {
-                dlg.Document = doc;
-                dlg.Width = 980;
-                dlg.Height = 740;
-                dlg.Text = "Xem trước & In Hóa đơn Tiền nước";
-                dlg.ShowDialog();
-            }
+                Graphics g = e.Graphics;
+                using (Font titleFont = new Font("Segoe UI", 16f, FontStyle.Bold))
+                using (Font h2Font = new Font("Segoe UI", 11f, FontStyle.Bold))
+                using (Font bodyFont = new Font("Segoe UI", 10.2f, FontStyle.Regular))
+                using (Font smallFont = new Font("Segoe UI", 8.8f, FontStyle.Regular))
+                using (Font italicFont = new Font("Segoe UI", 9.2f, FontStyle.Italic))
+                using (Font boldFont = new Font("Segoe UI", 10.2f, FontStyle.Bold))
+                using (Brush dark = new SolidBrush(UiTheme.TextPrimary))
+                using (Brush primary = new SolidBrush(UiTheme.Primary))
+                using (Brush primaryDark = new SolidBrush(UiTheme.PrimaryDark))
+                using (Brush muted = new SolidBrush(UiTheme.TextSecondary))
+                using (Brush boxFill = new SolidBrush(UiTheme.SurfaceTintSoft))
+                using (Pen linePen = new Pen(UiTheme.BorderStrong))
+                {
+                    float x = 54f;
+                    float y = 48f;
+                    float right = e.PageBounds.Width - 54f;
+                    float width = Math.Max(420f, right - x);
+                    StringFormat centerFmt = new StringFormat { Alignment = StringAlignment.Center };
+
+                    float leftColW = width * 0.56f;
+                    float rightColW = width - leftColW;
+
+                    g.DrawString(cfg.CompanyName, h2Font, primaryDark, new RectangleF(x, y, leftColW, 24f));
+                    g.DrawString("Mẫu số: 06 - TT", boldFont, dark, new RectangleF(x + leftColW, y, rightColW, 20f), centerFmt);
+                    y += 20f;
+                    g.DrawString(string.Format("Địa chỉ: {0}", cfg.Address), smallFont, muted, new RectangleF(x, y, leftColW, 20f));
+                    g.DrawString("(Ban hành theo Thông tư số 99/2025/TT-BTC", italicFont, muted, new RectangleF(x + leftColW, y, rightColW, 18f), centerFmt);
+                    y += 18f;
+                    g.DrawString(string.Format("MST: {0}  |  Tổng đài: {1}", cfg.TaxCode, cfg.Hotline), smallFont, muted, new RectangleF(x, y, leftColW, 18f));
+                    g.DrawString("ngày 27/10/2025 của Bộ Tài chính)", italicFont, muted, new RectangleF(x + leftColW, y, rightColW, 18f), centerFmt);
+                    y += 26f;
+
+                    g.DrawLine(linePen, x, y, right, y);
+                    y += 22f;
+
+                    g.DrawString("BIÊN LAI THU TIỀN", titleFont, primaryDark, new RectangleF(x, y, width, 30f), centerFmt);
+                    y += 30f;
+                    g.DrawString(string.Format("Ngày {0:dd} tháng {0:MM} năm {0:yyyy}", payment.PaidAt), italicFont, dark, new RectangleF(x, y, width, 22f), centerFmt);
+                    y += 24f;
+                    g.DrawString(string.Format("Quyển số: 01   |   Số biên lai: {0}   |   Hóa đơn: {1}", payment.TransactionCode, payment.InvoiceCode), boldFont, primary, new RectangleF(x, y, width, 24f), centerFmt);
+                    y += 34f;
+
+                    g.FillRectangle(boxFill, x, y, width, 250f);
+                    g.DrawRectangle(linePen, x, y, width, 250f);
+                    float iy = y + 18f;
+                    float ix = x + 18f;
+                    float iw = width - 36f;
+
+                    string custCode = invoice != null && !string.IsNullOrEmpty(invoice.CustomerCode) ? invoice.CustomerCode : "-";
+                    string customerAddr = invoice != null && !string.IsNullOrEmpty(invoice.CustomerAddress) ? invoice.CustomerAddress : "(Chưa cập nhật địa chỉ)";
+                    string periodText = invoice != null && !string.IsNullOrEmpty(invoice.Period) ? invoice.Period : "-";
+                    string methodText = UiTheme.TranslatePaymentMethod(payment.PaymentMethod);
+
+                    g.DrawString(string.Format("Họ và tên người nộp tiền: {0}   (Mã KH: {1})", payment.CustomerName, custCode), boldFont, dark, new RectangleF(ix, iy, iw, 24f));
+                    iy += 28f;
+                    g.DrawString(string.Format("Địa chỉ / Đơn vị: {0}", customerAddr), bodyFont, dark, new RectangleF(ix, iy, iw, 24f));
+                    iy += 28f;
+                    g.DrawString(string.Format("Nội dung thu: Thu tiền nước sạch kỳ {0} (Theo hóa đơn {1})", periodText, payment.InvoiceCode), bodyFont, dark, new RectangleF(ix, iy, iw, 24f));
+                    iy += 28f;
+                    g.DrawString(string.Format("Hình thức thanh toán: {0}", methodText), bodyFont, dark, ix, iy);
+                    iy += 30f;
+                    g.DrawString(string.Format("Số tiền thu: {0:N0} VNĐ", payment.Amount), titleFont, primary, ix, iy);
+                    iy += 32f;
+                    g.DrawString(string.Format("Viết bằng chữ: {0}", UiTheme.FormatMoneyInWords(payment.Amount)), italicFont, dark, new RectangleF(ix, iy, iw, 38f));
+                    iy += 38f;
+                    g.DrawString("Lưu ý: Biên lai thu tiền dùng xác nhận đã nhận tiền thanh toán, không thay thế hóa đơn GTGT.", smallFont, muted, new RectangleF(ix, iy, iw, 22f));
+
+                    y += 270f;
+                    if (!string.IsNullOrWhiteSpace(payment.Note))
+                    {
+                        g.DrawString("Ghi chú giao dịch: " + payment.Note, bodyFont, muted, new RectangleF(x, y, width, 24f));
+                        y += 32f;
+                    }
+
+                    g.DrawString("Người nộp tiền", boldFont, dark, new RectangleF(x + 30f, y, 220f, 22f), centerFmt);
+                    g.DrawString("Người thu tiền", boldFont, dark, new RectangleF(right - 250f, y, 220f, 22f), centerFmt);
+                    y += 22f;
+                    g.DrawString("(Ký, ghi rõ họ tên)", italicFont, muted, new RectangleF(x + 30f, y, 220f, 20f), centerFmt);
+                    g.DrawString("(Ký, ghi rõ họ tên)", italicFont, muted, new RectangleF(right - 250f, y, 220f, 20f), centerFmt);
+                    y += 72f;
+                    g.DrawString(payment.CustomerName, bodyFont, dark, new RectangleF(x + 30f, y, 220f, 22f), centerFmt);
+                    g.DrawString(payment.CollectorName ?? string.Empty, bodyFont, dark, new RectangleF(right - 250f, y, 220f, 22f), centerFmt);
+                }
+                e.HasMorePages = false;
+            };
+            return doc;
         }
 
-        private static PrintDocument BuildTableDocument(string title, DataTable dt, string[] cols, string[] headers)
+        // =========================================================================
+        // 9. GIẤY BÁO NỢ & THÔNG BÁO THANH TOÁN TIỀN NƯỚC QUÁ HẠN
+        // =========================================================================
+        private static PrintDocument BuildDebtNoticeDocument(DebtRow debt, Invoice invoice)
+        {
+            SystemSettingsModel cfg = AppRepositories.GetSettings();
+            PrintDocument doc = new PrintDocument();
+            doc.PrintPage += delegate(object sender, PrintPageEventArgs e)
+            {
+                Graphics g = e.Graphics;
+                using (Font titleFont = new Font("Segoe UI", 15.5f, FontStyle.Bold))
+                using (Font h2Font = new Font("Segoe UI", 11f, FontStyle.Bold))
+                using (Font bodyFont = new Font("Segoe UI", 10.2f, FontStyle.Regular))
+                using (Font smallFont = new Font("Segoe UI", 8.8f, FontStyle.Regular))
+                using (Font italicFont = new Font("Segoe UI", 9.4f, FontStyle.Italic))
+                using (Font boldFont = new Font("Segoe UI", 10.2f, FontStyle.Bold))
+                using (Brush dark = new SolidBrush(UiTheme.TextPrimary))
+                using (Brush primaryDark = new SolidBrush(UiTheme.PrimaryDark))
+                using (Brush danger = new SolidBrush(UiTheme.Danger))
+                using (Brush muted = new SolidBrush(UiTheme.TextSecondary))
+                using (Brush boxFill = new SolidBrush(Color.FromArgb(254, 242, 242)))
+                using (Pen linePen = new Pen(UiTheme.BorderStrong))
+                {
+                    float x = 54f;
+                    float y = 48f;
+                    float right = e.PageBounds.Width - 54f;
+                    float width = Math.Max(420f, right - x);
+                    StringFormat centerFmt = new StringFormat { Alignment = StringAlignment.Center };
+
+                    g.DrawString(cfg.CompanyName.ToUpperInvariant(), boldFont, primaryDark, new RectangleF(x, y, width * 0.48f, 44f));
+                    g.DrawString("CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM\nĐộc lập – Tự do – Hạnh phúc", boldFont, dark, new RectangleF(x + width * 0.48f, y, width * 0.52f, 44f), centerFmt);
+                    y += 46f;
+                    g.DrawString(string.Format("Số: {0}/TB-CN", debt.InvoiceCode), bodyFont, muted, x, y);
+                    g.DrawString(string.Format("Ngày {0:dd} tháng {0:MM} năm {0:yyyy}", DateTime.Now), italicFont, muted, new RectangleF(x + width * 0.48f, y, width * 0.52f, 22f), centerFmt);
+                    y += 28f;
+
+                    g.DrawLine(linePen, x, y, right, y);
+                    y += 22f;
+
+                    g.DrawString("THÔNG BÁO NỢ CƯỚC & GIẤY BÁO NỢ TIỀN NƯỚC", titleFont, danger, new RectangleF(x, y, width, 30f), centerFmt);
+                    y += 38f;
+
+                    string customerAddr = invoice != null && !string.IsNullOrEmpty(invoice.CustomerAddress) ? invoice.CustomerAddress : "(Theo hồ sơ khách hàng)";
+                    string dueText = debt.DueDate.HasValue ? debt.DueDate.Value.ToString("dd/MM/yyyy") : "-";
+                    string overdueText = debt.OverdueDays > 0
+                        ? string.Format("Quá hạn {0} ngày ({1})", debt.OverdueDays, UiTheme.GetDebtAgingBucket(debt.OverdueDays))
+                        : "Chưa đến hạn thanh toán";
+
+                    g.DrawString(string.Format("Kính gửi Quý khách hàng: {0}   (Mã KH / Danh bộ: {1})", debt.CustomerName, debt.CustomerCode), boldFont, dark, x, y);
+                    y += 24f;
+                    g.DrawString(string.Format("Nhóm đối tượng: {0}   |   Điện thoại: {1}", debt.CustomerTypeName, debt.CustomerPhone), bodyFont, dark, x, y);
+                    y += 24f;
+                    g.DrawString(string.Format("Địa chỉ dùng nước: {0}", customerAddr), bodyFont, dark, new RectangleF(x, y, width, 24f));
+                    y += 32f;
+
+                    g.DrawString(string.Format("{0} xin trân trọng thông báo công nợ tiền nước sạch của Quý khách tính đến ngày {1:dd/MM/yyyy} như sau:", cfg.CompanyName, DateTime.Now),
+                        bodyFont, dark, new RectangleF(x, y, width, 42f));
+                    y += 46f;
+
+                    g.FillRectangle(boxFill, x, y, width, 206f);
+                    g.DrawRectangle(linePen, x, y, width, 206f);
+                    float by = y + 16f;
+                    float bx = x + 18f;
+                    float bw = width - 36f;
+
+                    g.DrawString(string.Format("Số hóa đơn: {0}   |   Kỳ hóa đơn: {1}", debt.InvoiceCode, debt.Period), boldFont, dark, bx, by);
+                    by += 26f;
+                    g.DrawString(string.Format("Tổng tiền hóa đơn: {0:N0} đ   |   Đã thanh toán: {1:N0} đ", debt.TotalAmount, debt.PaidAmount), bodyFont, dark, bx, by);
+                    by += 26f;
+                    g.DrawString(string.Format("Tổng số tiền còn nợ: {0:N0} VNĐ", debt.RemainingAmount), titleFont, danger, bx, by);
+                    by += 30f;
+                    g.DrawString(string.Format("Số tiền bằng chữ: {0}", UiTheme.FormatMoneyInWords(debt.RemainingAmount)), italicFont, dark, new RectangleF(bx, by, bw, 34f));
+                    by += 36f;
+                    g.DrawString(string.Format("Hạn thanh toán: {0}   ({1})", dueText, overdueText), boldFont, dark, bx, by);
+                    by += 26f;
+                    g.DrawString(string.Format("Hình thức thanh toán: Tiền mặt tại quầy, Chuyển khoản hoặc Ví điện tử (Tổng đài: {0})", cfg.Hotline), smallFont, muted, new RectangleF(bx, by, bw, 22f));
+
+                    y += 228f;
+                    g.DrawString(
+                        "Đề nghị Quý khách hàng vui lòng thanh toán toàn bộ số tiền còn nợ trong thời hạn 05 ngày làm việc kể từ ngày nhận được thông báo này để đảm bảo việc cung cấp nước sạch liên tục theo Hợp đồng dịch vụ cấp nước.",
+                        bodyFont, dark, new RectangleF(x, y, width, 50f));
+                    y += 62f;
+
+                    float colW = width / 3f;
+                    g.DrawString("NGƯỜI LẬP", boldFont, dark, new RectangleF(x, y, colW, 22f), centerFmt);
+                    g.DrawString("KẾ TOÁN TRƯỞNG", boldFont, dark, new RectangleF(x + colW, y, colW, 22f), centerFmt);
+                    g.DrawString("GIÁM ĐỐC", boldFont, dark, new RectangleF(x + colW * 2f, y, colW, 22f), centerFmt);
+                    y += 22f;
+                    g.DrawString("(Ký, ghi rõ họ tên)", italicFont, muted, new RectangleF(x, y, colW, 20f), centerFmt);
+                    g.DrawString("(Ký, ghi rõ họ tên)", italicFont, muted, new RectangleF(x + colW, y, colW, 20f), centerFmt);
+                    g.DrawString("(Ký, đóng dấu)", italicFont, muted, new RectangleF(x + colW * 2f, y, colW, 20f), centerFmt);
+                }
+                e.HasMorePages = false;
+            };
+            return doc;
+        }
+
+        // =========================================================================
+        // 10. PHIẾU THU TIỀN MẶT (MẪU SỐ 01-TT - THÔNG TƯ 99/2025/TT-BTC)
+        // =========================================================================
+        private static PrintDocument BuildCashReceiptDocument(Payment payment, Invoice invoice)
+        {
+            SystemSettingsModel cfg = AppRepositories.GetSettings();
+            PrintDocument doc = new PrintDocument();
+            doc.PrintPage += delegate(object sender, PrintPageEventArgs e)
+            {
+                Graphics g = e.Graphics;
+                using (Font titleFont = new Font("Segoe UI", 16f, FontStyle.Bold))
+                using (Font h2Font = new Font("Segoe UI", 11f, FontStyle.Bold))
+                using (Font bodyFont = new Font("Segoe UI", 10f, FontStyle.Regular))
+                using (Font smallFont = new Font("Segoe UI", 8.8f, FontStyle.Regular))
+                using (Font italicFont = new Font("Segoe UI", 9.2f, FontStyle.Italic))
+                using (Font boldFont = new Font("Segoe UI", 10f, FontStyle.Bold))
+                using (Brush dark = new SolidBrush(UiTheme.TextPrimary))
+                using (Brush primary = new SolidBrush(UiTheme.Primary))
+                using (Brush primaryDark = new SolidBrush(UiTheme.PrimaryDark))
+                using (Brush muted = new SolidBrush(UiTheme.TextSecondary))
+                using (Brush boxFill = new SolidBrush(UiTheme.SurfaceTintSoft))
+                using (Pen linePen = new Pen(UiTheme.BorderStrong))
+                {
+                    float x = 52f;
+                    float y = 46f;
+                    float right = e.PageBounds.Width - 52f;
+                    float width = Math.Max(420f, right - x);
+                    StringFormat centerFmt = new StringFormat { Alignment = StringAlignment.Center };
+
+                    float leftColW = width * 0.56f;
+                    float rightColW = width - leftColW;
+
+                    g.DrawString(cfg.CompanyName, h2Font, primaryDark, new RectangleF(x, y, leftColW, 24f));
+                    g.DrawString("Mẫu số: 01 - TT", boldFont, dark, new RectangleF(x + leftColW, y, rightColW, 20f), centerFmt);
+                    y += 20f;
+                    g.DrawString(string.Format("Địa chỉ: {0}", cfg.Address), smallFont, muted, new RectangleF(x, y, leftColW, 20f));
+                    g.DrawString("(Ban hành theo Thông tư số 99/2025/TT-BTC", italicFont, muted, new RectangleF(x + leftColW, y, rightColW, 18f), centerFmt);
+                    y += 18f;
+                    g.DrawString(string.Format("MST: {0}  |  Tổng đài: {1}", cfg.TaxCode, cfg.Hotline), smallFont, muted, new RectangleF(x, y, leftColW, 18f));
+                    g.DrawString("ngày 27/10/2025 của Bộ Tài chính)", italicFont, muted, new RectangleF(x + leftColW, y, rightColW, 18f), centerFmt);
+                    y += 26f;
+
+                    g.DrawLine(linePen, x, y, right, y);
+                    y += 20f;
+
+                    // Tiêu đề + Khung định khoản Nợ / Có (chuẩn Mẫu 01-TT)
+                    float accBoxW = 160f;
+                    g.DrawString("PHIẾU THU", titleFont, primaryDark, new RectangleF(x + 90f, y, width - 180f, 30f), centerFmt);
+                    g.DrawString(string.Format("Ngày {0:dd} tháng {0:MM} năm {0:yyyy}", payment.PaidAt), italicFont, dark, new RectangleF(x + 90f, y + 30f, width - 180f, 20f), centerFmt);
+
+                    string ptCode = "PT-" + payment.TransactionCode;
+                    g.FillRectangle(boxFill, right - accBoxW, y, accBoxW, 74f);
+                    g.DrawRectangle(linePen, right - accBoxW, y, accBoxW, 74f);
+                    g.DrawString("Quyển số: 01", smallFont, dark, right - accBoxW + 8f, y + 5f);
+                    g.DrawString("Số: " + ptCode, smallFont, primaryDark, right - accBoxW + 8f, y + 22f);
+                    string debitAcc = string.Equals(payment.PaymentMethod, "cash", StringComparison.OrdinalIgnoreCase) ? "TK 111" : "TK 112";
+                    g.DrawString("Nợ: " + debitAcc, boldFont, dark, right - accBoxW + 8f, y + 39f);
+                    g.DrawString("Có: TK 131", boldFont, dark, right - accBoxW + 8f, y + 55f);
+
+                    y += 88f;
+
+                    string custCode = invoice != null && !string.IsNullOrEmpty(invoice.CustomerCode) ? invoice.CustomerCode : "-";
+                    string customerAddr = invoice != null && !string.IsNullOrEmpty(invoice.CustomerAddress) ? invoice.CustomerAddress : "(Chưa cập nhật địa chỉ)";
+                    string periodText = invoice != null && !string.IsNullOrEmpty(invoice.Period) ? invoice.Period : "-";
+                    string methodText = UiTheme.TranslatePaymentMethod(payment.PaymentMethod);
+                    string moneyWords = UiTheme.FormatMoneyInWords(payment.Amount);
+
+                    g.FillRectangle(boxFill, x, y, width, 232f);
+                    g.DrawRectangle(linePen, x, y, width, 232f);
+                    float iy = y + 16f;
+                    float ix = x + 16f;
+                    float iw = width - 32f;
+
+                    g.DrawString(string.Format("Họ và tên người nộp tiền: {0}   (Mã KH: {1})", payment.CustomerName, custCode), boldFont, dark, new RectangleF(ix, iy, iw, 24f));
+                    iy += 28f;
+                    g.DrawString(string.Format("Địa chỉ: {0}", customerAddr), bodyFont, dark, new RectangleF(ix, iy, iw, 24f));
+                    iy += 28f;
+                    g.DrawString(string.Format("Lý do nộp: Thu tiền nước sạch kỳ {0} – Hóa đơn số {1} ({2})", periodText, payment.InvoiceCode, methodText), bodyFont, dark, new RectangleF(ix, iy, iw, 24f));
+                    iy += 28f;
+                    g.DrawString(string.Format("Số tiền: {0:N0} VNĐ", payment.Amount), titleFont, primary, ix, iy);
+                    iy += 32f;
+                    g.DrawString(string.Format("(Viết bằng chữ): {0}", moneyWords), italicFont, dark, new RectangleF(ix, iy, iw, 34f));
+                    iy += 36f;
+                    g.DrawString(string.Format("Kèm theo: 01 chứng từ gốc (Hóa đơn {0} / Biên lai {1}).", payment.InvoiceCode, payment.TransactionCode), bodyFont, muted, new RectangleF(ix, iy, iw, 22f));
+
+                    y += 252f;
+                    g.DrawString(string.Format("Đã nhận đủ số tiền (viết bằng chữ): {0}", moneyWords), italicFont, primaryDark, new RectangleF(x, y, width, 24f));
+                    y += 34f;
+
+                    // 5 chữ ký chuẩn Mẫu 01-TT Thông tư 99/2025/TT-BTC
+                    float sigW = width / 5f;
+                    string[] sigTitles = { "Giám đốc", "Kế toán trưởng", "Người nộp tiền", "Người lập phiếu", "Thủ quỹ" };
+                    for (int i = 0; i < 5; i++)
+                    {
+                        float sx = x + i * sigW;
+                        g.DrawString(sigTitles[i], boldFont, dark, new RectangleF(sx, y, sigW, 20f), centerFmt);
+                        g.DrawString("(Ký, họ tên)", italicFont, muted, new RectangleF(sx, y + 20f, sigW, 18f), centerFmt);
+                    }
+                    y += 92f;
+                    g.DrawString(payment.CustomerName, smallFont, dark, new RectangleF(x + sigW * 2f, y, sigW, 20f), centerFmt);
+                    g.DrawString(payment.CollectorName ?? string.Empty, smallFont, dark, new RectangleF(x + sigW * 3f, y, sigW, 20f), centerFmt);
+                }
+                e.HasMorePages = false;
+            };
+            return doc;
+        }
+
+        // =========================================================================
+        // HELPER DỰNG BÁO CÁO BẢNG CHUẨN KẾ TOÁN (PHÂN CỘT THEO TRỌNG SỐ + TỔNG CỘNG GẠCH ĐÔI)
+        // =========================================================================
+        private static PrintDocument BuildStructuredLedgerDocument(
+            DataTable dt,
+            ReportColumnSpec[] cols,
+            string title,
+            string subtitle,
+            string formCode,
+            string circularRef,
+            string sigLeft,
+            string sigMid,
+            string sigRight,
+            string footerNote)
         {
             SystemSettingsModel cfg = AppRepositories.GetSettings();
             int currentRow = 0;
             int pageNumber = 0;
+            bool totalsDrawn = false;
+
+            decimal[] sums = new decimal[cols.Length];
+            if (dt != null)
+            {
+                foreach (DataRow row in dt.Rows)
+                {
+                    for (int c = 0; c < cols.Length; c++)
+                    {
+                        if (cols[c].IsSum && dt.Columns.Contains(cols[c].Key))
+                        {
+                            sums[c] += DbHelper.SafeDecimal(row, cols[c].Key);
+                        }
+                    }
+                }
+            }
+
             PrintDocument doc = new PrintDocument();
             doc.DefaultPageSettings.Landscape = true;
-            doc.BeginPrint += delegate { currentRow = 0; pageNumber = 0; };
+            doc.BeginPrint += delegate
+            {
+                currentRow = 0;
+                pageNumber = 0;
+                totalsDrawn = false;
+            };
+
             doc.PrintPage += delegate(object sender, PrintPageEventArgs e)
             {
                 pageNumber++;
                 Graphics g = e.Graphics;
-                using (Font titleFont = new Font("Segoe UI", 14.5f, FontStyle.Bold))
-                using (Font boldFont = new Font("Segoe UI", 9.5f, FontStyle.Bold))
-                using (Font bodyFont = new Font("Segoe UI", 9f, FontStyle.Regular))
+                g.SmoothingMode = SmoothingMode.AntiAlias;
+
+                using (Font titleFont = new Font("Segoe UI", 14f, FontStyle.Bold))
+                using (Font h2Font = new Font("Segoe UI", 10f, FontStyle.Bold))
+                using (Font boldFont = new Font("Segoe UI", 8.8f, FontStyle.Bold))
+                using (Font bodyFont = new Font("Segoe UI", 8.6f, FontStyle.Regular))
+                using (Font smallFont = new Font("Segoe UI", 8f, FontStyle.Regular))
+                using (Font italicFont = new Font("Segoe UI", 8.3f, FontStyle.Italic))
                 using (Brush dark = new SolidBrush(UiTheme.TextPrimary))
                 using (Brush primary = new SolidBrush(UiTheme.Primary))
+                using (Brush primaryDark = new SolidBrush(UiTheme.PrimaryDark))
                 using (Brush muted = new SolidBrush(UiTheme.TextSecondary))
                 using (Brush headerFill = new SolidBrush(UiTheme.SurfaceTint))
+                using (Brush totalFill = new SolidBrush(UiTheme.SurfaceTintSoft))
                 using (Brush altFill = new SolidBrush(UiTheme.SurfaceAlt))
-                using (Pen linePen = new Pen(UiTheme.Border))
+                using (Pen linePen = new Pen(UiTheme.BorderStrong))
+                using (Pen doublePen = new Pen(UiTheme.PrimaryDark, 1.1f))
                 {
-                    float x = 44f;
-                    float y = 40f;
-                    g.DrawString(cfg.CompanyName, boldFont, primary, x, y);
-                    y += 20f;
-                    g.DrawString(title, titleFont, dark, x, y);
-                    y += 28f;
-                    g.DrawString(string.Format("Ngày xuất: {0:dd/MM/yyyy HH:mm}  |  Tổng số dòng: {1}", DateTime.Now, dt.Rows.Count), bodyFont, muted, x, y);
-                    y += 26f;
+                    float x = 40f;
+                    float y = 34f;
+                    float usableWidth = Math.Max(520f, e.PageBounds.Width - 80f);
+                    float pageBottom = e.PageBounds.Height - 40f;
 
-                    float usableWidth = Math.Max(400f, e.PageBounds.Width - 88f);
-                    float colWidth = usableWidth / cols.Length;
-                    g.FillRectangle(headerFill, x, y, usableWidth, 28f);
-                    g.DrawRectangle(linePen, x, y, usableWidth, 28f);
-                    for (int c = 0; c < headers.Length; c++)
+                    StringFormat centerFmt = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center };
+                    StringFormat leftFmt = new StringFormat { Alignment = StringAlignment.Near, LineAlignment = StringAlignment.Center };
+                    StringFormat rightFmt = new StringFormat { Alignment = StringAlignment.Far, LineAlignment = StringAlignment.Center };
+
+                    // Đầu trang chuẩn Thông tư: trái đơn vị, phải ký hiệu mẫu
+                    float leftW = usableWidth * 0.56f;
+                    float rightW = usableWidth - leftW;
+                    g.DrawString(cfg.CompanyName.ToUpperInvariant(), boldFont, primaryDark, new RectangleF(x, y, leftW, 18f));
+                    g.DrawString(formCode, boldFont, dark, new RectangleF(x + leftW, y, rightW, 18f), centerFmt);
+                    y += 18f;
+                    g.DrawString(string.Format("MST: {0}  |  Đ/c: {1}", cfg.TaxCode, cfg.Address), smallFont, muted, new RectangleF(x, y, leftW, 16f));
+                    g.DrawString(circularRef, italicFont, muted, new RectangleF(x + leftW, y, rightW, 16f), centerFmt);
+                    y += 22f;
+
+                    g.DrawString(title, titleFont, primaryDark, new RectangleF(x, y, usableWidth, 24f), centerFmt);
+                    y += 24f;
+                    g.DrawString(string.Format("{0}   |   Ngày xuất: {1:dd/MM/yyyy HH:mm}   |   Tổng số dòng: {2}", subtitle, DateTime.Now, dt != null ? dt.Rows.Count : 0),
+                        italicFont, muted, new RectangleF(x, y, usableWidth, 18f), centerFmt);
+                    y += 24f;
+
+                    // Tính độ rộng từng cột theo tỷ lệ weight
+                    float totalWeight = 0f;
+                    for (int c = 0; c < cols.Length; c++) totalWeight += cols[c].Weight;
+                    float[] colWidths = new float[cols.Length];
+                    for (int c = 0; c < cols.Length; c++) colWidths[c] = usableWidth * (cols[c].Weight / totalWeight);
+
+                    // Tiêu đề bảng (tự giãn chiều cao nếu nhãn 2 dòng)
+                    float hdrH = 34f;
+                    for (int c = 0; c < cols.Length; c++)
                     {
-                        g.DrawString(headers[c], boldFont, dark, new RectangleF(x + c * colWidth + 6, y + 6, colWidth - 10, 20f));
+                        SizeF hSz = g.MeasureString(cols[c].Header, boldFont, (int)Math.Max(24f, colWidths[c] - 8f));
+                        hdrH = Math.Max(hdrH, (float)Math.Ceiling(hSz.Height) + 10f);
                     }
-                    y += 28f;
-
-                    float bottomLimit = e.PageBounds.Height - 58f;
-                    while (currentRow < dt.Rows.Count)
+                    float cx = x;
+                    g.FillRectangle(headerFill, x, y, usableWidth, hdrH);
+                    for (int c = 0; c < cols.Length; c++)
                     {
-                        if (y + 24f > bottomLimit)
+                        g.DrawRectangle(linePen, cx, y, colWidths[c], hdrH);
+                        g.DrawString(cols[c].Header, boldFont, primaryDark, new RectangleF(cx + 4f, y + 2f, colWidths[c] - 8f, hdrH - 4f), centerFmt);
+                        cx += colWidths[c];
+                    }
+                    y += hdrH;
+
+                    int rowCount = dt != null ? dt.Rows.Count : 0;
+                    string[] cellTexts = new string[cols.Length];
+                    while (currentRow < rowCount)
+                    {
+                        DataRow row = dt.Rows[currentRow];
+                        float rowH = 26f;
+                        for (int c = 0; c < cols.Length; c++)
                         {
-                            g.DrawString("Trang " + pageNumber, bodyFont, muted, x + usableWidth - 65f, e.PageBounds.Height - 36f);
+                            string text;
+                            if (cols[c].Key == "stt")
+                            {
+                                text = (currentRow + 1).ToString();
+                            }
+                            else if (dt.Columns.Contains(cols[c].Key))
+                            {
+                                object val = row[cols[c].Key];
+                                text = (cols[c].IsNumeric && (val is decimal || val is double || val is int || val is long))
+                                    ? string.Format("{0:N0}", val)
+                                    : Convert.ToString(val);
+                            }
+                            else
+                            {
+                                text = string.Empty;
+                            }
+                            cellTexts[c] = text ?? string.Empty;
+                            SizeF cellSz = g.MeasureString(cellTexts[c], bodyFont, (int)Math.Max(24f, colWidths[c] - 10f));
+                            rowH = Math.Max(rowH, (float)Math.Ceiling(cellSz.Height) + 10f);
+                        }
+
+                        if (y + rowH > pageBottom - 24f)
+                        {
+                            g.DrawString("Trang " + pageNumber, smallFont, muted, new RectangleF(x, pageBottom, usableWidth, 18f), rightFmt);
                             e.HasMorePages = true;
                             return;
                         }
 
                         if (currentRow % 2 == 1)
                         {
-                            g.FillRectangle(altFill, x, y, usableWidth, 24f);
+                            g.FillRectangle(altFill, x, y, usableWidth, rowH);
                         }
-                        g.DrawRectangle(linePen, x, y, usableWidth, 24f);
 
-                        DataRow row = dt.Rows[currentRow];
+                        cx = x;
                         for (int c = 0; c < cols.Length; c++)
                         {
-                            object val = row[cols[c]];
-                            string text = (val is decimal || val is double || val is int)
-                                ? string.Format("{0:N0}", val)
-                                : Convert.ToString(val);
-                            g.DrawString(text, bodyFont, dark, new RectangleF(x + c * colWidth + 6, y + 4, colWidth - 10, 18f));
+                            g.DrawRectangle(linePen, cx, y, colWidths[c], rowH);
+                            StringFormat fmt = cols[c].Alignment == StringAlignment.Center ? centerFmt : (cols[c].Alignment == StringAlignment.Far ? rightFmt : leftFmt);
+                            g.DrawString(cellTexts[c], bodyFont, dark, new RectangleF(cx + 5f, y + 3f, colWidths[c] - 10f, rowH - 6f), fmt);
+                            cx += colWidths[c];
                         }
-                        y += 24f;
+                        y += rowH;
                         currentRow++;
                     }
-                    g.DrawString("Trang " + pageNumber, bodyFont, muted, x + usableWidth - 65f, e.PageBounds.Height - 36f);
+
+                    // Kiểm tra chỗ cho dòng tổng cộng + chữ ký (khoảng 145px)
+                    if (!totalsDrawn)
+                    {
+                        bool hasAnySum = false;
+                        for (int c = 0; c < cols.Length; c++) if (cols[c].IsSum) hasAnySum = true;
+
+                        float needH = (hasAnySum ? 32f : 0f) + (!string.IsNullOrEmpty(footerNote) ? 24f : 0f) + 120f;
+                        if (y + needH > pageBottom)
+                        {
+                            g.DrawString("Trang " + pageNumber, smallFont, muted, new RectangleF(x, pageBottom, usableWidth, 18f), rightFmt);
+                            e.HasMorePages = true;
+                            return;
+                        }
+
+                        if (hasAnySum)
+                        {
+                            float sumH = 30f;
+                            g.FillRectangle(totalFill, x, y, usableWidth, sumH);
+
+                            // Gộp các cột chữ đầu bảng thành 1 ô rộng để đặt nhãn "TỔNG CỘNG" không bị xuống dòng/cắt dấu
+                            int firstNumericCol = 0;
+                            while (firstNumericCol < cols.Length && !cols[firstNumericCol].IsNumeric)
+                            {
+                                firstNumericCol++;
+                            }
+                            if (firstNumericCol < 1) firstNumericCol = 1;
+
+                            float mergedLabelW = 0f;
+                            for (int c = 0; c < firstNumericCol; c++) mergedLabelW += colWidths[c];
+                            g.DrawRectangle(linePen, x, y, mergedLabelW, sumH);
+                            g.DrawString("TỔNG CỘNG", boldFont, primaryDark, new RectangleF(x + 6f, y + 2f, mergedLabelW - 12f, sumH - 4f), centerFmt);
+
+                            cx = x + mergedLabelW;
+                            for (int c = firstNumericCol; c < cols.Length; c++)
+                            {
+                                g.DrawRectangle(linePen, cx, y, colWidths[c], sumH);
+                                if (cols[c].IsSum)
+                                {
+                                    g.DrawString(string.Format("{0:N0}", sums[c]), boldFont, primaryDark,
+                                        new RectangleF(cx + 5f, y + 1f, colWidths[c] - 10f, sumH - 6f), rightFmt);
+                                    // Đường gạch đôi chuẩn kế toán dưới số tổng cộng
+                                    g.DrawLine(doublePen, cx + 4f, y + sumH - 5f, cx + colWidths[c] - 4f, y + sumH - 5f);
+                                    g.DrawLine(doublePen, cx + 4f, y + sumH - 2.2f, cx + colWidths[c] - 4f, y + sumH - 2.2f);
+                                }
+                                cx += colWidths[c];
+                            }
+                            y += sumH;
+                        }
+
+                        if (!string.IsNullOrEmpty(footerNote))
+                        {
+                            y += 8f;
+                            g.DrawString(footerNote, italicFont, muted, new RectangleF(x, y, usableWidth, 18f), leftFmt);
+                            y += 18f;
+                        }
+
+                        y += 16f;
+                        float sigColW = usableWidth / 3f;
+                        g.DrawString(sigLeft, boldFont, dark, new RectangleF(x, y, sigColW, 18f), centerFmt);
+                        g.DrawString(sigMid, boldFont, dark, new RectangleF(x + sigColW, y, sigColW, 18f), centerFmt);
+                        g.DrawString(sigRight, boldFont, dark, new RectangleF(x + sigColW * 2f, y, sigColW, 18f), centerFmt);
+                        y += 18f;
+                        g.DrawString("(Ký, ghi rõ họ tên)", italicFont, muted, new RectangleF(x, y, sigColW, 16f), centerFmt);
+                        g.DrawString("(Ký, ghi rõ họ tên)", italicFont, muted, new RectangleF(x + sigColW, y, sigColW, 16f), centerFmt);
+                        g.DrawString("(Ký, ghi rõ họ tên, đóng dấu)", italicFont, muted, new RectangleF(x + sigColW * 2f, y, sigColW, 16f), centerFmt);
+
+                        totalsDrawn = true;
+                    }
+
+                    g.DrawString("Trang " + pageNumber, smallFont, muted, new RectangleF(x, pageBottom, usableWidth, 18f), rightFmt);
                     e.HasMorePages = false;
                 }
             };
             return doc;
         }
 
-        private static void ShowBuiltInTablePreview(string title, DataTable dt, string[] cols, string[] headers)
+        private static void ShowBuiltInInvoicePreview(DataTable dt)
         {
-            using (PrintDocument doc = BuildTableDocument(title, dt, cols, headers))
-            using (PrintPreviewDialog dlg = new PrintPreviewDialog())
-            {
-                dlg.Document = doc;
-                dlg.Width = 1060;
-                dlg.Height = 740;
-                dlg.Text = title + " - Xem trước bản in";
-                dlg.ShowDialog();
-            }
+            ShowPreviewDialog(BuildInvoiceDocument(dt), "Xem trước & In Hóa đơn GTGT Tiền nước", 980, 740);
         }
     }
 }

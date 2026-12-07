@@ -26,8 +26,8 @@ Nhóm thực hiện gồm 05 thành viên, mỗi thành viên đảm nhiệm m�
 
 | STT | Họ và tên | Mã sinh viên | Vai trò phần mềm (Actor) | Chức năng phần mềm phụ trách | Phần báo cáo & sơ đồ phụ trách |
 |---|---|---|---|---|---|
-| 1 | **Kiều Gia Huy** *(Nhóm trưởng)* | `2354800081` | **Quản trị hệ thống** (`admin` / `kieugiahuy`) | Toàn quyền 13 mục điều hướng; Quản lý tài khoản & phân quyền 5 vai trò (`UsersControl`); Cấu hình hệ thống VAT/BVMT/DPAPI (`SettingsControl`); Trung tâm Báo cáo & In ấn 9 mẫu chứng từ | Kiến trúc C# WinForms & SQL Server; **Phần 1** (Đặt bài toán 1.1–1.4); **Phần 3** (Cài đặt); **Phụ lục** (PL.1, PL.2); Vẽ **Biểu đồ triển khai** |
-| 2 | **Ngô Gia Huy** | `2354800106` | **Nhân viên kế toán** (`accountant` / `ngogiahuy`) | Biểu giá bậc thang & tính thử (`TariffsControl`); Lập, phát hành & in hóa đơn (`InvoicesControl`); Thu tiền & in biên lai 06-TT (`PaymentsControl`); Theo dõi công nợ & in giấy báo nợ (`DebtsControl`); Báo cáo doanh thu & bảng kê GTGT 5% | Thiết kế CSDL 12 bảng, 4 Views & `sp_RecordPayment`; **Phần 2 – mục 2.2** (Thiết kế CSDL & ERD 12 bảng); Vẽ **Biểu đồ lớp phân tích** |
+| 1 | **Kiều Gia Huy** *(Nhóm trưởng)* | `2354800081` | **Quản trị hệ thống** (`admin` / `kieugiahuy`) | Toàn quyền 13 mục điều hướng; Quản lý tài khoản & phân quyền 5 vai trò (`UsersControl`); Cấu hình hệ thống VAT/BVMT/DPAPI (`SettingsControl`); Trung tâm Báo cáo & In ấn 10 mẫu chứng từ | Kiến trúc C# WinForms & SQL Server; **Phần 1** (Đặt bài toán 1.1–1.4); **Phần 3** (Cài đặt); **Phụ lục** (PL.1, PL.2); Vẽ **Biểu đồ triển khai** |
+| 2 | **Ngô Gia Huy** | `2354800106` | **Nhân viên kế toán** (`accountant` / `ngogiahuy`) | Biểu giá bậc thang & tính thử (`TariffsControl`); Lập, phát hành & in hóa đơn GTGT (`InvoicesControl`); Thu tiền, in Biên lai `06-TT` & Phiếu thu `01-TT` (`PaymentsControl`); Theo dõi công nợ & in giấy báo nợ (`DebtsControl`); Báo cáo doanh thu & bảng kê GTGT 5% | Thiết kế CSDL 12 bảng, 4 Views & `sp_RecordPayment`; **Phần 2 – mục 2.2** (Thiết kế CSDL & ERD 12 bảng); Vẽ **Biểu đồ lớp phân tích** |
 | 3 | **Nguyễn Trung Đức** | `2354800027` | **Nhân viên CSKH** (`staff` / `nguyentrungduc`) | Quản lý 4 nhóm khách hàng (`CustomerTypesControl`); Hồ sơ khách hàng, nhập/xuất Excel, in Phiếu đăng ký & Hợp đồng cấp nước (`CustomersControl`); Quản lý vòng đời đồng hồ: gắn mới, sửa, thay thế (`MetersControl`) | Kiểm thử luồng khách hàng, đồng hồ & mẫu phiếu/hợp đồng; **Phần 2 – mục 2.1** (Biểu đồ hoạt động) & mục Thiết kế giao diện |
 | 4 | **Đinh Tiến Đạt** | `2354800079` | **Nhân viên ghi chỉ số** (`reader` / `dinhtiendat`) | Ghi chỉ số định kỳ 4 chế độ (`ReadingsControl`); Nhập/xuất Excel, xóa chỉ số chưa lập HĐ & in Sổ ghi chỉ số đồng hồ nước | Kiểm thử ghi chỉ số đa chế độ & Sổ ghi chỉ số; **Phần 2 – mục 2.1** (Kịch bản & Biểu đồ tuần tự) + **Phụ lục PL.3** |
 | 5 | **Nguyễn Duy Anh** | `2354800063` | **Ban quản lý** (`manager` / `nguyenduyanh`) | Giám sát vận hành qua Dashboard KPI, 3 biểu đồ & nhật ký hoạt động (`DashboardControl`); Xem báo cáo tổng hợp; Bật/ngưng biểu giá & Hủy hóa đơn chưa thanh toán | **Phần 2 – mục 2.1** (Use Case tổng quát, phân rã UC, Lưu đồ thuật toán, Lớp phân tích); Vẽ **Biểu đồ lớp thiết kế** |
@@ -43,7 +43,7 @@ Nhóm thực hiện gồm 05 thành viên, mỗi thành viên đảm nhiệm m�
 | **Quản trị DB** | SQL Server Management Studio (SSMS 2022) / `sqlcmd` | Chạy script khởi tạo, nạp dữ liệu mẫu và kiểm tra truy vấn |
 | **Kết nối dữ liệu** | ADO.NET (`System.Data.SqlClient`) | Truy vấn tham số hóa (`SqlParameter`), giao dịch an toàn (`SqlTransaction`), bảo vệ chuỗi kết nối bằng DPAPI |
 | **Nhập / Xuất Excel** | `ExcelService.cs` (OpenXML thuần) | Nhập/xuất tệp `.xlsx` & `.csv` trực tiếp không cần cài Microsoft Office |
-| **Báo cáo & In ấn** | `CrystalReportService.cs` (`PrintDocument` / `PrintPreviewDialog` & tùy chọn SAP Crystal Reports 2022) | Xem trước trực tiếp và in 09 mẫu chứng từ/báo cáo chuẩn hóa |
+| **Báo cáo & In ấn** | `CrystalReportService.cs` (`PrintDocument` / `PrintPreviewDialog` & tùy chọn SAP Crystal Reports 2022) | Xem trước trực tiếp và in **10 mẫu chứng từ/báo cáo** chuẩn NĐ 70/2025/NĐ-CP, TT 32/2025/TT-BTC, TT 99/2025/TT-BTC, TT 80/2021/TT-BTC và NĐ 53/2020/NĐ-CP |
 | **Môi trường lập trình** | Visual Studio 2022 / VS Code (`MSBuild.exe`) | Biên dịch `AquaBill.sln` và chạy ứng dụng |
 
 ---
@@ -62,10 +62,10 @@ Nhóm thực hiện gồm 05 thành viên, mỗi thành viên đảm nhiệm m�
 7. **`ReadingsControl.cs`:** Ghi nhận chỉ số nước theo kỳ `MM/yyyy` với 4 chế độ (`normal`, `rollover` – quay vòng đồng hồ, `replacement` – thay đồng hồ, `broken_estimate` – ước tính hỏng), tự động chặn ghi trùng kỳ, chặn chỉ số âm/ngược với loại ghi thường, tính thử sản lượng tạm tính, hỗ trợ nhập/xuất Excel, xóa bản ghi chưa lập HĐ và in **Sổ ghi chỉ số**.
 8. **`TariffsControl.cs`:** Thiết lập biểu giá bậc thang theo từng nhóm khách hàng (có lối tắt tạo biểu giá 3 bậc chuẩn), kiểm tra tính liên tục giữa các bậc (`min_usage` bậc sau = `max_usage` bậc trước), bật/ngưng áp dụng và **Mô phỏng tính tiền thử** trực tiếp trên giao diện.
 9. **`InvoicesControl.cs`:** Chọn bản ghi chỉ số chưa lập hóa đơn, xem trước chi tiết từng bậc, lập hóa đơn trong `SqlTransaction` (chống lập trùng bằng Filtered Unique Index `UX_invoices_active_reading`), phát hành hóa đơn nháp, hủy hóa đơn chưa thanh toán (`admin` / `manager`), xuất Excel và mở bản in hóa đơn.
-10. **`PaymentsControl.cs`:** Ghi nhận thu tiền theo từng hóa đơn (`cash` – tiền mặt, `bank_transfer` – chuyển khoản, `e_wallet` – ví điện tử), hỗ trợ thanh toán đủ hoặc một phần qua `dbo.sp_RecordPayment` và in **Biên lai thu tiền (Mẫu số 06-TT)**.
+10. **`PaymentsControl.cs`:** Ghi nhận thu tiền theo từng hóa đơn (`cash` – tiền mặt, `bank_transfer` – chuyển khoản, `e_wallet` – ví điện tử), hỗ trợ thanh toán đủ hoặc một phần qua `dbo.sp_RecordPayment`, in **Biên lai thu tiền (Mẫu số 06-TT)** và **Phiếu thu (Mẫu số 01-TT)** theo Thông tư 99/2025/TT-BTC.
 11. **`DebtsControl.cs`:** Theo dõi danh sách hóa đơn còn nợ / quá hạn từ View `vw_DebtAging` (số ngày quá hạn, phân nhóm tuổi nợ), thu nợ nhanh, xuất Excel/CSV, in **Giấy báo nợ** và **Báo cáo công nợ**.
 12. **`ReportsControl.cs`:** Thống kê sản lượng nước tiêu thụ, tiền nước, VAT, phí BVMT, tỷ lệ thu hồi theo kỳ & nhóm khách hàng và xuất Excel/CSV.
-13. **`CrystalReportsControl.cs`:** Trung tâm Báo cáo & In ấn trực tiếp tích hợp `PrintPreviewControl` với đầy đủ **09 mẫu chứng từ và báo cáo** (Hóa đơn tiền nước, Báo cáo doanh thu & sản lượng, Báo cáo công nợ theo tuổi nợ, Bảng kê hóa đơn bán ra GTGT 5%, Sổ ghi chỉ số, Phiếu đăng ký, Hợp đồng cấp nước, Biên lai 06-TT, Giấy báo nợ).
+13. **`CrystalReportsControl.cs`:** Trung tâm Báo cáo & In ấn trực tiếp tích hợp `PrintPreviewControl` với đầy đủ **10 mẫu chứng từ và báo cáo** chuẩn hóa mới nhất (Hóa đơn GTGT tiền nước NĐ 70/2025 & TT 32/2025/TT-BTC, Báo cáo doanh thu & sản lượng, Báo cáo công nợ TK 131 Mẫu S31-DN theo TT 99/2025/TT-BTC, Bảng kê bán ra Mẫu 01-1/GTGT theo TT 80/2021/TT-BTC, Sổ ghi chỉ số đồng hồ nước, Phiếu đăng ký cấp nước, Hợp đồng dịch vụ cấp nước Luật 19/2023/QH15 & NĐ 117/2007, Biên lai thu tiền Mẫu 06-TT, Giấy báo nợ quá hạn, Phiếu thu Mẫu 01-TT theo TT 99/2025/TT-BTC).
 14. **`UsersControl.cs` & `SettingsControl.cs`:** *(Chỉ `admin`)* Quản lý tài khoản nhân viên, gán 5 vai trò, khóa/mở khóa, đặt lại mật khẩu; cấu hình đơn vị cấp nước, VAT mặc định (`5%`), phí BVMT mặc định (`10%`), hạn thanh toán (`15 ngày`), hệ số ngưỡng (`2.5`) và mã hóa chuỗi kết nối bằng DPAPI.
 
 ---
@@ -78,7 +78,7 @@ Nhóm thực hiện gồm 05 thành viên, mỗi thành viên đảm nhiệm m�
 3. Áp biểu giá hiệu lực (`water_tariffs` + `tariff_tiers`) qua `BillingCalculator` → Tính tiền nước lũy tiến theo từng bậc, thuế VAT và phí BVMT.
 4. Kế toán lập & phát hành hóa đơn (`invoices` + `invoice_details`) trong `SqlTransaction`.
 5. Ghi nhận **Thanh toán** (`payments`) qua `dbo.sp_RecordPayment` → Tự động chuyển trạng thái hóa đơn sang `partial` (trả một phần) hoặc `paid` (trả đủ 100%); theo dõi công nợ quá hạn trên `vw_DebtAging`.
-6. Tổng hợp số liệu trên Dashboard (`DashboardControl`), thống kê doanh thu (`ReportsControl`) và in 09 mẫu chứng từ (`CrystalReportsControl`).
+6. Tổng hợp số liệu trên Dashboard (`DashboardControl`), thống kê doanh thu (`ReportsControl`) và in 10 mẫu chứng từ (`CrystalReportsControl`).
 
 ### 4.2. Công thức & Ví dụ đối chiếu chuẩn (`25 m³ = 166.750 đ`)
 Dữ liệu mẫu hóa đơn **`HD-202612-0101`** (Khách hàng `KH-001` – Nguyễn Văn An, nhóm `Hộ sinh hoạt`, áp dụng biểu giá mẫu `BG-SH-2026` gồm thuế VAT **5%** và phí BVMT **10%**):
@@ -331,7 +331,7 @@ AquaBill/
 │   ├── reports/
 │   │   ├── Bang-Phan-Cong-Nhiem-Vu-Moi.docx
 │   │   └── bang-phan-cong-nhiem-vu.png
-│   └── templates/                    # 7 mẫu chứng từ minh họa & biểu mẫu tham chiếu
+│   └── templates/                    # 10 mẫu chứng từ AquaBill (PNG) & biểu mẫu tham chiếu
 └── src/
     └── AquaBill.WinForms/
         ├── App.config
@@ -400,7 +400,7 @@ AquaBill/
   ```
 
 ### Bước 4: Cấu hình in Crystal Reports 2022 (Tùy chọn)
-- Mặc định trong `App.config`, `UseCrystalReports` đặt là `false`: ứng dụng sử dụng sẵn `PrintPreviewControl` / `PrintPreviewDialog` của WinForms để xem trước và in trực tiếp 09 mẫu chứng từ mà không cần cài thêm Crystal Reports Runtime.
+- Mặc định trong `App.config`, `UseCrystalReports` đặt là `false`: ứng dụng sử dụng sẵn `PrintPreviewControl` / `PrintPreviewDialog` của WinForms để xem trước và in trực tiếp 10 mẫu chứng từ mà không cần cài thêm Crystal Reports Runtime.
 - Khi máy đã cài **SAP Crystal Reports 2022 Runtime / Designer**: thiết kế các mẫu `.rpt` trỏ tới [src/AquaBill.WinForms/Reports/AquaBillReportDataSet.xsd](src/AquaBill.WinForms/Reports/AquaBillReportDataSet.xsd), đặt vào thư mục `Reports\` cạnh file `.exe` và sửa `<add key="UseCrystalReports" value="true" />` trong `App.config`.
 
 ---
