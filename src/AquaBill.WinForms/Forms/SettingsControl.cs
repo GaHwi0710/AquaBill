@@ -122,6 +122,18 @@ namespace AquaBill.WinForms.Forms
             card.Controls.Add(tbl);
             Controls.Add(card);
             Controls.Add(header);
+
+            Action syncFieldWidths = delegate
+            {
+                int rightAvail = Math.Max(260, card.ClientSize.Width - card.Padding.Horizontal - 210);
+                int longW = Math.Min(680, Math.Max(380, rightAvail));
+                int shortW = Math.Min(360, Math.Max(240, rightAvail / 2));
+                if (txtCompany != null && txtCompany.Parent != null) txtCompany.Parent.Width = longW;
+                if (txtAddress != null && txtAddress.Parent != null) txtAddress.Parent.Width = longW;
+                if (txtTaxCode != null && txtTaxCode.Parent != null) txtTaxCode.Parent.Width = shortW;
+                if (txtHotline != null && txtHotline.Parent != null) txtHotline.Parent.Width = shortW;
+            };
+            card.SizeChanged += delegate { syncFieldWidths(); };
         }
 
         private TextBox AddRow(TableLayoutPanel tbl, int row, string label, int width)

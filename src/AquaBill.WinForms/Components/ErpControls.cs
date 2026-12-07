@@ -254,7 +254,7 @@ namespace AquaBill.WinForms.Components
                     TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.WordBreak | TextFormatFlags.NoPrefix);
 
                 int valTop = Math.Max(52, titleRect.Bottom + 4);
-                int valH = Math.Max(28, fVal.Height + 4);
+                int valH = Math.Max(30, TextRenderer.MeasureText("ĐÁgpy", fVal).Height + 4);
                 Rectangle valRect = new Rectangle(16, valTop, Math.Max(40, Width - 32), valH);
                 TextRenderer.DrawText(g, valueText ?? string.Empty, fVal, valRect, UiTheme.TextPrimary,
                     TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
@@ -262,7 +262,8 @@ namespace AquaBill.WinForms.Components
                 if (!string.IsNullOrEmpty(subtitleText))
                 {
                     int subTop = Math.Max(84, valRect.Bottom + 2);
-                    Rectangle subRect = new Rectangle(16, subTop, Math.Max(40, Width - 32), Math.Max(18, fSub.Height + 2));
+                    int subH = Math.Max(22, TextRenderer.MeasureText("ĐÁgpy", fSub).Height + 4);
+                    Rectangle subRect = new Rectangle(16, subTop, Math.Max(40, Width - 32), subH);
                     TextRenderer.DrawText(g, subtitleText, fSub, subRect, AccentColor,
                         TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
                 }
@@ -299,12 +300,17 @@ namespace AquaBill.WinForms.Components
             lblSub.Font = UiTheme.FontSubtitle;
             lblSub.ForeColor = UiTheme.TextSecondary;
             lblSub.Location = new Point(0, lblTitle.Top + lblTitle.PreferredHeight + 3);
-            lblSub.Size = new Size(Math.Max(200, Width - 8), lblSub.PreferredHeight + 2);
+            lblSub.Size = new Size(Math.Max(200, Width - 8), lblSub.PreferredHeight + 4);
             lblSub.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
             lblSub.AutoEllipsis = true;
             lblSub.UseMnemonic = false;
 
             Height = Math.Max(78, lblSub.Top + lblSub.Height + 8);
+            SizeChanged += delegate
+            {
+                int w = Math.Max(200, ClientSize.Width - 8);
+                if (lblSub.Width != w) lblSub.Width = w;
+            };
 
             Controls.Add(lblCrumb);
             Controls.Add(lblTitle);
@@ -323,11 +329,19 @@ namespace AquaBill.WinForms.Components
 
         public SidebarNavItem()
         {
-            Height = Math.Max(36, TextRenderer.MeasureText("Ag", UiTheme.FontBody).Height + 16);
-            Width = 238;
+            Height = Math.Max(34, TextRenderer.MeasureText("ĐÁgpy", UiTheme.FontBold).Height + 13);
+            Width = 264;
             Cursor = Cursors.Hand;
-            Margin = new Padding(0, 2, 0, 2);
+            Margin = new Padding(0, 1, 0, 2);
             SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
+        }
+
+        public int MeasurePreferredWidth()
+        {
+            if (string.IsNullOrEmpty(LabelText)) return 68;
+            Size sz = TextRenderer.MeasureText(LabelText, UiTheme.FontBold, new Size(int.MaxValue, int.MaxValue),
+                TextFormatFlags.SingleLine | TextFormatFlags.NoPrefix);
+            return sz.Width + 70;
         }
 
         protected override void OnMouseEnter(EventArgs e) { hovering = true; Invalidate(); base.OnMouseEnter(e); }

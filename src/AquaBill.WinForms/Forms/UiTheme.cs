@@ -107,20 +107,21 @@ namespace AquaBill.WinForms.Forms
             grid.ColumnHeadersDefaultCellStyle.ForeColor = PrimaryDark;
             grid.ColumnHeadersDefaultCellStyle.SelectionBackColor = SurfaceTint;
             grid.ColumnHeadersDefaultCellStyle.SelectionForeColor = PrimaryDark;
-            grid.ColumnHeadersDefaultCellStyle.WrapMode = DataGridViewTriState.False;
+            grid.ColumnHeadersDefaultCellStyle.WrapMode = DataGridViewTriState.True;
             grid.ColumnHeadersDefaultCellStyle.Font = new Font("Segoe UI", 8.5f, FontStyle.Bold);
-            grid.ColumnHeadersDefaultCellStyle.Padding = new Padding(6, 0, 6, 0);
-            grid.ColumnHeadersHeight = Math.Max(40, grid.ColumnHeadersDefaultCellStyle.Font.Height + 22);
-            grid.ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.DisableResizing;
+            grid.ColumnHeadersDefaultCellStyle.Padding = new Padding(6, 5, 6, 5);
+            grid.ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.AutoSize;
             grid.RowHeadersDefaultCellStyle.SelectionBackColor = SurfaceTint;
             grid.RowHeadersDefaultCellStyle.SelectionForeColor = TextPrimary;
             grid.DefaultCellStyle.Font = FontBody;
             grid.DefaultCellStyle.ForeColor = TextPrimary;
-            grid.DefaultCellStyle.Padding = new Padding(6, 2, 6, 2);
+            grid.DefaultCellStyle.WrapMode = DataGridViewTriState.True;
+            grid.DefaultCellStyle.Padding = new Padding(6, 5, 6, 5);
             grid.DefaultCellStyle.SelectionBackColor = SurfaceTint;
             grid.DefaultCellStyle.SelectionForeColor = TextPrimary;
             grid.AlternatingRowsDefaultCellStyle.BackColor = SurfaceAlt;
-            grid.RowTemplate.Height = Math.Max(38, FontBody.Height + 18);
+            grid.RowTemplate.MinimumHeight = Math.Max(38, FontBody.Height + 18);
+            grid.AutoSizeRowsMode = DataGridViewAutoSizeRowsMode.AllCells;
             grid.RowHeadersVisible = false;
             grid.AllowUserToAddRows = false;
             grid.AllowUserToDeleteRows = false;
@@ -978,30 +979,93 @@ namespace AquaBill.WinForms.Forms
             };
             Action syncHeight = delegate
             {
-                int avail = Math.Max(260, toolbarCard.ClientSize.Width - toolbarCard.Padding.Horizontal);
-                if (flow.MaximumSize.Width != avail)
-                {
-                    flow.MaximumSize = new Size(avail, 0);
-                }
-                int extraH = 0;
-                foreach (Control child in toolbarCard.Controls)
-                {
-                    if (child != flow && child.Dock == DockStyle.Top && child.Visible)
-                    {
-                        extraH += child.Height;
-                    }
-                }
-                int flowH = flow.GetPreferredSize(new Size(avail, 0)).Height;
-                int targetH = Math.Max(56, flowH + extraH + toolbarCard.Padding.Vertical + 2);
-                if (toolbarCard.Height != targetH)
-                {
-                    toolbarCard.Height = targetH;
-                }
+                SyncToolbarLayout(toolbarCard, flow);
             };
             toolbarCard.SizeChanged += delegate { syncHeight(); };
             flow.ControlAdded += delegate { syncHeight(); };
             toolbarCard.Controls.Add(flow);
             return flow;
+        }
+
+        private class FlexToolbarBinding
+        {
+            public Control FlexControl;
+            public int MinWidth;
+            public int MaxWidth;
+        }
+
+        public static void RegisterFlexToolbarControl(ErpCard toolbarCard, FlowLayoutPanel flow, Control flexControl, int minWidth, int maxWidth)
+        {
+            if (toolbarCard == null || flow == null || flexControl == null) return;
+            toolbarCard.Tag = new FlexToolbarBinding
+            {
+                FlexControl = flexControl,
+                MinWidth = minWidth,
+                MaxWidth = maxWidth
+            };
+            SyncToolbarLayout(toolbarCard, flow);
+        }
+
+        private static void SyncToolbarLayout(ErpCard toolbarCard, FlowLayoutPanel flow)
+        {
+            int avail = Math.Max(260, toolbarCard.ClientSize.Width - toolbarCard.Padding.Horizontal);
+            FlexToolbarBinding binding = toolbarCard.Tag as FlexToolbarBinding;
+            if (binding != null && binding.FlexControl != null)
+            {
+                int fixedRowWidth = 0;
+                int visibleOthers = 0;
+                foreach (Control c in flow.Controls)
+                {
+                    if (c == binding.FlexControl || !c.Visible) continue;
+                    fixedRowWidth += c.Width + c.Margin.Horizontal;
+                    visibleOthers++;
+                }
+
+                int desired;
+                int remainingSingleRow = avail - fixedRowWidth - binding.FlexControl.Margin.Horizontal - 4;
+                if (remainingSingleRow >= binding.MinWidth)
+                {
+                    desired = Math.Min(binding.MaxWidth, remainingSingleRow);
+                }
+                else
+                {
+                    // Khi nhiều nút tạo thành 2 hàng, vẫn kéo dài ô nhập liệu theo tỷ lệ bề rộng cửa sổ
+                    int share = Math.Max(binding.MinWidth, (int)(avail * 0.36));
+                    desired = Math.Min(binding.MaxWidth, Math.Max(binding.MinWidth, share));
+                }
+
+                if (binding.FlexControl.Width != desired)
+                {
+                    binding.FlexControl.Width = desired;
+                }
+            }
+
+            if (flow.MaximumSize.Width != avail)
+            {
+                flow.MaximumSize = new Size(avail, 0);
+            }
+            int extraH = 0;
+            foreach (Control child in toolbarCard.Controls)
+            {
+                if (child != flow && child.Dock == DockStyle.Top && child.Visible)
+                {
+                    extraH += child.Height;
+                }
+            }
+            int flowH = flow.GetPreferredSize(new Size(avail, 0)).Height;
+            int targetH = Math.Max(56, flowH + extraH + toolbarCard.Padding.Vertical + 2);
+            if (toolbarCard.Height != targetH)
+            {
+                toolbarCard.Height = targetH;
+            }
+        }
+
+        public static void SetGridCol(DataGridView grid, string colName, float fillWeight, int minWidth)
+        {
+            if (grid == null || !grid.Columns.Contains(colName)) return;
+            DataGridViewColumn col = grid.Columns[colName];
+            col.FillWeight = fillWeight;
+            col.MinimumWidth = Math.Max(40, minWidth);
         }
 
         public static string CsvEscape(string value)

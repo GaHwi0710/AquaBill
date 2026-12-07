@@ -67,6 +67,7 @@ namespace AquaBill.WinForms.Forms
             btnRefresh.Click += delegate { LoadData(); };
 
             flow.Controls.AddRange(new Control[] { searchWrap, statusWrap, btnAdd, btnEdit, btnReplace, btnRefresh });
+            UiTheme.RegisterFlexToolbarControl(toolbar, flow, searchWrap, 220, 440);
 
             grid = new DataGridView();
             UiTheme.StyleGrid(grid);
@@ -114,13 +115,13 @@ namespace AquaBill.WinForms.Forms
             grid.Columns.Add("Last", "Chỉ số mới nhất");
             grid.Columns.Add("Status", "Trạng thái");
             grid.Columns.Add("Note", "Ghi chú");
-            grid.Columns["Code"].FillWeight = 75f;
-            grid.Columns["Serial"].FillWeight = 105f;
-            grid.Columns["Customer"].FillWeight = 140f;
-            grid.Columns["Init"].FillWeight = 82f;
-            grid.Columns["Last"].FillWeight = 95f;
-            grid.Columns["Status"].FillWeight = 112f;
-            grid.Columns["Note"].FillWeight = 145f;
+            UiTheme.SetGridCol(grid, "Code", 74f, 72);
+            UiTheme.SetGridCol(grid, "Serial", 118f, 108);
+            UiTheme.SetGridCol(grid, "Customer", 145f, 128);
+            UiTheme.SetGridCol(grid, "Init", 78f, 74);
+            UiTheme.SetGridCol(grid, "Last", 92f, 88);
+            UiTheme.SetGridCol(grid, "Status", 114f, 108);
+            UiTheme.SetGridCol(grid, "Note", 160f, 130);
             grid.Columns["Init"].DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleRight;
             grid.Columns["Last"].DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleRight;
 

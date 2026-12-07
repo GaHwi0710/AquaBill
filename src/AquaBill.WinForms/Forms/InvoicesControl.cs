@@ -79,6 +79,7 @@ namespace AquaBill.WinForms.Forms
             btnRefresh.Click += delegate { LoadData(); };
 
             flow.Controls.AddRange(new Control[] { searchWrap, statusWrap, btnCreate, btnPrint, btnExcel, btnIssue, btnCancel, btnRefresh });
+            UiTheme.RegisterFlexToolbarControl(toolbar, flow, searchWrap, 200, 440);
 
             grid = new DataGridView();
             UiTheme.StyleGrid(grid);
@@ -129,14 +130,14 @@ namespace AquaBill.WinForms.Forms
             grid.Columns.Add("Remain", "Còn nợ (đ)");
             grid.Columns.Add("Status", "Trạng thái");
 
-            grid.Columns["Code"].FillWeight = 116f;
-            grid.Columns["Customer"].FillWeight = 132f;
-            grid.Columns["Period"].FillWeight = 74f;
-            grid.Columns["Cons"].FillWeight = 102f;
-            grid.Columns["Total"].FillWeight = 102f;
-            grid.Columns["Paid"].FillWeight = 88f;
-            grid.Columns["Remain"].FillWeight = 88f;
-            grid.Columns["Status"].FillWeight = 132f;
+            UiTheme.SetGridCol(grid, "Code", 122f, 118);
+            UiTheme.SetGridCol(grid, "Customer", 142f, 124);
+            UiTheme.SetGridCol(grid, "Period", 66f, 64);
+            UiTheme.SetGridCol(grid, "Cons", 86f, 76);
+            UiTheme.SetGridCol(grid, "Total", 96f, 84);
+            UiTheme.SetGridCol(grid, "Paid", 84f, 74);
+            UiTheme.SetGridCol(grid, "Remain", 84f, 74);
+            UiTheme.SetGridCol(grid, "Status", 126f, 112);
 
             grid.Columns["Cons"].DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleRight;
             grid.Columns["Total"].DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleRight;

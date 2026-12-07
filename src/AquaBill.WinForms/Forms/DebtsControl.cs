@@ -73,9 +73,12 @@ namespace AquaBill.WinForms.Forms
             btnRefresh.Click += delegate { LoadData(); };
 
             flow.Controls.AddRange(new Control[] { searchWrap, btnCollect, btnDebtNotice, btnPrint, btnExcel, btnCsv, btnRefresh });
+            UiTheme.RegisterFlexToolbarControl(toolbar, flow, searchWrap, 230, 440);
 
             grid = new DataGridView();
             UiTheme.StyleGrid(grid);
+            grid.DefaultCellStyle.Padding = new Padding(4, 5, 4, 5);
+            grid.ColumnHeadersDefaultCellStyle.Padding = new Padding(4, 5, 4, 5);
             ErpCard gridCard = UiTheme.WrapGridInCard(grid);
 
             Controls.Add(gridCard);
@@ -202,16 +205,16 @@ namespace AquaBill.WinForms.Forms
             grid.Columns.Add("Overdue", "Quá hạn (ngày)");
             grid.Columns.Add("Aging", "Nhóm tuổi nợ");
 
-            grid.Columns["Code"].FillWeight = 114f;
-            grid.Columns["Cust"].FillWeight = 122f;
-            grid.Columns["Period"].FillWeight = 64f;
-            grid.Columns["Total"].FillWeight = 82f;
-            grid.Columns["Paid"].FillWeight = 72f;
-            grid.Columns["Remain"].FillWeight = 82f;
-            grid.Columns["Due"].FillWeight = 88f;
-            grid.Columns["Status"].FillWeight = 126f;
-            grid.Columns["Overdue"].FillWeight = 104f;
-            grid.Columns["Aging"].FillWeight = 116f;
+            UiTheme.SetGridCol(grid, "Code", 122f, 112);
+            UiTheme.SetGridCol(grid, "Cust", 128f, 108);
+            UiTheme.SetGridCol(grid, "Period", 68f, 64);
+            UiTheme.SetGridCol(grid, "Total", 84f, 72);
+            UiTheme.SetGridCol(grid, "Paid", 66f, 56);
+            UiTheme.SetGridCol(grid, "Remain", 84f, 72);
+            UiTheme.SetGridCol(grid, "Due", 94f, 88);
+            UiTheme.SetGridCol(grid, "Status", 104f, 86);
+            UiTheme.SetGridCol(grid, "Overdue", 72f, 58);
+            UiTheme.SetGridCol(grid, "Aging", 104f, 82);
 
             grid.Columns["Total"].DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleRight;
             grid.Columns["Paid"].DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleRight;

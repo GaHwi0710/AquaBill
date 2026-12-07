@@ -54,6 +54,7 @@ namespace AquaBill.WinForms.Forms
             btnRefresh.Click += delegate { LoadData(); };
 
             flow.Controls.AddRange(new Control[] { searchWrap, btnAdd, btnEdit, btnRefresh });
+            UiTheme.RegisterFlexToolbarControl(toolbarCard, flow, searchWrap, 245, 520);
 
             grid = new DataGridView();
             UiTheme.StyleGrid(grid);
@@ -95,6 +96,9 @@ namespace AquaBill.WinForms.Forms
             grid.Columns.Add("Code", "Mã nhóm");
             grid.Columns.Add("Name", "Tên nhóm khách hàng");
             grid.Columns.Add("Desc", "Mô tả áp dụng");
+            UiTheme.SetGridCol(grid, "Code", 75f, 75);
+            UiTheme.SetGridCol(grid, "Name", 145f, 130);
+            UiTheme.SetGridCol(grid, "Desc", 260f, 180);
 
             foreach (CustomerType t in filtered)
             {

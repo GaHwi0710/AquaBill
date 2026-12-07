@@ -64,6 +64,7 @@ namespace AquaBill.WinForms.Forms
             btnRefresh.Click += delegate { LoadData(); };
 
             flow.Controls.AddRange(new Control[] { lPeriod, periodWrap, lGroup, groupWrap, btnExportExcel, btnExportCsv, btnRefresh });
+            UiTheme.RegisterFlexToolbarControl(toolbar, flow, groupWrap, 195, 340);
 
             int kpiH = Math.Max(134, TextRenderer.MeasureText("Ag", UiTheme.FontTitle).Height * 2 + 76);
             TableLayoutPanel kpiRow = new TableLayoutPanel
@@ -186,16 +187,16 @@ namespace AquaBill.WinForms.Forms
             grid.Columns.Add("Collected", "Đã thu");
             grid.Columns.Add("Outstanding", "Còn nợ");
 
-            grid.Columns["Period"].FillWeight = 72f;
-            grid.Columns["Type"].FillWeight = 158f;
-            grid.Columns["Count"].FillWeight = 68f;
-            grid.Columns["Cons"].FillWeight = 115f;
-            grid.Columns["Water"].FillWeight = 90f;
-            grid.Columns["Tax"].FillWeight = 72f;
-            grid.Columns["Env"].FillWeight = 86f;
-            grid.Columns["Billed"].FillWeight = 92f;
-            grid.Columns["Collected"].FillWeight = 90f;
-            grid.Columns["Outstanding"].FillWeight = 90f;
+            UiTheme.SetGridCol(grid, "Period", 72f, 64);
+            UiTheme.SetGridCol(grid, "Type", 162f, 128);
+            UiTheme.SetGridCol(grid, "Count", 62f, 52);
+            UiTheme.SetGridCol(grid, "Cons", 108f, 78);
+            UiTheme.SetGridCol(grid, "Water", 92f, 78);
+            UiTheme.SetGridCol(grid, "Tax", 72f, 66);
+            UiTheme.SetGridCol(grid, "Env", 84f, 74);
+            UiTheme.SetGridCol(grid, "Billed", 92f, 78);
+            UiTheme.SetGridCol(grid, "Collected", 92f, 78);
+            UiTheme.SetGridCol(grid, "Outstanding", 92f, 78);
 
             for (int i = 2; i < grid.Columns.Count; i++)
             {

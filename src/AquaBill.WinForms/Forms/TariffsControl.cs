@@ -45,6 +45,7 @@ namespace AquaBill.WinForms.Forms
             btnSim.Click += OnSimulateClick;
             lblSimResult = new Label { AutoSize = true, Font = UiTheme.FontBold, ForeColor = UiTheme.Primary, Margin = new Padding(0, 10, 4, 2) };
             simFlow.Controls.AddRange(new Control[] { lSim, simTypeWrap, simNumWrap, btnSim, lblSimResult });
+            UiTheme.RegisterFlexToolbarControl(simCard, simFlow, simTypeWrap, 188, 300);
 
             ErpCard toolbar = new ErpCard { Dock = DockStyle.Top };
             Panel spacer2 = new Panel { Dock = DockStyle.Top, Height = 10, BackColor = UiTheme.Background };
@@ -110,12 +111,12 @@ namespace AquaBill.WinForms.Forms
                     grid.Columns.Add("Tiers", "Chi tiết bậc giá");
                     grid.Columns.Add("Fees", "VAT / BVMT");
                     grid.Columns.Add("Status", "Trạng thái");
-                    grid.Columns["Code"].FillWeight = 90f;
-                    grid.Columns["Name"].FillWeight = 148f;
-                    grid.Columns["Type"].FillWeight = 115f;
-                    grid.Columns["Tiers"].FillWeight = 225f;
-                    grid.Columns["Fees"].FillWeight = 82f;
-                    grid.Columns["Status"].FillWeight = 112f;
+                    UiTheme.SetGridCol(grid, "Code", 90f, 88);
+                    UiTheme.SetGridCol(grid, "Name", 158f, 138);
+                    UiTheme.SetGridCol(grid, "Type", 128f, 116);
+                    UiTheme.SetGridCol(grid, "Tiers", 285f, 185);
+                    UiTheme.SetGridCol(grid, "Fees", 84f, 78);
+                    UiTheme.SetGridCol(grid, "Status", 112f, 108);
 
                     foreach (WaterTariff t in allTariffs)
                     {

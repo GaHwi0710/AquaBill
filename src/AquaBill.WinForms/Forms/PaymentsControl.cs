@@ -66,6 +66,7 @@ namespace AquaBill.WinForms.Forms
             btnRefresh.Click += delegate { LoadData(); };
 
             flow.Controls.AddRange(new Control[] { searchWrap, methodWrap, btnAdd, btnPrintReceipt, btnPrintCash, btnRefresh });
+            UiTheme.RegisterFlexToolbarControl(toolbar, flow, searchWrap, 235, 440);
 
             grid = new DataGridView();
             UiTheme.StyleGrid(grid);
@@ -114,6 +115,13 @@ namespace AquaBill.WinForms.Forms
             grid.Columns.Add("Method", "Phương thức");
             grid.Columns.Add("Time", "Thời gian");
             grid.Columns.Add("Collector", "Người thu");
+            UiTheme.SetGridCol(grid, "Tx", 118f, 110);
+            UiTheme.SetGridCol(grid, "Inv", 118f, 110);
+            UiTheme.SetGridCol(grid, "Customer", 156f, 128);
+            UiTheme.SetGridCol(grid, "Amount", 98f, 88);
+            UiTheme.SetGridCol(grid, "Method", 104f, 92);
+            UiTheme.SetGridCol(grid, "Time", 112f, 104);
+            UiTheme.SetGridCol(grid, "Collector", 106f, 96);
             grid.Columns["Amount"].DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleRight;
 
             foreach (Payment p in filtered)

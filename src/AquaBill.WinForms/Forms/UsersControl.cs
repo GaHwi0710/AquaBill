@@ -53,6 +53,7 @@ namespace AquaBill.WinForms.Forms
             btnRefresh.Click += delegate { LoadData(); };
 
             flow.Controls.AddRange(new Control[] { searchWrap, btnAdd, btnToggle, btnReset, btnRefresh });
+            UiTheme.RegisterFlexToolbarControl(toolbar, flow, searchWrap, 225, 440);
 
             grid = new DataGridView();
             UiTheme.StyleGrid(grid);
@@ -97,12 +98,12 @@ namespace AquaBill.WinForms.Forms
             grid.Columns.Add("Role", "Vai trò");
             grid.Columns.Add("Status", "Trạng thái");
             grid.Columns.Add("LastLogin", "Đăng nhập gần nhất");
-            grid.Columns["Username"].FillWeight = 122f;
-            grid.Columns["FullName"].FillWeight = 132f;
-            grid.Columns["Email"].FillWeight = 168f;
-            grid.Columns["Role"].FillWeight = 126f;
-            grid.Columns["Status"].FillWeight = 106f;
-            grid.Columns["LastLogin"].FillWeight = 116f;
+            UiTheme.SetGridCol(grid, "Username", 104f, 94);
+            UiTheme.SetGridCol(grid, "FullName", 128f, 112);
+            UiTheme.SetGridCol(grid, "Email", 216f, 198);
+            UiTheme.SetGridCol(grid, "Role", 126f, 112);
+            UiTheme.SetGridCol(grid, "Status", 116f, 106);
+            UiTheme.SetGridCol(grid, "LastLogin", 118f, 108);
 
             foreach (UserInfo u in filtered)
             {

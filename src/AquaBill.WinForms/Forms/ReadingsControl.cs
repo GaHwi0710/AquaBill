@@ -69,6 +69,7 @@ namespace AquaBill.WinForms.Forms
             btnRefresh.Click += delegate { LoadData(); };
 
             flow.Controls.AddRange(new Control[] { searchWrap, filterWrap, btnAdd, btnDelete, btnImport, btnExport, btnPrintBook, btnRefresh });
+            UiTheme.RegisterFlexToolbarControl(toolbar, flow, searchWrap, 210, 440);
 
             grid = new DataGridView();
             UiTheme.StyleGrid(grid);
@@ -134,14 +135,14 @@ namespace AquaBill.WinForms.Forms
             grid.Columns.Add("Cons", "Tiêu thụ (m³)");
             grid.Columns.Add("Type", "Loại ghi");
             grid.Columns.Add("Invoiced", "Hóa đơn");
-            grid.Columns["Period"].FillWeight = 66f;
-            grid.Columns["Meter"].FillWeight = 76f;
-            grid.Columns["Customer"].FillWeight = 145f;
-            grid.Columns["Prev"].FillWeight = 72f;
-            grid.Columns["Curr"].FillWeight = 72f;
-            grid.Columns["Cons"].FillWeight = 98f;
-            grid.Columns["Type"].FillWeight = 132f;
-            grid.Columns["Invoiced"].FillWeight = 96f;
+            UiTheme.SetGridCol(grid, "Period", 68f, 64);
+            UiTheme.SetGridCol(grid, "Meter", 78f, 72);
+            UiTheme.SetGridCol(grid, "Customer", 150f, 128);
+            UiTheme.SetGridCol(grid, "Prev", 74f, 68);
+            UiTheme.SetGridCol(grid, "Curr", 74f, 68);
+            UiTheme.SetGridCol(grid, "Cons", 92f, 84);
+            UiTheme.SetGridCol(grid, "Type", 132f, 114);
+            UiTheme.SetGridCol(grid, "Invoiced", 98f, 92);
 
             grid.Columns["Prev"].DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleRight;
             grid.Columns["Curr"].DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleRight;

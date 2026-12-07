@@ -15,6 +15,10 @@ namespace AquaBill.WinForms.Forms
     public class DashboardControl : UserControl
     {
         private ComboBox cboPeriod;
+        private Panel topWrap;
+        private TableLayoutPanel kpiGrid;
+        private TableLayoutPanel chartsRow;
+        private TableLayoutPanel bottomRow;
         private KpiCard kpiCustomers;
         private KpiCard kpiMeters;
         private KpiCard kpiRevenue;
@@ -30,6 +34,7 @@ namespace AquaBill.WinForms.Forms
         private List<ActivityLog> currentActivities = new List<ActivityLog>();
         private readonly List<Panel> tabButtons = new List<Panel>();
         private int activeTabIdx = 0;
+        private int lastActivityMeasureWidth = -1;
         private bool isInitializing = true;
         private bool isLoadingData = false;
 
@@ -57,7 +62,7 @@ namespace AquaBill.WinForms.Forms
 
         private void BuildUi()
         {
-            Panel topWrap = new Panel
+            topWrap = new Panel
             {
                 Dock = DockStyle.Top,
                 BackColor = UiTheme.Background
@@ -66,7 +71,7 @@ namespace AquaBill.WinForms.Forms
             ScreenHeader header = new ScreenHeader(
                 "AquaBill  /  Tổng quan",
                 "Tổng quan hệ thống",
-                "Theo dõi hiệu suất thu tiền, sản lượng và công nợ trực tiếp từ SQL Server 2022.");
+                "Theo dõi thu tiền, sản lượng & công nợ trực tiếp từ SQL Server.");
             header.Dock = DockStyle.Fill;
             topWrap.Height = Math.Max(82, header.Height);
 
@@ -112,10 +117,10 @@ namespace AquaBill.WinForms.Forms
             topWrap.Controls.Add(header);
             topWrap.Controls.Add(rightActions);
 
-            TableLayoutPanel kpiGrid = new TableLayoutPanel
+            kpiGrid = new TableLayoutPanel
             {
                 Dock = DockStyle.Top,
-                Height = Math.Max(124, TextRenderer.MeasureText("Ag", UiTheme.FontTitle).Height * 2 + 64),
+                Height = Math.Max(120, TextRenderer.MeasureText("ĐÁgpy", UiTheme.FontTitle).Height * 2 + 64),
                 ColumnCount = 5,
                 RowCount = 1,
                 BackColor = UiTheme.Background,
@@ -138,31 +143,35 @@ namespace AquaBill.WinForms.Forms
             kpiGrid.Controls.Add(kpiDebt, 3, 0);
             kpiGrid.Controls.Add(kpiInvoices, 4, 0);
 
-            TableLayoutPanel chartsRow = new TableLayoutPanel
+            chartsRow = new TableLayoutPanel
             {
                 Dock = DockStyle.Top,
-                Height = 234,
+                Height = 224,
                 ColumnCount = 3,
                 RowCount = 1,
                 BackColor = UiTheme.Background,
                 Padding = new Padding(0, 4, 0, 8)
             };
-            chartsRow.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 36f));
             chartsRow.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 34f));
-            chartsRow.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 30f));
+            chartsRow.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 32f));
+            chartsRow.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 34f));
 
             chartRevenue = CreateBaseChart("Doanh thu theo kỳ (Phải thu / Đã thu)");
             chartConsumption = CreateBaseChart("Sản lượng nước tiêu thụ theo kỳ (m³)");
             chartCustomerGroup = CreateBaseChart("Cơ cấu khách hàng theo nhóm");
+            chartCustomerGroup.Legends[0].MaximumAutoSize = 46f;
+            chartCustomerGroup.Legends[0].LegendStyle = LegendStyle.Table;
+            chartCustomerGroup.Legends[0].TableStyle = LegendTableStyle.Wide;
+            chartCustomerGroup.Legends[0].Font = new Font("Segoe UI", 7.8f);
 
             chartsRow.Controls.Add(WrapChartCard(chartRevenue, new Padding(0, 0, 10, 0)), 0, 0);
             chartsRow.Controls.Add(WrapChartCard(chartConsumption, new Padding(0, 0, 10, 0)), 1, 0);
             chartsRow.Controls.Add(WrapChartCard(chartCustomerGroup, new Padding(0)), 2, 0);
 
-            TableLayoutPanel bottomRow = new TableLayoutPanel
+            bottomRow = new TableLayoutPanel
             {
                 Dock = DockStyle.Fill,
-                MinimumSize = new Size(800, 230),
+                MinimumSize = new Size(720, 210),
                 ColumnCount = 2,
                 RowCount = 1,
                 BackColor = UiTheme.Background
@@ -190,6 +199,8 @@ namespace AquaBill.WinForms.Forms
 
             recentInvoicesGrid = new DataGridView { Dock = DockStyle.Fill, Visible = true };
             UiTheme.StyleGrid(recentInvoicesGrid);
+            recentInvoicesGrid.DefaultCellStyle.Padding = new Padding(4, 5, 4, 5);
+            recentInvoicesGrid.ColumnHeadersDefaultCellStyle.Padding = new Padding(4, 5, 4, 5);
             overdueGrid = new DataGridView { Dock = DockStyle.Fill, Visible = false };
             UiTheme.StyleGrid(overdueGrid);
             recentPaymentsGrid = new DataGridView { Dock = DockStyle.Fill, Visible = false };
@@ -227,12 +238,19 @@ namespace AquaBill.WinForms.Forms
                 BackColor = UiTheme.Surface,
                 ForeColor = UiTheme.TextPrimary,
                 Font = new Font("Segoe UI", 8.8f),
-                DrawMode = DrawMode.OwnerDrawFixed,
-                ItemHeight = 44,
+                DrawMode = DrawMode.OwnerDrawVariable,
                 IntegralHeight = false,
                 SelectionMode = SelectionMode.None
             };
+            activityList.MeasureItem += OnMeasureActivityItem;
             activityList.DrawItem += OnDrawActivityItem;
+            activityList.SizeChanged += delegate
+            {
+                if (Math.Abs(activityList.ClientSize.Width - lastActivityMeasureWidth) >= 6 && currentActivities.Count > 0)
+                {
+                    ReflowActivityItems();
+                }
+            };
 
             rightActCard.Controls.Add(activityList);
             rightActCard.Controls.Add(actHead);
@@ -244,6 +262,65 @@ namespace AquaBill.WinForms.Forms
             Controls.Add(chartsRow);
             Controls.Add(kpiGrid);
             Controls.Add(topWrap);
+
+            this.SizeChanged += delegate { UpdateResponsiveHeights(); };
+            UpdateResponsiveHeights();
+        }
+
+        private void UpdateResponsiveHeights()
+        {
+            if (ClientSize.Height <= 0 || kpiGrid == null || chartsRow == null || topWrap == null) return;
+            int minKpiH = Math.Max(114, TextRenderer.MeasureText("ĐÁgpy", UiTheme.FontTitle).Height * 2 + 56);
+            int targetKpiH = ClientSize.Height >= 760 ? Math.Max(minKpiH, 126) : minKpiH;
+            if (kpiGrid.Height != targetKpiH) kpiGrid.Height = targetKpiH;
+
+            int availForChartsAndBottom = ClientSize.Height - topWrap.Height - targetKpiH - 8;
+            int minBottom = 220;
+            int desiredCharts = Math.Max(184, (int)(availForChartsAndBottom * 0.43));
+            if (availForChartsAndBottom - desiredCharts < minBottom)
+            {
+                desiredCharts = Math.Max(176, availForChartsAndBottom - minBottom);
+            }
+            desiredCharts = Math.Min(310, desiredCharts);
+            if (chartsRow.Height != desiredCharts) chartsRow.Height = desiredCharts;
+        }
+
+        private void ReflowActivityItems()
+        {
+            if (activityList == null) return;
+            lastActivityMeasureWidth = activityList.ClientSize.Width;
+            activityList.BeginUpdate();
+            activityList.Items.Clear();
+            foreach (ActivityLog log in currentActivities)
+            {
+                activityList.Items.Add(log.Action ?? string.Empty);
+            }
+            activityList.EndUpdate();
+        }
+
+        private void OnMeasureActivityItem(object sender, MeasureItemEventArgs e)
+        {
+            if (e.Index < 0 || e.Index >= currentActivities.Count)
+            {
+                e.ItemHeight = 56;
+                return;
+            }
+            ActivityLog log = currentActivities[e.Index];
+            int availW = Math.Max(120, activityList.ClientSize.Width - 28);
+            lastActivityMeasureWidth = activityList.ClientSize.Width;
+
+            using (Font fActor = new Font("Segoe UI", 8.6f, FontStyle.Bold))
+            using (Font fAction = new Font("Segoe UI", 8.4f, FontStyle.Regular))
+            {
+                int actorH = Math.Max(20, TextRenderer.MeasureText(e.Graphics, "ĐÁgpy", fActor, new Size(int.MaxValue, int.MaxValue),
+                    TextFormatFlags.SingleLine | TextFormatFlags.NoPrefix).Height + 2);
+                Size actSz = TextRenderer.MeasureText(e.Graphics, log.Action ?? string.Empty, fAction, new Size(availW, 400),
+                    TextFormatFlags.WordBreak | TextFormatFlags.NoPrefix);
+                int minOneLine = TextRenderer.MeasureText(e.Graphics, "ĐÁgpy", fAction, new Size(int.MaxValue, int.MaxValue),
+                    TextFormatFlags.SingleLine | TextFormatFlags.NoPrefix).Height + 2;
+                int actionH = Math.Max(minOneLine, actSz.Height + 4);
+                e.ItemHeight = Math.Max(56, 7 + actorH + 3 + actionH + 8);
+            }
         }
 
         private void AddTabHeader(FlowLayoutPanel flow, int idx, string title)
@@ -316,17 +393,21 @@ namespace AquaBill.WinForms.Forms
             using (Font fAction = new Font("Segoe UI", 8.4f, FontStyle.Regular))
             using (Font fTime = new Font("Segoe UI", 7.8f, FontStyle.Regular))
             {
-                Rectangle timeRect = new Rectangle(b.Right - 84, b.Top + 5, 80, 18);
+                int actorH = Math.Max(20, TextRenderer.MeasureText(g, "ĐÁgpy", fActor, new Size(int.MaxValue, int.MaxValue),
+                    TextFormatFlags.SingleLine | TextFormatFlags.NoPrefix).Height + 2);
+                Rectangle timeRect = new Rectangle(b.Right - 86, b.Top + 6, 82, actorH);
                 TextRenderer.DrawText(g, timeText, fTime, timeRect, UiTheme.TextSecondary,
                     TextFormatFlags.Right | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix);
 
-                Rectangle actorRect = new Rectangle(b.Left + 16, b.Top + 4, Math.Max(40, b.Width - 104), 19);
+                Rectangle actorRect = new Rectangle(b.Left + 16, b.Top + 6, Math.Max(40, b.Width - 106), actorH);
                 TextRenderer.DrawText(g, log.ActorName ?? "Hệ thống", fActor, actorRect, UiTheme.TextPrimary,
                     TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
 
-                Rectangle actRect = new Rectangle(b.Left + 16, b.Top + 22, Math.Max(40, b.Width - 22), 18);
+                int actTop = b.Top + 6 + actorH + 2;
+                int actH = Math.Max(20, b.Bottom - actTop - 5);
+                Rectangle actRect = new Rectangle(b.Left + 16, actTop, Math.Max(40, b.Width - 22), actH);
                 TextRenderer.DrawText(g, log.Action ?? string.Empty, fAction, actRect, UiTheme.TextSecondary,
-                    TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
+                    TextFormatFlags.Left | TextFormatFlags.Top | TextFormatFlags.WordBreak | TextFormatFlags.NoPrefix);
             }
 
             using (Pen sep = new Pen(Color.FromArgb(230, 240, 250), 1f))
@@ -493,11 +574,11 @@ namespace AquaBill.WinForms.Forms
             recentInvoicesGrid.Columns.Add("Period", "Kỳ");
             recentInvoicesGrid.Columns.Add("Total", "Tổng tiền (đ)");
             recentInvoicesGrid.Columns.Add("Status", "Trạng thái");
-            recentInvoicesGrid.Columns["Code"].FillWeight = 112f;
-            recentInvoicesGrid.Columns["Cust"].FillWeight = 128f;
-            recentInvoicesGrid.Columns["Period"].FillWeight = 62f;
-            recentInvoicesGrid.Columns["Total"].FillWeight = 110f;
-            recentInvoicesGrid.Columns["Status"].FillWeight = 122f;
+            UiTheme.SetGridCol(recentInvoicesGrid, "Code", 132f, 122);
+            UiTheme.SetGridCol(recentInvoicesGrid, "Cust", 142f, 118);
+            UiTheme.SetGridCol(recentInvoicesGrid, "Period", 68f, 64);
+            UiTheme.SetGridCol(recentInvoicesGrid, "Total", 100f, 84);
+            UiTheme.SetGridCol(recentInvoicesGrid, "Status", 116f, 102);
             recentInvoicesGrid.Columns["Total"].DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleRight;
             foreach (Invoice i in b.Invoices.Take(8))
             {
@@ -511,11 +592,11 @@ namespace AquaBill.WinForms.Forms
             overdueGrid.Columns.Add("Period", "Kỳ");
             overdueGrid.Columns.Add("Remain", "Còn nợ (đ)");
             overdueGrid.Columns.Add("Overdue", "Quá hạn (ngày)");
-            overdueGrid.Columns["Code"].FillWeight = 105f;
-            overdueGrid.Columns["Cust"].FillWeight = 145f;
-            overdueGrid.Columns["Period"].FillWeight = 65f;
-            overdueGrid.Columns["Remain"].FillWeight = 98f;
-            overdueGrid.Columns["Overdue"].FillWeight = 102f;
+            UiTheme.SetGridCol(overdueGrid, "Code", 112f, 108);
+            UiTheme.SetGridCol(overdueGrid, "Cust", 150f, 120);
+            UiTheme.SetGridCol(overdueGrid, "Period", 64f, 62);
+            UiTheme.SetGridCol(overdueGrid, "Remain", 96f, 84);
+            UiTheme.SetGridCol(overdueGrid, "Overdue", 98f, 86);
             overdueGrid.Columns["Remain"].DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleRight;
             overdueGrid.Columns["Overdue"].DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleRight;
             foreach (DebtRow d in b.Debts.Take(8))
@@ -530,11 +611,11 @@ namespace AquaBill.WinForms.Forms
             recentPaymentsGrid.Columns.Add("Cust", "Khách hàng");
             recentPaymentsGrid.Columns.Add("Amt", "Số tiền (đ)");
             recentPaymentsGrid.Columns.Add("Method", "Phương thức");
-            recentPaymentsGrid.Columns["Tx"].FillWeight = 105f;
-            recentPaymentsGrid.Columns["Inv"].FillWeight = 100f;
-            recentPaymentsGrid.Columns["Cust"].FillWeight = 145f;
-            recentPaymentsGrid.Columns["Amt"].FillWeight = 95f;
-            recentPaymentsGrid.Columns["Method"].FillWeight = 90f;
+            UiTheme.SetGridCol(recentPaymentsGrid, "Tx", 112f, 108);
+            UiTheme.SetGridCol(recentPaymentsGrid, "Inv", 108f, 104);
+            UiTheme.SetGridCol(recentPaymentsGrid, "Cust", 148f, 118);
+            UiTheme.SetGridCol(recentPaymentsGrid, "Amt", 96f, 84);
+            UiTheme.SetGridCol(recentPaymentsGrid, "Method", 94f, 86);
             recentPaymentsGrid.Columns["Amt"].DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleRight;
             foreach (Payment p in b.Payments.Take(8))
             {

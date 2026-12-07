@@ -159,6 +159,49 @@ namespace AquaBill.WinForms.Forms
             leftStack.Controls.AddRange(new Control[] { btnPrint, btnFullPreview, btnRefresh });
             leftCard.Controls.Add(leftStack);
 
+            mainSplit.SizeChanged += delegate
+            {
+                int leftColW = Math.Min(420, Math.Max(336, (int)(mainSplit.ClientSize.Width * 0.34)));
+                if ((int)mainSplit.ColumnStyles[0].Width != leftColW)
+                {
+                    mainSplit.ColumnStyles[0].Width = leftColW;
+                }
+            };
+
+            leftStack.SizeChanged += delegate
+            {
+                int scrollbarPad = leftStack.VerticalScroll.Visible ? SystemInformation.VerticalScrollBarWidth + 8 : 10;
+                int targetW = Math.Max(260, leftStack.ClientSize.Width - scrollbarPad);
+                foreach (Panel card in optionCards)
+                {
+                    if (card.Width != targetW)
+                    {
+                        card.Width = targetW;
+                        foreach (Control sub in card.Controls)
+                        {
+                            sub.Width = Math.Max(180, targetW - 20);
+                        }
+                    }
+                }
+                Panel[] pickers = new Panel[] { invoicePickSection, customerPickSection, paymentPickSection, debtPickSection };
+                foreach (Panel sec in pickers)
+                {
+                    if (sec != null && sec.Width != targetW)
+                    {
+                        sec.Width = targetW;
+                        foreach (Control sub in sec.Controls)
+                        {
+                            if (sub is ErpCard) sub.Width = targetW;
+                        }
+                    }
+                }
+                ErpButton[] btns = new ErpButton[] { btnPrint, btnFullPreview, btnRefresh };
+                foreach (ErpButton b in btns)
+                {
+                    if (b.Width != targetW) b.Width = targetW;
+                }
+            };
+
             // RIGHT PANE: Live Embedded PrintPreview
             ErpCard rightCard = new ErpCard
             {
@@ -282,6 +325,7 @@ namespace AquaBill.WinForms.Forms
             combo.SelectedIndexChanged += onChanged;
             ErpCard wrap = UiTheme.CreateComboWrapper(combo, width, new Padding(0));
             wrap.Location = new Point(0, 26);
+            wrap.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
             section.Controls.Add(lbl);
             section.Controls.Add(wrap);
             return section;

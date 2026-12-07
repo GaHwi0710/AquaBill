@@ -18,6 +18,7 @@ namespace AquaBill.WinForms.Forms
         private FlowLayoutPanel menuStack;
         private Panel contentPanel;
         private bool sidebarCollapsed = false;
+        private int sidebarBaseExpandedWidth = 284;
         private string currentKey = string.Empty;
         private readonly List<SidebarNavItem> navItems = new List<SidebarNavItem>();
         private readonly List<Label> groupHeaders = new List<Label>();
@@ -306,7 +307,7 @@ namespace AquaBill.WinForms.Forms
             sidebarPanel = new Panel
             {
                 Dock = DockStyle.Left,
-                Width = 258,
+                Width = 284,
                 BackColor = UiTheme.Secondary
             };
 
@@ -316,9 +317,10 @@ namespace AquaBill.WinForms.Forms
                 FlowDirection = FlowDirection.TopDown,
                 WrapContents = false,
                 AutoScroll = true,
-                Padding = new Padding(8, 10, 8, 14),
+                Padding = new Padding(8, 8, 8, 10),
                 BackColor = UiTheme.Secondary
             };
+            menuStack.SizeChanged += delegate { SyncSidebarItemWidths(); };
 
             if (AuthService.HasRole("admin", "manager"))
             {
@@ -366,6 +368,14 @@ namespace AquaBill.WinForms.Forms
 
             sidebarPanel.Controls.Add(menuStack);
 
+            int maxPref = 260;
+            foreach (SidebarNavItem item in navItems)
+            {
+                int pw = item.MeasurePreferredWidth();
+                if (pw > maxPref) maxPref = pw;
+            }
+            sidebarBaseExpandedWidth = Math.Max(284, maxPref + 24);
+
             contentPanel = new Panel
             {
                 Dock = DockStyle.Fill,
@@ -377,6 +387,9 @@ namespace AquaBill.WinForms.Forms
             Controls.Add(sidebarPanel);
             Controls.Add(topHeaderPanel);
             Controls.Add(menuStripMain);
+
+            this.SizeChanged += delegate { ApplySidebarWidth(); };
+            ApplySidebarWidth();
         }
 
         private void AddGroupHeader(string text)
@@ -386,9 +399,9 @@ namespace AquaBill.WinForms.Forms
                 Text = text,
                 Font = new Font("Segoe UI", 7.8f, FontStyle.Bold),
                 ForeColor = Color.FromArgb(147, 197, 253),
-                Margin = new Padding(12, 12, 0, 4),
-                Height = 18,
-                Width = 210
+                Margin = new Padding(12, 8, 0, 3),
+                Height = 16,
+                Width = 240
             };
             groupHeaders.Add(lbl);
             menuStack.Controls.Add(lbl);
@@ -401,7 +414,7 @@ namespace AquaBill.WinForms.Forms
                 NavKey = key,
                 LabelText = label,
                 Icon = icon,
-                Width = 238
+                Width = 260
             };
             navTooltip.SetToolTip(item, label);
             item.Click += delegate
@@ -419,21 +432,47 @@ namespace AquaBill.WinForms.Forms
             menuStack.Controls.Add(item);
         }
 
-        private void ToggleSidebar()
+        private void ApplySidebarWidth()
         {
-            sidebarCollapsed = !sidebarCollapsed;
-            sidebarPanel.Width = sidebarCollapsed ? 68 : 258;
+            if (sidebarPanel == null) return;
+            int targetW;
+            if (sidebarCollapsed)
+            {
+                targetW = 68;
+            }
+            else
+            {
+                int extra = Math.Max(0, (ClientSize.Width - 1180) / 14);
+                targetW = Math.Min(336, sidebarBaseExpandedWidth + extra);
+            }
+            if (sidebarPanel.Width != targetW)
+            {
+                sidebarPanel.Width = targetW;
+            }
+            SyncSidebarItemWidths();
+        }
 
+        private void SyncSidebarItemWidths()
+        {
+            if (menuStack == null) return;
+            int itemW = sidebarCollapsed ? 50 : Math.Max(200, menuStack.ClientSize.Width - 16);
             foreach (Label gh in groupHeaders)
             {
                 gh.Visible = !sidebarCollapsed;
+                if (gh.Width != itemW - 8) gh.Width = itemW - 8;
             }
             foreach (SidebarNavItem item in navItems)
             {
                 item.Collapsed = sidebarCollapsed;
-                item.Width = sidebarCollapsed ? 50 : 238;
+                if (item.Width != itemW) item.Width = itemW;
                 item.Invalidate();
             }
+        }
+
+        private void ToggleSidebar()
+        {
+            sidebarCollapsed = !sidebarCollapsed;
+            ApplySidebarWidth();
         }
 
         private void NavigateTo(string activeKey, Func<Control> factory)
