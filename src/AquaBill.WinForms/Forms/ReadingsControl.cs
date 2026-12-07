@@ -5,6 +5,7 @@ using System.Linq;
 using System.Windows.Forms;
 using AquaBill.WinForms.Components;
 using AquaBill.WinForms.Models;
+using AquaBill.WinForms.Reports;
 using AquaBill.WinForms.Services;
 
 namespace AquaBill.WinForms.Forms
@@ -61,10 +62,13 @@ namespace AquaBill.WinForms.Forms
             ErpButton btnExport = new ErpButton { Text = "Xuất Excel", Kind = ErpButtonKind.Secondary, Icon = ErpIcon.BarChart, Width = 112, Margin = new Padding(0, 2, 8, 2) };
             btnExport.Click += OnExportExcelClick;
 
+            ErpButton btnPrintBook = new ErpButton { Text = "In sổ chỉ số", Kind = ErpButtonKind.Secondary, Icon = ErpIcon.Printer, Width = 122, Margin = new Padding(0, 2, 8, 2) };
+            btnPrintBook.Click += OnPrintReadingBookClick;
+
             ErpButton btnRefresh = new ErpButton { Text = "Làm mới", Kind = ErpButtonKind.Secondary, Icon = ErpIcon.Refresh, Width = 102, Margin = new Padding(0, 2, 4, 2) };
             btnRefresh.Click += delegate { LoadData(); };
 
-            flow.Controls.AddRange(new Control[] { searchWrap, filterWrap, btnAdd, btnDelete, btnImport, btnExport, btnRefresh });
+            flow.Controls.AddRange(new Control[] { searchWrap, filterWrap, btnAdd, btnDelete, btnImport, btnExport, btnPrintBook, btnRefresh });
 
             grid = new DataGridView();
             UiTheme.StyleGrid(grid);
@@ -92,14 +96,31 @@ namespace AquaBill.WinForms.Forms
                 });
         }
 
-        private void BindGrid()
+        private List<MeterReading> GetFilteredReadings()
         {
             string q = (txtSearch.Text ?? string.Empty).Trim().ToLowerInvariant();
             int fIdx = cboInvoiceFilter.SelectedIndex;
-            List<MeterReading> filtered = allReadings.Where(r =>
+            return allReadings.Where(r =>
                 (string.IsNullOrEmpty(q) || r.MeterCode.ToLowerInvariant().Contains(q) || r.CustomerName.ToLowerInvariant().Contains(q)) &&
                 (fIdx <= 0 || (fIdx == 1 && !r.Invoiced) || (fIdx == 2 && r.Invoiced))
             ).ToList();
+        }
+
+        private void OnPrintReadingBookClick(object sender, EventArgs e)
+        {
+            try
+            {
+                CrystalReportService.PreviewReadingBook(GetFilteredReadings());
+            }
+            catch (Exception ex)
+            {
+                UiTheme.ShowMessage("Lỗi in sổ ghi chỉ số: " + ex.Message, "AquaBill", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
+        }
+
+        private void BindGrid()
+        {
+            List<MeterReading> filtered = GetFilteredReadings();
 
             grid.Rows.Clear();
             grid.Columns.Clear();

@@ -53,6 +53,9 @@ namespace AquaBill.WinForms.Forms
             btnCollect.Enabled = AuthService.HasRole("admin", "accountant");
             btnCollect.Click += OnCollectClick;
 
+            ErpButton btnDebtNotice = new ErpButton { Text = "In giấy báo nợ", Kind = ErpButtonKind.Secondary, Icon = ErpIcon.Printer, Width = 148, Margin = new Padding(0, 2, 8, 2) };
+            btnDebtNotice.Click += OnPrintDebtNoticeClick;
+
             ErpButton btnPrint = new ErpButton { Text = "In BC công nợ", Kind = ErpButtonKind.Secondary, Icon = ErpIcon.Printer, Width = 136, Margin = new Padding(0, 2, 8, 2) };
             btnPrint.Click += delegate
             {
@@ -69,7 +72,7 @@ namespace AquaBill.WinForms.Forms
             ErpButton btnRefresh = new ErpButton { Text = "Làm mới", Kind = ErpButtonKind.Secondary, Icon = ErpIcon.Refresh, Width = 100, Margin = new Padding(0, 2, 4, 2) };
             btnRefresh.Click += delegate { LoadData(); };
 
-            flow.Controls.AddRange(new Control[] { searchWrap, btnCollect, btnPrint, btnExcel, btnCsv, btnRefresh });
+            flow.Controls.AddRange(new Control[] { searchWrap, btnCollect, btnDebtNotice, btnPrint, btnExcel, btnCsv, btnRefresh });
 
             grid = new DataGridView();
             UiTheme.StyleGrid(grid);
@@ -123,7 +126,8 @@ namespace AquaBill.WinForms.Forms
                     new ExcelColumnDef("Còn nợ (đ)", ExcelCellFormat.Currency, ExcelAlign.Right, true, x => ((DebtRow)x).RemainingAmount),
                     new ExcelColumnDef("Hạn TT", ExcelCellFormat.Date, ExcelAlign.Center, false, x => ((DebtRow)x).DueDate.HasValue ? (object)((DebtRow)x).DueDate.Value : null),
                     new ExcelColumnDef("Trạng thái", ExcelCellFormat.Text, ExcelAlign.Center, false, x => ((DebtRow)x).Status),
-                    new ExcelColumnDef("Quá hạn (ngày)", ExcelCellFormat.Integer, ExcelAlign.Right, false, x => ((DebtRow)x).OverdueDays)
+                    new ExcelColumnDef("Quá hạn (ngày)", ExcelCellFormat.Integer, ExcelAlign.Right, false, x => ((DebtRow)x).OverdueDays),
+                    new ExcelColumnDef("Nhóm tuổi nợ", ExcelCellFormat.Text, ExcelAlign.Center, false, x => UiTheme.GetDebtAgingBucket(((DebtRow)x).OverdueDays))
                 };
 
                 UiTheme.RunAsync(
@@ -196,16 +200,18 @@ namespace AquaBill.WinForms.Forms
             grid.Columns.Add("Due", "Hạn TT");
             grid.Columns.Add("Status", "Trạng thái");
             grid.Columns.Add("Overdue", "Quá hạn (ngày)");
+            grid.Columns.Add("Aging", "Nhóm tuổi nợ");
 
-            grid.Columns["Code"].FillWeight = 100f;
-            grid.Columns["Cust"].FillWeight = 145f;
-            grid.Columns["Period"].FillWeight = 62f;
-            grid.Columns["Total"].FillWeight = 90f;
-            grid.Columns["Paid"].FillWeight = 85f;
-            grid.Columns["Remain"].FillWeight = 90f;
-            grid.Columns["Due"].FillWeight = 82f;
+            grid.Columns["Code"].FillWeight = 96f;
+            grid.Columns["Cust"].FillWeight = 135f;
+            grid.Columns["Period"].FillWeight = 60f;
+            grid.Columns["Total"].FillWeight = 86f;
+            grid.Columns["Paid"].FillWeight = 82f;
+            grid.Columns["Remain"].FillWeight = 86f;
+            grid.Columns["Due"].FillWeight = 80f;
             grid.Columns["Status"].FillWeight = 72f;
-            grid.Columns["Overdue"].FillWeight = 82f;
+            grid.Columns["Overdue"].FillWeight = 74f;
+            grid.Columns["Aging"].FillWeight = 90f;
 
             grid.Columns["Total"].DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleRight;
             grid.Columns["Paid"].DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleRight;
@@ -220,7 +226,28 @@ namespace AquaBill.WinForms.Forms
                     string.Format("{0:N0}", r.RemainingAmount),
                     r.DueDate.HasValue ? r.DueDate.Value.ToString("dd/MM/yyyy") : "",
                     UiTheme.TranslateInvoiceStatus(r.Status),
-                    r.OverdueDays);
+                    r.OverdueDays,
+                    UiTheme.GetDebtAgingBucket(r.OverdueDays));
+            }
+        }
+
+        private void OnPrintDebtNoticeClick(object sender, EventArgs e)
+        {
+            if (grid.SelectedRows.Count == 0)
+            {
+                UiTheme.ShowMessage("Vui lòng chọn một hóa đơn còn nợ để in giấy báo nợ.", "AquaBill");
+                return;
+            }
+            int invId = Convert.ToInt32(grid.SelectedRows[0].Cells["Id"].Value);
+            DebtRow target = rows.FirstOrDefault(r => r.InvoiceId == invId);
+            if (target == null) return;
+            try
+            {
+                CrystalReportService.PreviewDebtNotice(target);
+            }
+            catch (Exception ex)
+            {
+                UiTheme.ShowMessage("Lỗi mở giấy báo nợ: " + ex.Message, "AquaBill", MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
         }
 

@@ -250,6 +250,80 @@ namespace AquaBill.WinForms.Forms
             return code ?? string.Empty;
         }
 
+        public static string GetDebtAgingBucket(int overdueDays)
+        {
+            if (overdueDays <= 0) return "Chưa đến hạn";
+            if (overdueDays <= 30) return "1–30 ngày";
+            if (overdueDays <= 60) return "31–60 ngày";
+            if (overdueDays <= 90) return "61–90 ngày";
+            return "Trên 90 ngày";
+        }
+
+        public static string FormatMoneyInWords(decimal amount)
+        {
+            long val = (long)Math.Round(Math.Max(0m, amount), 0, MidpointRounding.AwayFromZero);
+            if (val == 0) return "Không đồng.";
+
+            string[] digits = { "không", "một", "hai", "ba", "bốn", "năm", "sáu", "bảy", "tám", "chín" };
+            string[] units = { "", " nghìn", " triệu", " tỷ", " nghìn tỷ" };
+
+            List<int> groups = new List<int>();
+            long temp = val;
+            while (temp > 0)
+            {
+                groups.Add((int)(temp % 1000));
+                temp /= 1000;
+            }
+
+            List<string> parts = new List<string>();
+            for (int i = groups.Count - 1; i >= 0; i--)
+            {
+                int g = groups[i];
+                if (g == 0) continue;
+
+                bool needZeroHundred = (i < groups.Count - 1) && (g < 100);
+                int h = g / 100;
+                int t = (g % 100) / 10;
+                int u = g % 10;
+
+                List<string> gp = new List<string>();
+                if (h > 0 || needZeroHundred)
+                {
+                    gp.Add(digits[h] + " trăm");
+                }
+
+                if (t > 1)
+                {
+                    gp.Add(digits[t] + " mươi");
+                    if (u == 1) gp.Add("mốt");
+                    else if (u == 4) gp.Add("tư");
+                    else if (u == 5) gp.Add("lăm");
+                    else if (u > 0) gp.Add(digits[u]);
+                }
+                else if (t == 1)
+                {
+                    gp.Add("mười");
+                    if (u == 5) gp.Add("lăm");
+                    else if (u > 0) gp.Add(digits[u]);
+                }
+                else if (u > 0)
+                {
+                    if (h > 0 || needZeroHundred) gp.Add("lẻ");
+                    gp.Add(digits[u]);
+                }
+
+                string unitSuffix = i < units.Length ? units[i] : string.Empty;
+                parts.Add(string.Join(" ", gp.ToArray()) + unitSuffix);
+            }
+
+            string text = string.Join(" ", parts.ToArray()).Trim();
+            if (text.Length > 0)
+            {
+                text = char.ToUpper(text[0]) + text.Substring(1);
+            }
+            return text + " đồng.";
+        }
+
         public static void StyleModalDialog(Form dlg)
         {
             dlg.AutoScaleMode = AutoScaleMode.None;

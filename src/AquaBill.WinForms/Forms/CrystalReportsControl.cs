@@ -13,21 +13,35 @@ namespace AquaBill.WinForms.Forms
     public class CrystalReportsControl : UserControl
     {
         private int selectedReportIndex = 0;
+        private bool isBindingData = false;
         private readonly List<Panel> optionCards = new List<Panel>();
+        private FlowLayoutPanel leftStack;
+
         private Panel invoicePickSection;
         private ComboBox cboInvoice;
+        private Panel customerPickSection;
+        private ComboBox cboCustomer;
+        private Panel paymentPickSection;
+        private ComboBox cboPayment;
+        private Panel debtPickSection;
+        private ComboBox cboDebt;
+
         private ComboBox cboZoom;
         private Label lblPreviewTitle;
         private PrintPreviewControl previewControl;
         private PrintDocument currentDoc;
+
         private List<Invoice> invoices = new List<Invoice>();
+        private List<Customer> customers = new List<Customer>();
+        private List<Payment> payments = new List<Payment>();
+        private List<DebtRow> debts = new List<DebtRow>();
 
         public CrystalReportsControl()
         {
             BackColor = UiTheme.Background;
             DoubleBuffered = true;
             BuildUi();
-            LoadInvoices();
+            LoadAllReportData();
         }
 
         private void BuildUi()
@@ -35,7 +49,7 @@ namespace AquaBill.WinForms.Forms
             ScreenHeader header = new ScreenHeader(
                 "AquaBill  /  Báo cáo  /  Trung tâm Báo cáo & In ấn",
                 "Trung tâm Báo cáo & In ấn Chứng từ",
-                "Chọn mẫu hóa đơn hoặc báo cáo ở cột trái để xem trước bản in trực tiếp và xuất in chuyên nghiệp.");
+                "Chọn mẫu hóa đơn, chứng từ hoặc báo cáo ở cột trái để xem trước bản in trực tiếp và xuất in.");
 
             TableLayoutPanel mainSplit = new TableLayoutPanel
             {
@@ -54,10 +68,10 @@ namespace AquaBill.WinForms.Forms
             {
                 Dock = DockStyle.Fill,
                 Margin = new Padding(0, 0, 12, 0),
-                Padding = new Padding(16)
+                Padding = new Padding(14)
             };
 
-            FlowLayoutPanel leftStack = new FlowLayoutPanel
+            leftStack = new FlowLayoutPanel
             {
                 Dock = DockStyle.Fill,
                 FlowDirection = FlowDirection.TopDown,
@@ -78,46 +92,40 @@ namespace AquaBill.WinForms.Forms
             };
             leftStack.Controls.Add(lblLeftHdr);
 
-            AddOptionCard(leftStack, 0, "1. Hóa đơn Tiền nước sạch", "In chi tiết bậc thang tiêu thụ, VAT và phí BVMT theo từng hóa đơn.");
-            AddOptionCard(leftStack, 1, "2. Báo cáo Doanh thu & Sản lượng", "Tổng hợp doanh thu phải thu, đã thu, còn nợ theo kỳ và nhóm KH.");
-            AddOptionCard(leftStack, 2, "3. Báo cáo Công nợ quá hạn", "Danh sách hóa đơn dư nợ, số tiền đã trả và số ngày quá hạn.");
+            const int cardWidth = 304;
+            AddOptionCard(leftStack, cardWidth, 0, "1. Hóa đơn Tiền nước sạch", "In chi tiết bậc thang tiêu thụ, VAT và phí BVMT theo từng hóa đơn.");
+            AddOptionCard(leftStack, cardWidth, 1, "2. Báo cáo Doanh thu & Sản lượng", "Tổng hợp doanh thu phải thu, đã thu, còn nợ theo kỳ và nhóm KH.");
+            AddOptionCard(leftStack, cardWidth, 2, "3. Báo cáo Công nợ theo tuổi nợ", "Danh sách hóa đơn dư nợ, số ngày quá hạn và phân nhóm tuổi nợ.");
+            AddOptionCard(leftStack, cardWidth, 3, "4. Bảng kê Hóa đơn Bán ra (GTGT 5%)", "Liệt kê hóa đơn phát hành, doanh số chưa thuế, VAT 5% và phí BVMT.");
+            AddOptionCard(leftStack, cardWidth, 4, "5. Sổ ghi chỉ số Đồng hồ nước", "Danh sách ghi chỉ số kỳ trước, kỳ này, sản lượng tiêu thụ theo kỳ.");
+            AddOptionCard(leftStack, cardWidth, 5, "6. Phiếu đăng ký sử dụng nước sạch", "In phiếu tiếp nhận thông tin đăng ký và gắn đồng hồ cho khách hàng.");
+            AddOptionCard(leftStack, cardWidth, 6, "7. Hợp đồng dịch vụ cấp nước", "In hợp đồng cung cấp nước sạch giữa đơn vị cấp nước và khách hàng.");
+            AddOptionCard(leftStack, cardWidth, 7, "8. Biên lai Thu tiền (Mẫu số 06-TT)", "In biên lai thu tiền nước sạch theo từng giao dịch thanh toán.");
+            AddOptionCard(leftStack, cardWidth, 8, "9. Giấy báo nợ tiền nước quá hạn", "In thông báo nhắc nợ, số tiền còn nợ và nhóm tuổi nợ gửi khách hàng.");
 
-            // Invoice selector section (visible only when report 0 selected)
-            invoicePickSection = new Panel
-            {
-                Width = 332,
-                Height = 76,
-                BackColor = UiTheme.Surface,
-                Margin = new Padding(0, 6, 0, 8)
-            };
-            Label lblPickInv = new Label
-            {
-                Text = "Chọn hóa đơn cần xem / in:",
-                Font = UiTheme.FontBold,
-                ForeColor = UiTheme.TextPrimary,
-                AutoSize = true,
-                Location = new Point(0, 2),
-                UseMnemonic = false
-            };
-            cboInvoice = new ComboBox();
-            cboInvoice.SelectedIndexChanged += delegate
-            {
-                if (selectedReportIndex == 0) RefreshLivePreview();
-            };
-            ErpCard invComboWrap = UiTheme.CreateComboWrapper(cboInvoice, 330, new Padding(0));
-            invComboWrap.Location = new Point(0, 28);
-            invoicePickSection.Controls.Add(lblPickInv);
-            invoicePickSection.Controls.Add(invComboWrap);
+            invoicePickSection = CreatePickerSection("Chọn hóa đơn cần xem / in:", cardWidth, out cboInvoice,
+                delegate { if (!isBindingData && selectedReportIndex == 0) RefreshLivePreview(); });
             leftStack.Controls.Add(invoicePickSection);
 
-            // Action Buttons
+            customerPickSection = CreatePickerSection("Chọn khách hàng cần in phiếu / HĐ:", cardWidth, out cboCustomer,
+                delegate { if (!isBindingData && (selectedReportIndex == 5 || selectedReportIndex == 6)) RefreshLivePreview(); });
+            leftStack.Controls.Add(customerPickSection);
+
+            paymentPickSection = CreatePickerSection("Chọn giao dịch thanh toán (06-TT):", cardWidth, out cboPayment,
+                delegate { if (!isBindingData && selectedReportIndex == 7) RefreshLivePreview(); });
+            leftStack.Controls.Add(paymentPickSection);
+
+            debtPickSection = CreatePickerSection("Chọn hóa đơn còn nợ (Giấy báo nợ):", cardWidth, out cboDebt,
+                delegate { if (!isBindingData && selectedReportIndex == 8) RefreshLivePreview(); });
+            leftStack.Controls.Add(debtPickSection);
+
             ErpButton btnPrint = new ErpButton
             {
                 Text = "In ra máy in",
                 Kind = ErpButtonKind.Primary,
                 Icon = ErpIcon.Printer,
                 AutoFitWidth = false,
-                Width = 330,
+                Width = cardWidth,
                 Height = 38,
                 Margin = new Padding(0, 6, 0, 8)
             };
@@ -129,7 +137,7 @@ namespace AquaBill.WinForms.Forms
                 Kind = ErpButtonKind.Secondary,
                 Icon = ErpIcon.Invoice,
                 AutoFitWidth = false,
-                Width = 330,
+                Width = cardWidth,
                 Height = 36,
                 Margin = new Padding(0, 0, 0, 8)
             };
@@ -141,11 +149,11 @@ namespace AquaBill.WinForms.Forms
                 Kind = ErpButtonKind.Secondary,
                 Icon = ErpIcon.Refresh,
                 AutoFitWidth = false,
-                Width = 330,
+                Width = cardWidth,
                 Height = 36,
-                Margin = new Padding(0)
+                Margin = new Padding(0, 0, 0, 8)
             };
-            btnRefresh.Click += delegate { LoadInvoices(); };
+            btnRefresh.Click += delegate { LoadAllReportData(); };
 
             leftStack.Controls.AddRange(new Control[] { btnPrint, btnFullPreview, btnRefresh });
             leftCard.Controls.Add(leftStack);
@@ -226,6 +234,13 @@ namespace AquaBill.WinForms.Forms
                 UseAntiAlias = true,
                 AutoZoom = true
             };
+            previewControl.HandleCreated += delegate
+            {
+                if (previewControl.Document != null)
+                {
+                    previewControl.InvalidatePreview();
+                }
+            };
             previewSurface.Controls.Add(previewControl);
 
             rightCard.Controls.Add(previewSurface);
@@ -240,12 +255,40 @@ namespace AquaBill.WinForms.Forms
             UpdateOptionCardStyles();
         }
 
-        private void AddOptionCard(FlowLayoutPanel stack, int index, string title, string desc)
+        private static Panel CreatePickerSection(string labelText, int width, out ComboBox combo, EventHandler onChanged)
+        {
+            Panel section = new Panel
+            {
+                Width = width,
+                Height = 72,
+                BackColor = UiTheme.Surface,
+                Margin = new Padding(0, 6, 0, 6),
+                Visible = false
+            };
+            Label lbl = new Label
+            {
+                Text = labelText,
+                Font = UiTheme.FontBold,
+                ForeColor = UiTheme.TextPrimary,
+                AutoSize = true,
+                Location = new Point(0, 2),
+                UseMnemonic = false
+            };
+            combo = new ComboBox();
+            combo.SelectedIndexChanged += onChanged;
+            ErpCard wrap = UiTheme.CreateComboWrapper(combo, width, new Padding(0));
+            wrap.Location = new Point(0, 26);
+            section.Controls.Add(lbl);
+            section.Controls.Add(wrap);
+            return section;
+        }
+
+        private void AddOptionCard(FlowLayoutPanel stack, int width, int index, string title, string desc)
         {
             Panel p = new Panel
             {
-                Width = 330,
-                Height = 76,
+                Width = width,
+                Height = 72,
                 Margin = new Padding(0, 0, 0, 8),
                 Cursor = Cursors.Hand,
                 BackColor = UiTheme.Background
@@ -278,18 +321,18 @@ namespace AquaBill.WinForms.Forms
                 Text = title,
                 Font = UiTheme.FontBold,
                 ForeColor = UiTheme.TextPrimary,
-                Location = new Point(14, 10),
-                Size = new Size(306, 22),
+                Location = new Point(12, 8),
+                Size = new Size(width - 20, 22),
                 UseMnemonic = false,
                 Cursor = Cursors.Hand
             };
             Label lDesc = new Label
             {
                 Text = desc,
-                Font = new Font("Segoe UI", 8.5f),
+                Font = new Font("Segoe UI", 8.3f),
                 ForeColor = UiTheme.TextSecondary,
-                Location = new Point(14, 34),
-                Size = new Size(306, 36),
+                Location = new Point(12, 32),
+                Size = new Size(width - 20, 34),
                 UseMnemonic = false,
                 Cursor = Cursors.Hand
             };
@@ -316,48 +359,118 @@ namespace AquaBill.WinForms.Forms
             {
                 p.Invalidate();
             }
-            if (invoicePickSection != null)
-            {
-                invoicePickSection.Visible = (selectedReportIndex == 0);
-            }
+            if (invoicePickSection != null) invoicePickSection.Visible = (selectedReportIndex == 0);
+            if (customerPickSection != null) customerPickSection.Visible = (selectedReportIndex == 5 || selectedReportIndex == 6);
+            if (paymentPickSection != null) paymentPickSection.Visible = (selectedReportIndex == 7);
+            if (debtPickSection != null) debtPickSection.Visible = (selectedReportIndex == 8);
+
             if (lblPreviewTitle != null)
             {
                 if (selectedReportIndex == 0) lblPreviewTitle.Text = "Xem trước trực tiếp: Hóa đơn Tiền nước sạch";
                 else if (selectedReportIndex == 1) lblPreviewTitle.Text = "Xem trước trực tiếp: Báo cáo Doanh thu & Sản lượng";
-                else lblPreviewTitle.Text = "Xem trước trực tiếp: Báo cáo Công nợ quá hạn";
+                else if (selectedReportIndex == 2) lblPreviewTitle.Text = "Xem trước trực tiếp: Báo cáo Công nợ theo tuổi nợ";
+                else if (selectedReportIndex == 3) lblPreviewTitle.Text = "Xem trước trực tiếp: Bảng kê Hóa đơn Bán ra (GTGT 5%)";
+                else if (selectedReportIndex == 4) lblPreviewTitle.Text = "Xem trước trực tiếp: Sổ ghi chỉ số Đồng hồ nước";
+                else if (selectedReportIndex == 5) lblPreviewTitle.Text = "Xem trước trực tiếp: Phiếu đăng ký sử dụng nước sạch";
+                else if (selectedReportIndex == 6) lblPreviewTitle.Text = "Xem trước trực tiếp: Hợp đồng dịch vụ cấp nước";
+                else if (selectedReportIndex == 7) lblPreviewTitle.Text = "Xem trước trực tiếp: Biên lai Thu tiền (Mẫu số 06-TT)";
+                else lblPreviewTitle.Text = "Xem trước trực tiếp: Giấy báo nợ tiền nước quá hạn";
             }
         }
 
-        private class InvoiceOption
+        private class ReportOption<T>
         {
-            public int Id { get; set; }
+            public T Item { get; set; }
             public string Label { get; set; }
             public override string ToString() { return Label; }
         }
 
-        private void LoadInvoices()
+        private class ReportDataBundle
+        {
+            public List<Invoice> Invoices { get; set; }
+            public List<Customer> Customers { get; set; }
+            public List<Payment> Payments { get; set; }
+            public List<DebtRow> Debts { get; set; }
+        }
+
+        private void LoadAllReportData()
         {
             UiTheme.RunAsync(
                 this,
-                delegate { return AppRepositories.GetInvoices(); },
-                delegate(List<Invoice> data)
+                delegate
                 {
-                    invoices = data;
-                    cboInvoice.Items.Clear();
-                    foreach (Invoice inv in invoices)
+                    return new ReportDataBundle
                     {
-                        cboInvoice.Items.Add(new InvoiceOption
+                        Invoices = AppRepositories.GetInvoices(),
+                        Customers = AppRepositories.GetCustomers(),
+                        Payments = AppRepositories.GetPayments(),
+                        Debts = AppRepositories.GetDebtRows()
+                    };
+                },
+                delegate(ReportDataBundle data)
+                {
+                    isBindingData = true;
+                    try
+                    {
+                        invoices = data.Invoices ?? new List<Invoice>();
+                        customers = data.Customers ?? new List<Customer>();
+                        payments = data.Payments ?? new List<Payment>();
+                        debts = data.Debts ?? new List<DebtRow>();
+
+                        cboInvoice.Items.Clear();
+                        foreach (Invoice inv in invoices)
                         {
-                            Id = inv.Id,
-                            Label = string.Format("{0} – {1} ({2} | {3:N0}đ)",
-                                inv.InvoiceCode, inv.CustomerName, inv.Period, inv.TotalAmount)
-                        });
+                            cboInvoice.Items.Add(new ReportOption<Invoice>
+                            {
+                                Item = inv,
+                                Label = string.Format("{0} – {1} ({2} | {3:N0}đ)",
+                                    inv.InvoiceCode, inv.CustomerName, inv.Period, inv.TotalAmount)
+                            });
+                        }
+                        if (cboInvoice.Items.Count > 0) cboInvoice.SelectedIndex = 0;
+
+                        cboCustomer.Items.Clear();
+                        foreach (Customer cust in customers)
+                        {
+                            cboCustomer.Items.Add(new ReportOption<Customer>
+                            {
+                                Item = cust,
+                                Label = string.Format("{0} – {1} ({2})",
+                                    cust.CustomerCode, cust.FullName, cust.CustomerTypeName)
+                            });
+                        }
+                        if (cboCustomer.Items.Count > 0) cboCustomer.SelectedIndex = 0;
+
+                        cboPayment.Items.Clear();
+                        foreach (Payment p in payments)
+                        {
+                            cboPayment.Items.Add(new ReportOption<Payment>
+                            {
+                                Item = p,
+                                Label = string.Format("{0} – {1} ({2:N0}đ)",
+                                    p.TransactionCode, p.CustomerName, p.Amount)
+                            });
+                        }
+                        if (cboPayment.Items.Count > 0) cboPayment.SelectedIndex = 0;
+
+                        cboDebt.Items.Clear();
+                        foreach (DebtRow d in debts)
+                        {
+                            cboDebt.Items.Add(new ReportOption<DebtRow>
+                            {
+                                Item = d,
+                                Label = string.Format("{0} – {1} (Nợ {2:N0}đ)",
+                                    d.InvoiceCode, d.CustomerName, d.RemainingAmount)
+                            });
+                        }
+                        if (cboDebt.Items.Count > 0) cboDebt.SelectedIndex = 0;
                     }
-                    if (cboInvoice.Items.Count > 0)
+                    finally
                     {
-                        cboInvoice.SelectedIndex = 0;
+                        isBindingData = false;
                     }
                     RefreshLivePreview();
+                    if (leftStack != null) leftStack.AutoScrollPosition = new Point(0, 0);
                 },
                 delegate(Exception ex)
                 {
@@ -369,15 +482,45 @@ namespace AquaBill.WinForms.Forms
         {
             if (selectedReportIndex == 0)
             {
-                InvoiceOption opt = cboInvoice.SelectedItem as InvoiceOption;
-                if (opt == null) return null;
-                return CrystalReportService.CreateInvoicePrintDocument(opt.Id);
+                ReportOption<Invoice> opt = cboInvoice.SelectedItem as ReportOption<Invoice>;
+                if (opt == null || opt.Item == null) return null;
+                return CrystalReportService.CreateInvoicePrintDocument(opt.Item.Id);
             }
             if (selectedReportIndex == 1)
             {
                 return CrystalReportService.CreateRevenuePrintDocument();
             }
-            return CrystalReportService.CreateDebtPrintDocument();
+            if (selectedReportIndex == 2)
+            {
+                return CrystalReportService.CreateDebtPrintDocument();
+            }
+            if (selectedReportIndex == 3)
+            {
+                return CrystalReportService.CreateVatSalesLedgerDocument();
+            }
+            if (selectedReportIndex == 4)
+            {
+                return CrystalReportService.CreateReadingBookDocument(AppRepositories.GetReadings());
+            }
+            if (selectedReportIndex == 5 || selectedReportIndex == 6)
+            {
+                ReportOption<Customer> cOpt = cboCustomer.SelectedItem as ReportOption<Customer>;
+                if (cOpt == null || cOpt.Item == null) return null;
+                return selectedReportIndex == 5
+                    ? CrystalReportService.CreateRegistrationFormDocument(cOpt.Item)
+                    : CrystalReportService.CreateWaterContractDocument(cOpt.Item);
+            }
+            if (selectedReportIndex == 7)
+            {
+                ReportOption<Payment> pOpt = cboPayment.SelectedItem as ReportOption<Payment>;
+                if (pOpt == null || pOpt.Item == null) return null;
+                Invoice inv = AppRepositories.GetInvoiceById(pOpt.Item.InvoiceId);
+                return CrystalReportService.CreatePaymentReceiptDocument(pOpt.Item, inv);
+            }
+            ReportOption<DebtRow> dOpt = cboDebt.SelectedItem as ReportOption<DebtRow>;
+            if (dOpt == null || dOpt.Item == null) return null;
+            Invoice debtInv = AppRepositories.GetInvoiceById(dOpt.Item.InvoiceId);
+            return CrystalReportService.CreateDebtNoticeDocument(dOpt.Item, debtInv);
         }
 
         private void RefreshLivePreview()
@@ -385,14 +528,18 @@ namespace AquaBill.WinForms.Forms
             try
             {
                 PrintDocument nextDoc = BuildActiveDocument();
-                if (currentDoc != null)
-                {
-                    currentDoc.Dispose();
-                    currentDoc = null;
-                }
+                PrintDocument oldDoc = currentDoc;
                 currentDoc = nextDoc;
                 previewControl.Document = currentDoc;
                 ApplyZoom();
+                if (previewControl.IsHandleCreated && currentDoc != null)
+                {
+                    previewControl.InvalidatePreview();
+                }
+                if (oldDoc != null)
+                {
+                    oldDoc.Dispose();
+                }
             }
             catch (Exception ex)
             {
@@ -451,21 +598,60 @@ namespace AquaBill.WinForms.Forms
             {
                 if (selectedReportIndex == 0)
                 {
-                    InvoiceOption opt = cboInvoice.SelectedItem as InvoiceOption;
-                    if (opt == null)
+                    ReportOption<Invoice> opt = cboInvoice.SelectedItem as ReportOption<Invoice>;
+                    if (opt == null || opt.Item == null)
                     {
                         UiTheme.ShowMessage("Vui lòng chọn một hóa đơn để xem trước.", "AquaBill", MessageBoxButtons.OK, MessageBoxIcon.Information);
                         return;
                     }
-                    CrystalReportService.PreviewInvoice(opt.Id);
+                    CrystalReportService.PreviewInvoice(opt.Item.Id);
                 }
                 else if (selectedReportIndex == 1)
                 {
                     CrystalReportService.PreviewRevenueReport();
                 }
-                else
+                else if (selectedReportIndex == 2)
                 {
                     CrystalReportService.PreviewDebtReport();
+                }
+                else if (selectedReportIndex == 3)
+                {
+                    CrystalReportService.PreviewVatSalesLedger();
+                }
+                else if (selectedReportIndex == 4)
+                {
+                    CrystalReportService.PreviewReadingBook(AppRepositories.GetReadings());
+                }
+                else if (selectedReportIndex == 5 || selectedReportIndex == 6)
+                {
+                    ReportOption<Customer> cOpt = cboCustomer.SelectedItem as ReportOption<Customer>;
+                    if (cOpt == null || cOpt.Item == null)
+                    {
+                        UiTheme.ShowMessage("Vui lòng chọn một khách hàng để xem trước.", "AquaBill", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                        return;
+                    }
+                    if (selectedReportIndex == 5) CrystalReportService.PreviewRegistrationForm(cOpt.Item);
+                    else CrystalReportService.PreviewWaterContract(cOpt.Item);
+                }
+                else if (selectedReportIndex == 7)
+                {
+                    ReportOption<Payment> pOpt = cboPayment.SelectedItem as ReportOption<Payment>;
+                    if (pOpt == null || pOpt.Item == null)
+                    {
+                        UiTheme.ShowMessage("Không có giao dịch thanh toán nào để in biên lai.", "AquaBill", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                        return;
+                    }
+                    CrystalReportService.PreviewPaymentReceipt(pOpt.Item);
+                }
+                else
+                {
+                    ReportOption<DebtRow> dOpt = cboDebt.SelectedItem as ReportOption<DebtRow>;
+                    if (dOpt == null || dOpt.Item == null)
+                    {
+                        UiTheme.ShowMessage("Không có hóa đơn nợ quá hạn nào để in giấy báo nợ.", "AquaBill", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                        return;
+                    }
+                    CrystalReportService.PreviewDebtNotice(dOpt.Item);
                 }
             }
             catch (Exception ex)
@@ -476,10 +662,17 @@ namespace AquaBill.WinForms.Forms
 
         protected override void Dispose(bool disposing)
         {
-            if (disposing && currentDoc != null)
+            if (disposing)
             {
-                currentDoc.Dispose();
-                currentDoc = null;
+                if (previewControl != null)
+                {
+                    previewControl.Document = null;
+                }
+                if (currentDoc != null)
+                {
+                    currentDoc.Dispose();
+                    currentDoc = null;
+                }
             }
             base.Dispose(disposing);
         }

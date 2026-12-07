@@ -5,6 +5,7 @@ using System.Linq;
 using System.Windows.Forms;
 using AquaBill.WinForms.Components;
 using AquaBill.WinForms.Models;
+using AquaBill.WinForms.Reports;
 using AquaBill.WinForms.Services;
 
 namespace AquaBill.WinForms.Forms
@@ -73,10 +74,24 @@ namespace AquaBill.WinForms.Forms
             ErpButton btnExport = new ErpButton { Text = "Xuất Excel", Kind = ErpButtonKind.Secondary, Icon = ErpIcon.BarChart, Width = 112, Margin = new Padding(0, 2, 8, 2) };
             btnExport.Click += OnExportExcelClick;
 
+            ErpButton btnPrintReg = new ErpButton { Text = "In phiếu ĐK", Kind = ErpButtonKind.Secondary, Icon = ErpIcon.Clipboard, Width = 118, Margin = new Padding(0, 2, 8, 2) };
+            btnPrintReg.Click += delegate
+            {
+                Customer sel = GetSelected();
+                if (sel != null) CrystalReportService.PreviewRegistrationForm(sel);
+            };
+
+            ErpButton btnPrintContract = new ErpButton { Text = "In hợp đồng", Kind = ErpButtonKind.Secondary, Icon = ErpIcon.Printer, Width = 122, Margin = new Padding(0, 2, 8, 2) };
+            btnPrintContract.Click += delegate
+            {
+                Customer sel = GetSelected();
+                if (sel != null) CrystalReportService.PreviewWaterContract(sel);
+            };
+
             ErpButton btnRefresh = new ErpButton { Text = "Làm mới", Kind = ErpButtonKind.Secondary, Icon = ErpIcon.Refresh, Width = 100, Margin = new Padding(0, 2, 4, 2) };
             btnRefresh.Click += delegate { LoadData(); };
 
-            flow.Controls.AddRange(new Control[] { searchWrap, statusWrap, btnAdd, btnEdit, btnToggle, btnImport, btnExport, btnRefresh });
+            flow.Controls.AddRange(new Control[] { searchWrap, statusWrap, btnAdd, btnEdit, btnToggle, btnImport, btnExport, btnPrintReg, btnPrintContract, btnRefresh });
 
             grid = new DataGridView();
             UiTheme.StyleGrid(grid);

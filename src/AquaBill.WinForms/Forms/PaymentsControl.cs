@@ -5,6 +5,7 @@ using System.Linq;
 using System.Windows.Forms;
 using AquaBill.WinForms.Components;
 using AquaBill.WinForms.Models;
+using AquaBill.WinForms.Reports;
 using AquaBill.WinForms.Services;
 
 namespace AquaBill.WinForms.Forms
@@ -55,10 +56,13 @@ namespace AquaBill.WinForms.Forms
             btnAdd.Enabled = AuthService.HasRole("admin", "accountant");
             btnAdd.Click += delegate { OpenPayDialog(); };
 
+            ErpButton btnPrintReceipt = new ErpButton { Text = "In biên lai (06-TT)", Kind = ErpButtonKind.Secondary, Icon = ErpIcon.Printer, Width = 166, Margin = new Padding(0, 2, 8, 2) };
+            btnPrintReceipt.Click += OnPrintReceiptClick;
+
             ErpButton btnRefresh = new ErpButton { Text = "Làm mới", Kind = ErpButtonKind.Secondary, Icon = ErpIcon.Refresh, Width = 106, Margin = new Padding(0, 2, 4, 2) };
             btnRefresh.Click += delegate { LoadData(); };
 
-            flow.Controls.AddRange(new Control[] { searchWrap, methodWrap, btnAdd, btnRefresh });
+            flow.Controls.AddRange(new Control[] { searchWrap, methodWrap, btnAdd, btnPrintReceipt, btnRefresh });
 
             grid = new DataGridView();
             UiTheme.StyleGrid(grid);
@@ -98,6 +102,8 @@ namespace AquaBill.WinForms.Forms
 
             grid.Rows.Clear();
             grid.Columns.Clear();
+            grid.Columns.Add("Id", "ID");
+            grid.Columns["Id"].Visible = false;
             grid.Columns.Add("Tx", "Mã giao dịch");
             grid.Columns.Add("Inv", "Mã hóa đơn");
             grid.Columns.Add("Customer", "Khách hàng");
@@ -109,7 +115,27 @@ namespace AquaBill.WinForms.Forms
 
             foreach (Payment p in filtered)
             {
-                grid.Rows.Add(p.TransactionCode, p.InvoiceCode, p.CustomerName, string.Format("{0:N0}", p.Amount), UiTheme.TranslatePaymentMethod(p.PaymentMethod), p.PaidAt.ToString("dd/MM/yyyy HH:mm"), p.CollectorName);
+                grid.Rows.Add(p.Id, p.TransactionCode, p.InvoiceCode, p.CustomerName, string.Format("{0:N0}", p.Amount), UiTheme.TranslatePaymentMethod(p.PaymentMethod), p.PaidAt.ToString("dd/MM/yyyy HH:mm"), p.CollectorName);
+            }
+        }
+
+        private void OnPrintReceiptClick(object sender, EventArgs e)
+        {
+            if (grid.SelectedRows.Count == 0)
+            {
+                UiTheme.ShowMessage("Vui lòng chọn một giao dịch thanh toán để in biên lai (Mẫu 06-TT).", "AquaBill");
+                return;
+            }
+            int paymentId = Convert.ToInt32(grid.SelectedRows[0].Cells["Id"].Value);
+            Payment target = allPayments.FirstOrDefault(p => p.Id == paymentId);
+            if (target == null) return;
+            try
+            {
+                CrystalReportService.PreviewPaymentReceipt(target);
+            }
+            catch (Exception ex)
+            {
+                UiTheme.ShowMessage("Lỗi mở biên lai thu tiền: " + ex.Message, "AquaBill", MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
         }
 
