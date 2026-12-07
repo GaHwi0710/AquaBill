@@ -110,12 +110,12 @@ namespace AquaBill.WinForms.Forms
                     grid.Columns.Add("Tiers", "Chi tiết bậc giá");
                     grid.Columns.Add("Fees", "VAT / BVMT");
                     grid.Columns.Add("Status", "Trạng thái");
-                    grid.Columns["Code"].FillWeight = 80f;
-                    grid.Columns["Name"].FillWeight = 135f;
-                    grid.Columns["Type"].FillWeight = 110f;
-                    grid.Columns["Tiers"].FillWeight = 230f;
-                    grid.Columns["Fees"].FillWeight = 75f;
-                    grid.Columns["Status"].FillWeight = 70f;
+                    grid.Columns["Code"].FillWeight = 90f;
+                    grid.Columns["Name"].FillWeight = 148f;
+                    grid.Columns["Type"].FillWeight = 115f;
+                    grid.Columns["Tiers"].FillWeight = 225f;
+                    grid.Columns["Fees"].FillWeight = 82f;
+                    grid.Columns["Status"].FillWeight = 112f;
 
                     foreach (WaterTariff t in allTariffs)
                     {
@@ -191,7 +191,7 @@ namespace AquaBill.WinForms.Forms
             {
                 dlg.Text = "Tạo biểu giá 3 bậc chuẩn";
                 dlg.Width = 510;
-                dlg.Height = 350;
+                dlg.Height = 364;
                 UiTheme.StyleModalDialog(dlg);
 
                 Label l1 = new Label { Text = "Mã biểu giá *", Location = new Point(20, 24), AutoSize = true, Font = UiTheme.FontBold };

@@ -97,6 +97,12 @@ namespace AquaBill.WinForms.Forms
             grid.Columns.Add("Role", "Vai trò");
             grid.Columns.Add("Status", "Trạng thái");
             grid.Columns.Add("LastLogin", "Đăng nhập gần nhất");
+            grid.Columns["Username"].FillWeight = 122f;
+            grid.Columns["FullName"].FillWeight = 132f;
+            grid.Columns["Email"].FillWeight = 168f;
+            grid.Columns["Role"].FillWeight = 126f;
+            grid.Columns["Status"].FillWeight = 106f;
+            grid.Columns["LastLogin"].FillWeight = 116f;
 
             foreach (UserInfo u in filtered)
             {

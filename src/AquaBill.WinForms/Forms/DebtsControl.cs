@@ -202,16 +202,16 @@ namespace AquaBill.WinForms.Forms
             grid.Columns.Add("Overdue", "Quá hạn (ngày)");
             grid.Columns.Add("Aging", "Nhóm tuổi nợ");
 
-            grid.Columns["Code"].FillWeight = 96f;
-            grid.Columns["Cust"].FillWeight = 135f;
-            grid.Columns["Period"].FillWeight = 60f;
-            grid.Columns["Total"].FillWeight = 86f;
-            grid.Columns["Paid"].FillWeight = 82f;
-            grid.Columns["Remain"].FillWeight = 86f;
-            grid.Columns["Due"].FillWeight = 80f;
-            grid.Columns["Status"].FillWeight = 72f;
-            grid.Columns["Overdue"].FillWeight = 74f;
-            grid.Columns["Aging"].FillWeight = 90f;
+            grid.Columns["Code"].FillWeight = 114f;
+            grid.Columns["Cust"].FillWeight = 122f;
+            grid.Columns["Period"].FillWeight = 64f;
+            grid.Columns["Total"].FillWeight = 82f;
+            grid.Columns["Paid"].FillWeight = 72f;
+            grid.Columns["Remain"].FillWeight = 82f;
+            grid.Columns["Due"].FillWeight = 88f;
+            grid.Columns["Status"].FillWeight = 126f;
+            grid.Columns["Overdue"].FillWeight = 104f;
+            grid.Columns["Aging"].FillWeight = 116f;
 
             grid.Columns["Total"].DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleRight;
             grid.Columns["Paid"].DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleRight;

@@ -40,7 +40,7 @@ namespace AquaBill.WinForms.Components
 
             RectangleF shadowRect = new RectangleF(1f, 2f, Math.Max(4, Width - 3), Math.Max(4, Height - 4));
             using (GraphicsPath sp = VectorIcons.CreateRoundRect(shadowRect, CornerRadius))
-            using (SolidBrush sb = new SolidBrush(Color.FromArgb(12, 15, 23, 42)))
+            using (SolidBrush sb = new SolidBrush(Color.FromArgb(14, 12, 74, 110)))
             {
                 g.FillPath(sb, sp);
             }
@@ -137,13 +137,13 @@ namespace AquaBill.WinForms.Components
 
             if (!Enabled)
             {
-                bg = Color.FromArgb(241, 245, 249);
+                bg = UiTheme.SurfaceTintSoft;
                 fg = Color.FromArgb(148, 163, 184);
                 border = UiTheme.Border;
             }
             else if (Kind == ErpButtonKind.Primary)
             {
-                bg = pressing ? UiTheme.Secondary : (hovering ? Color.FromArgb(13, 102, 95) : UiTheme.Primary);
+                bg = pressing ? UiTheme.PrimaryDark : (hovering ? UiTheme.PrimaryHover : UiTheme.Primary);
                 fg = Color.White;
                 border = bg;
             }
@@ -155,15 +155,15 @@ namespace AquaBill.WinForms.Components
             }
             else if (Kind == ErpButtonKind.Ghost)
             {
-                bg = hovering ? Color.FromArgb(241, 245, 249) : UiTheme.Surface;
+                bg = hovering ? UiTheme.SurfaceTintSoft : UiTheme.Surface;
                 fg = UiTheme.TextPrimary;
                 border = Color.Transparent;
             }
             else
             {
-                bg = pressing ? Color.FromArgb(241, 245, 249) : (hovering ? Color.FromArgb(248, 250, 252) : Color.White);
+                bg = pressing ? UiTheme.SurfaceTint : (hovering ? UiTheme.SurfaceTintSoft : Color.White);
                 fg = UiTheme.TextPrimary;
-                border = hovering ? Color.FromArgb(148, 163, 184) : UiTheme.Border;
+                border = hovering ? UiTheme.Primary : UiTheme.Border;
             }
 
             RectangleF rect = new RectangleF(0.5f, 0.5f, Math.Max(4, Width - 2), Math.Max(4, Height - 2));
@@ -229,9 +229,16 @@ namespace AquaBill.WinForms.Components
             g.SmoothingMode = SmoothingMode.AntiAlias;
             g.TextRenderingHint = TextRenderingHint.ClearTypeGridFit;
 
+            RectangleF barRect = new RectangleF(1f, 14f, 3.5f, Math.Max(20f, Height - 28f));
+            using (GraphicsPath barPath = VectorIcons.CreateRoundRect(barRect, 1.75f))
+            using (SolidBrush barBrush = new SolidBrush(AccentColor))
+            {
+                g.FillPath(barBrush, barPath);
+            }
+
             RectangleF badgeRect = new RectangleF(16f, 14f, 34f, 34f);
             using (GraphicsPath bp = VectorIcons.CreateRoundRect(badgeRect, 8f))
-            using (SolidBrush bb = new SolidBrush(Color.FromArgb(24, AccentColor)))
+            using (SolidBrush bb = new SolidBrush(Color.FromArgb(28, AccentColor)))
             {
                 g.FillPath(bb, bp);
             }
@@ -333,8 +340,8 @@ namespace AquaBill.WinForms.Components
             g.TextRenderingHint = TextRenderingHint.ClearTypeGridFit;
 
             Color bg = Active
-                ? Color.FromArgb(15, 118, 110)
-                : (hovering ? Color.FromArgb(29, 95, 118) : UiTheme.Secondary);
+                ? UiTheme.Primary
+                : (hovering ? Color.FromArgb(19, 86, 133) : UiTheme.Secondary);
 
             RectangleF bgRect = new RectangleF(4f, 1f, Math.Max(8, Width - 8), Math.Max(8, Height - 2));
             using (GraphicsPath path = VectorIcons.CreateRoundRect(bgRect, 7f))
@@ -345,14 +352,14 @@ namespace AquaBill.WinForms.Components
 
             if (Active)
             {
-                using (SolidBrush accent = new SolidBrush(UiTheme.Accent))
+                using (SolidBrush accent = new SolidBrush(UiTheme.AccentLight))
                 {
                     g.FillRectangle(accent, 4f, 7f, 3f, Height - 14f);
                 }
             }
 
-            Color fg = Active ? Color.White : (hovering ? Color.White : Color.FromArgb(215, 224, 234));
-            Color iconColor = Active ? Color.FromArgb(204, 251, 241) : fg;
+            Color fg = Active ? Color.White : (hovering ? Color.White : Color.FromArgb(219, 234, 254));
+            Color iconColor = Active ? Color.FromArgb(224, 242, 254) : fg;
             float iconX = Collapsed ? (Width - 16f) / 2f : 16f;
             VectorIcons.Draw(g, Icon, new RectangleF(iconX, (Height - 16f) / 2f, 16f, 16f), iconColor, 1.75f);
 

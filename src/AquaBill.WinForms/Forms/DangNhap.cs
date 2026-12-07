@@ -45,11 +45,28 @@ namespace AquaBill.WinForms.Forms
             {
                 Graphics g = e.Graphics;
                 g.SmoothingMode = SmoothingMode.AntiAlias;
+                Rectangle panelRect = new Rectangle(0, 0, leftPanel.Width, leftPanel.Height);
+                using (LinearGradientBrush grad = new LinearGradientBrush(
+                    panelRect,
+                    UiTheme.Secondary,
+                    Color.FromArgb(14, 102, 152),
+                    135f))
+                {
+                    g.FillRectangle(grad, panelRect);
+                }
+                using (SolidBrush wave1 = new SolidBrush(Color.FromArgb(22, 56, 189, 248)))
+                using (SolidBrush wave2 = new SolidBrush(Color.FromArgb(16, 255, 255, 255)))
+                {
+                    g.FillEllipse(wave1, -60, leftPanel.Height - 190, 320, 320);
+                    g.FillEllipse(wave2, 140, leftPanel.Height - 140, 280, 280);
+                }
                 RectangleF badge = new RectangleF(32f, 40f, 48f, 48f);
                 using (GraphicsPath gp = VectorIcons.CreateRoundRect(badge, 12f))
-                using (SolidBrush bb = new SolidBrush(UiTheme.Primary))
+                using (LinearGradientBrush bb = new LinearGradientBrush(badge, UiTheme.Primary, UiTheme.Accent, 45f))
+                using (Pen borderPen = new Pen(Color.FromArgb(130, 186, 230, 253), 1f))
                 {
                     g.FillPath(bb, gp);
+                    g.DrawPath(borderPen, gp);
                 }
                 VectorIcons.Draw(g, ErpIcon.Drop, new RectangleF(43f, 51f, 26f, 26f), Color.White, 2f);
             };
@@ -59,6 +76,7 @@ namespace AquaBill.WinForms.Forms
                 Text = "AQUABILL",
                 Font = new Font("Segoe UI", 21f, FontStyle.Bold),
                 ForeColor = Color.White,
+                BackColor = Color.Transparent,
                 Location = new Point(92, 42),
                 AutoSize = true
             };
@@ -67,8 +85,10 @@ namespace AquaBill.WinForms.Forms
             Label lblSubBrand = new Label
             {
                 Text = "Hệ thống Quản lý & Tính tiền Nước Sạch",
-                Font = new Font("Segoe UI", 9.5f),
-                ForeColor = Color.FromArgb(153, 246, 228),
+                Font = new Font("Segoe UI", 9.5f, FontStyle.Bold),
+                ForeColor = Color.FromArgb(186, 230, 253),
+                BackColor = Color.Transparent,
+                UseMnemonic = false,
                 Location = new Point(32, subBrandY),
                 AutoSize = true,
                 MaximumSize = new Size(leftPanel.Width - 64, 0)
@@ -79,7 +99,8 @@ namespace AquaBill.WinForms.Forms
             {
                 Text = "Giải pháp quản lý cấp nước sạch, chỉ số tiêu thụ, biểu giá lũy tiến và thu hồi công nợ tập trung.",
                 Font = new Font("Segoe UI", 10.5f),
-                ForeColor = Color.FromArgb(226, 232, 240),
+                ForeColor = Color.FromArgb(224, 242, 254),
+                BackColor = Color.Transparent,
                 Location = new Point(32, pitchY),
                 AutoSize = true,
                 MaximumSize = new Size(leftPanel.Width - 64, 0)
@@ -89,6 +110,7 @@ namespace AquaBill.WinForms.Forms
             {
                 Font = new Font("Segoe UI", 8.5f, FontStyle.Bold),
                 ForeColor = Color.White,
+                BackColor = Color.Transparent,
                 Location = new Point(32, 424),
                 Size = new Size(leftPanel.Width - 64, 38),
                 Anchor = AnchorStyles.Bottom | AnchorStyles.Left

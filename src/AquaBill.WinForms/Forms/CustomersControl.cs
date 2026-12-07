@@ -140,12 +140,12 @@ namespace AquaBill.WinForms.Forms
             grid.Columns.Add("Address", "Địa chỉ");
             grid.Columns.Add("Status", "Trạng thái");
 
-            grid.Columns["Code"].FillWeight = 68f;
+            grid.Columns["Code"].FillWeight = 72f;
             grid.Columns["Name"].FillWeight = 135f;
-            grid.Columns["Phone"].FillWeight = 88f;
+            grid.Columns["Phone"].FillWeight = 90f;
             grid.Columns["Type"].FillWeight = 115f;
-            grid.Columns["Address"].FillWeight = 170f;
-            grid.Columns["Status"].FillWeight = 68f;
+            grid.Columns["Address"].FillWeight = 165f;
+            grid.Columns["Status"].FillWeight = 112f;
 
             foreach (Customer c in filtered)
             {

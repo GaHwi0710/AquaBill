@@ -13,15 +13,21 @@ namespace AquaBill.WinForms.Forms
     public static class UiTheme
     {
 
-        public static readonly Color Primary = Color.FromArgb(15, 118, 110);
-        public static readonly Color PrimaryDark = Color.FromArgb(22, 78, 99);
-        public static readonly Color Secondary = Color.FromArgb(22, 78, 99);
-        public static readonly Color Accent = Color.FromArgb(20, 184, 166);
-        public static readonly Color Background = Color.FromArgb(248, 250, 252);
+        public static readonly Color Primary = Color.FromArgb(2, 132, 199);
+        public static readonly Color PrimaryHover = Color.FromArgb(3, 105, 161);
+        public static readonly Color PrimaryDark = Color.FromArgb(12, 74, 110);
+        public static readonly Color Secondary = Color.FromArgb(11, 61, 96);
+        public static readonly Color Accent = Color.FromArgb(14, 165, 233);
+        public static readonly Color AccentLight = Color.FromArgb(56, 189, 248);
+        public static readonly Color Background = Color.FromArgb(240, 247, 255);
         public static readonly Color Surface = Color.White;
-        public static readonly Color TextPrimary = Color.FromArgb(23, 43, 58);
-        public static readonly Color TextSecondary = Color.FromArgb(100, 116, 139);
-        public static readonly Color Border = Color.FromArgb(226, 232, 240);
+        public static readonly Color SurfaceTint = Color.FromArgb(224, 242, 254);
+        public static readonly Color SurfaceTintSoft = Color.FromArgb(240, 249, 255);
+        public static readonly Color SurfaceAlt = Color.FromArgb(248, 251, 255);
+        public static readonly Color TextPrimary = Color.FromArgb(15, 39, 64);
+        public static readonly Color TextSecondary = Color.FromArgb(71, 98, 125);
+        public static readonly Color Border = Color.FromArgb(207, 226, 243);
+        public static readonly Color BorderStrong = Color.FromArgb(125, 179, 216);
         public static readonly Color Success = Color.FromArgb(22, 163, 74);
         public static readonly Color Warning = Color.FromArgb(217, 119, 6);
         public static readonly Color Danger = Color.FromArgb(220, 38, 38);
@@ -57,6 +63,8 @@ namespace AquaBill.WinForms.Forms
             btn.ForeColor = Color.White;
             btn.FlatStyle = FlatStyle.Flat;
             btn.FlatAppearance.BorderSize = 0;
+            btn.FlatAppearance.MouseOverBackColor = PrimaryHover;
+            btn.FlatAppearance.MouseDownBackColor = PrimaryDark;
             btn.Font = FontBold;
             btn.Cursor = Cursors.Hand;
             btn.Height = 36;
@@ -69,6 +77,8 @@ namespace AquaBill.WinForms.Forms
             btn.FlatStyle = FlatStyle.Flat;
             btn.FlatAppearance.BorderColor = Border;
             btn.FlatAppearance.BorderSize = 1;
+            btn.FlatAppearance.MouseOverBackColor = SurfaceTintSoft;
+            btn.FlatAppearance.MouseDownBackColor = SurfaceTint;
             btn.Font = FontBody;
             btn.Cursor = Cursors.Hand;
             btn.Height = 36;
@@ -90,26 +100,26 @@ namespace AquaBill.WinForms.Forms
             grid.BackgroundColor = Surface;
             grid.BorderStyle = BorderStyle.None;
             grid.CellBorderStyle = DataGridViewCellBorderStyle.SingleHorizontal;
-            grid.GridColor = Color.FromArgb(241, 245, 249);
+            grid.GridColor = Color.FromArgb(230, 240, 250);
             grid.EnableHeadersVisualStyles = false;
             grid.ColumnHeadersBorderStyle = DataGridViewHeaderBorderStyle.None;
-            grid.ColumnHeadersDefaultCellStyle.BackColor = Color.FromArgb(248, 250, 252);
-            grid.ColumnHeadersDefaultCellStyle.ForeColor = TextSecondary;
-            grid.ColumnHeadersDefaultCellStyle.SelectionBackColor = Color.FromArgb(241, 245, 249);
-            grid.ColumnHeadersDefaultCellStyle.SelectionForeColor = TextPrimary;
+            grid.ColumnHeadersDefaultCellStyle.BackColor = SurfaceTintSoft;
+            grid.ColumnHeadersDefaultCellStyle.ForeColor = PrimaryDark;
+            grid.ColumnHeadersDefaultCellStyle.SelectionBackColor = SurfaceTint;
+            grid.ColumnHeadersDefaultCellStyle.SelectionForeColor = PrimaryDark;
             grid.ColumnHeadersDefaultCellStyle.WrapMode = DataGridViewTriState.False;
             grid.ColumnHeadersDefaultCellStyle.Font = new Font("Segoe UI", 8.5f, FontStyle.Bold);
             grid.ColumnHeadersDefaultCellStyle.Padding = new Padding(6, 0, 6, 0);
             grid.ColumnHeadersHeight = Math.Max(40, grid.ColumnHeadersDefaultCellStyle.Font.Height + 22);
             grid.ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.DisableResizing;
-            grid.RowHeadersDefaultCellStyle.SelectionBackColor = Color.FromArgb(204, 251, 241);
+            grid.RowHeadersDefaultCellStyle.SelectionBackColor = SurfaceTint;
             grid.RowHeadersDefaultCellStyle.SelectionForeColor = TextPrimary;
             grid.DefaultCellStyle.Font = FontBody;
             grid.DefaultCellStyle.ForeColor = TextPrimary;
             grid.DefaultCellStyle.Padding = new Padding(6, 2, 6, 2);
-            grid.DefaultCellStyle.SelectionBackColor = Color.FromArgb(204, 251, 241);
+            grid.DefaultCellStyle.SelectionBackColor = SurfaceTint;
             grid.DefaultCellStyle.SelectionForeColor = TextPrimary;
-            grid.AlternatingRowsDefaultCellStyle.BackColor = Color.FromArgb(250, 252, 254);
+            grid.AlternatingRowsDefaultCellStyle.BackColor = SurfaceAlt;
             grid.RowTemplate.Height = Math.Max(38, FontBody.Height + 18);
             grid.RowHeadersVisible = false;
             grid.AllowUserToAddRows = false;
@@ -147,6 +157,27 @@ namespace AquaBill.WinForms.Forms
                     {
                         e.CellStyle.ForeColor = Warning;
                         e.CellStyle.SelectionForeColor = Warning;
+                        e.CellStyle.Font = FontBold;
+                    }
+                }
+                else if (colName == "Aging")
+                {
+                    if (raw == "chưa đến hạn")
+                    {
+                        e.CellStyle.ForeColor = Success;
+                        e.CellStyle.SelectionForeColor = Success;
+                        e.CellStyle.Font = FontBold;
+                    }
+                    else if (raw == "1–30 ngày")
+                    {
+                        e.CellStyle.ForeColor = Warning;
+                        e.CellStyle.SelectionForeColor = Warning;
+                        e.CellStyle.Font = FontBold;
+                    }
+                    else
+                    {
+                        e.CellStyle.ForeColor = Danger;
+                        e.CellStyle.SelectionForeColor = Danger;
                         e.CellStyle.Font = FontBold;
                     }
                 }
@@ -392,7 +423,7 @@ namespace AquaBill.WinForms.Forms
                 Text = "✕",
                 FlatStyle = FlatStyle.Flat,
                 Font = new Font("Segoe UI", 10f, FontStyle.Bold),
-                ForeColor = Color.FromArgb(203, 229, 235),
+                ForeColor = Color.FromArgb(186, 230, 253),
                 BackColor = PrimaryDark,
                 Size = new Size(40, hdrH - 2),
                 Location = new Point(headerBar.Width - 42, 1),
@@ -403,12 +434,21 @@ namespace AquaBill.WinForms.Forms
             btnClose.FlatAppearance.BorderSize = 0;
             btnClose.FlatAppearance.MouseOverBackColor = Danger;
             btnClose.MouseEnter += delegate { btnClose.ForeColor = Color.White; };
-            btnClose.MouseLeave += delegate { btnClose.ForeColor = Color.FromArgb(203, 229, 235); };
+            btnClose.MouseLeave += delegate { btnClose.ForeColor = Color.FromArgb(186, 230, 253); };
             btnClose.Click += delegate { dlg.Close(); };
+
+            Panel headerAccent = new Panel
+            {
+                Location = new Point(0, hdrH - 2),
+                Size = new Size(headerBar.Width, 2),
+                Anchor = AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right,
+                BackColor = Accent
+            };
 
             EnableWindowDrag(headerBar, dlg);
             EnableWindowDrag(lblTitle, dlg);
 
+            headerBar.Controls.Add(headerAccent);
             headerBar.Controls.Add(lblTitle);
             headerBar.Controls.Add(btnClose);
             dlg.Controls.Add(headerBar);
@@ -416,7 +456,7 @@ namespace AquaBill.WinForms.Forms
             dlg.Paint += delegate(object s, PaintEventArgs e)
             {
                 e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
-                using (Pen p = new Pen(Color.FromArgb(148, 163, 184), 1.5f))
+                using (Pen p = new Pen(BorderStrong, 1.5f))
                 {
                     e.Graphics.DrawRectangle(p, 0, 0, dlg.Width - 1, dlg.Height - 1);
                 }
@@ -484,9 +524,23 @@ namespace AquaBill.WinForms.Forms
                 }
 
                 ComboBox cbo = c as ComboBox;
-                if (cbo != null && cbo.DropDownStyle == ComboBoxStyle.DropDownList && cbo.DrawMode == DrawMode.Normal)
+                if (cbo != null && cbo.DrawMode == DrawMode.Normal)
                 {
-                    WrapComboBoxInPlace(parent, cbo);
+                    if (cbo.DropDownStyle == ComboBoxStyle.DropDownList)
+                    {
+                        WrapComboBoxInPlace(parent, cbo);
+                        continue;
+                    }
+                    cbo.Font = FontBody;
+                    cbo.ForeColor = TextPrimary;
+                    cbo.BackColor = Surface;
+                    continue;
+                }
+
+                DateTimePicker dtp = c as DateTimePicker;
+                if (dtp != null)
+                {
+                    dtp.Font = FontBody;
                     continue;
                 }
 
@@ -576,7 +630,7 @@ namespace AquaBill.WinForms.Forms
         public static DialogResult ShowMessage(string text, string caption, MessageBoxButtons buttons, MessageBoxIcon icon)
         {
             Color accent = Primary;
-            Color badgeBg = Color.FromArgb(240, 253, 250);
+            Color badgeBg = SurfaceTintSoft;
             string glyph = "i";
             if (icon == MessageBoxIcon.Error)
             {
@@ -593,7 +647,7 @@ namespace AquaBill.WinForms.Forms
             else if (icon == MessageBoxIcon.Question)
             {
                 accent = Primary;
-                badgeBg = Color.FromArgb(239, 246, 255);
+                badgeBg = SurfaceTint;
                 glyph = "?";
             }
 
@@ -632,7 +686,7 @@ namespace AquaBill.WinForms.Forms
                     TabStop = false
                 };
                 btnX.FlatAppearance.BorderSize = 0;
-                btnX.FlatAppearance.MouseOverBackColor = Color.FromArgb(241, 245, 249);
+                btnX.FlatAppearance.MouseOverBackColor = SurfaceTintSoft;
                 btnX.Click += delegate
                 {
                     dlg.DialogResult = buttons == MessageBoxButtons.YesNo ? DialogResult.No : DialogResult.OK;
@@ -676,7 +730,7 @@ namespace AquaBill.WinForms.Forms
 
                 int bodyH = Math.Max(74, lblMsg.PreferredHeight + 34);
 
-                Panel footer = new Panel { Dock = DockStyle.Bottom, Height = 58, BackColor = Color.FromArgb(248, 250, 252) };
+                Panel footer = new Panel { Dock = DockStyle.Bottom, Height = 58, BackColor = SurfaceTintSoft };
                 Panel fLine = new Panel { Dock = DockStyle.Top, Height = 1, BackColor = Border };
                 footer.Controls.Add(fLine);
 
@@ -686,7 +740,7 @@ namespace AquaBill.WinForms.Forms
                     FlowDirection = FlowDirection.RightToLeft,
                     WrapContents = false,
                     Padding = new Padding(16, 11, 16, 10),
-                    BackColor = Color.FromArgb(248, 250, 252)
+                    BackColor = SurfaceTintSoft
                 };
 
                 if (buttons == MessageBoxButtons.YesNo)
@@ -752,7 +806,7 @@ namespace AquaBill.WinForms.Forms
 
                 dlg.Paint += delegate(object s, PaintEventArgs e)
                 {
-                    using (Pen p = new Pen(Color.FromArgb(148, 163, 184), 1.5f))
+                    using (Pen p = new Pen(BorderStrong, 1.5f))
                     {
                         e.Graphics.DrawRectangle(p, 0, 0, dlg.Width - 1, dlg.Height - 1);
                     }
@@ -826,7 +880,7 @@ namespace AquaBill.WinForms.Forms
                 }
                 bool isComboEdit = (e.State & DrawItemState.ComboBoxEdit) == DrawItemState.ComboBoxEdit;
                 bool selected = !isComboEdit && (e.State & DrawItemState.Selected) == DrawItemState.Selected;
-                Color bg = selected ? Color.FromArgb(240, 253, 250) : Surface;
+                Color bg = selected ? SurfaceTint : Surface;
                 Color fg = selected ? PrimaryDark : TextPrimary;
 
                 using (SolidBrush br = new SolidBrush(bg))
@@ -1003,24 +1057,24 @@ namespace AquaBill.WinForms.Forms
         }
         public static ToolStripRenderer CreateMenuRenderer()
         {
-            return new ToolStripProfessionalRenderer(new TealMenuColorTable());
+            return new ToolStripProfessionalRenderer(new WaterMenuColorTable());
         }
 
-        private sealed class TealMenuColorTable : ProfessionalColorTable
+        private sealed class WaterMenuColorTable : ProfessionalColorTable
         {
             public override Color MenuStripGradientBegin { get { return Surface; } }
             public override Color MenuStripGradientEnd { get { return Surface; } }
             public override Color MenuBorder { get { return Border; } }
             public override Color MenuItemBorder { get { return Accent; } }
-            public override Color MenuItemSelected { get { return Color.FromArgb(240, 253, 250); } }
-            public override Color MenuItemSelectedGradientBegin { get { return Color.FromArgb(240, 253, 250); } }
-            public override Color MenuItemSelectedGradientEnd { get { return Color.FromArgb(240, 253, 250); } }
-            public override Color MenuItemPressedGradientBegin { get { return Color.FromArgb(204, 251, 241); } }
-            public override Color MenuItemPressedGradientEnd { get { return Color.FromArgb(204, 251, 241); } }
+            public override Color MenuItemSelected { get { return SurfaceTintSoft; } }
+            public override Color MenuItemSelectedGradientBegin { get { return SurfaceTintSoft; } }
+            public override Color MenuItemSelectedGradientEnd { get { return SurfaceTintSoft; } }
+            public override Color MenuItemPressedGradientBegin { get { return SurfaceTint; } }
+            public override Color MenuItemPressedGradientEnd { get { return SurfaceTint; } }
             public override Color ToolStripDropDownBackground { get { return Surface; } }
-            public override Color ImageMarginGradientBegin { get { return Color.FromArgb(248, 250, 252); } }
-            public override Color ImageMarginGradientMiddle { get { return Color.FromArgb(248, 250, 252); } }
-            public override Color ImageMarginGradientEnd { get { return Color.FromArgb(248, 250, 252); } }
+            public override Color ImageMarginGradientBegin { get { return Background; } }
+            public override Color ImageMarginGradientMiddle { get { return Background; } }
+            public override Color ImageMarginGradientEnd { get { return Background; } }
             public override Color SeparatorDark { get { return Border; } }
         }
     }

@@ -127,7 +127,7 @@ namespace AquaBill.WinForms.Forms
             }
 
             kpiCustomers = new KpiCard { Dock = DockStyle.Fill, Margin = new Padding(0, 0, 10, 0), TitleText = "Khách hàng hoạt động", IconType = ErpIcon.Users, AccentColor = UiTheme.Primary };
-            kpiMeters = new KpiCard { Dock = DockStyle.Fill, Margin = new Padding(0, 0, 10, 0), TitleText = "Đồng hồ đang sử dụng", IconType = ErpIcon.Gauge, AccentColor = UiTheme.Secondary };
+            kpiMeters = new KpiCard { Dock = DockStyle.Fill, Margin = new Padding(0, 0, 10, 0), TitleText = "Đồng hồ đang sử dụng", IconType = ErpIcon.Gauge, AccentColor = UiTheme.Accent };
             kpiRevenue = new KpiCard { Dock = DockStyle.Fill, Margin = new Padding(0, 0, 10, 0), TitleText = "Tổng doanh thu đã thu", IconType = ErpIcon.CreditCard, AccentColor = UiTheme.Success };
             kpiDebt = new KpiCard { Dock = DockStyle.Fill, Margin = new Padding(0, 0, 10, 0), TitleText = "Công nợ phải thu", IconType = ErpIcon.AlertClock, AccentColor = UiTheme.Danger };
             kpiInvoices = new KpiCard { Dock = DockStyle.Fill, Margin = new Padding(0), TitleText = "HĐ chưa thu / Quá hạn", IconType = ErpIcon.Invoice, AccentColor = UiTheme.Warning };
@@ -141,11 +141,11 @@ namespace AquaBill.WinForms.Forms
             TableLayoutPanel chartsRow = new TableLayoutPanel
             {
                 Dock = DockStyle.Top,
-                Height = 266,
+                Height = 234,
                 ColumnCount = 3,
                 RowCount = 1,
                 BackColor = UiTheme.Background,
-                Padding = new Padding(0, 4, 0, 10)
+                Padding = new Padding(0, 4, 0, 8)
             };
             chartsRow.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 36f));
             chartsRow.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 34f));
@@ -162,7 +162,7 @@ namespace AquaBill.WinForms.Forms
             TableLayoutPanel bottomRow = new TableLayoutPanel
             {
                 Dock = DockStyle.Fill,
-                MinimumSize = new Size(800, 265),
+                MinimumSize = new Size(800, 230),
                 ColumnCount = 2,
                 RowCount = 1,
                 BackColor = UiTheme.Background
@@ -302,7 +302,7 @@ namespace AquaBill.WinForms.Forms
 
             Color dotColor = UiTheme.Primary;
             if (log.EntityType == "payment") dotColor = UiTheme.Success;
-            else if (log.EntityType == "invoice") dotColor = UiTheme.Secondary;
+            else if (log.EntityType == "invoice") dotColor = UiTheme.PrimaryDark;
             else if (log.EntityType == "reading") dotColor = UiTheme.Warning;
             else if (log.EntityType == "user" || log.EntityType == "settings") dotColor = UiTheme.Danger;
 
@@ -329,7 +329,7 @@ namespace AquaBill.WinForms.Forms
                     TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
             }
 
-            using (Pen sep = new Pen(Color.FromArgb(241, 245, 249), 1f))
+            using (Pen sep = new Pen(Color.FromArgb(230, 240, 250), 1f))
             {
                 g.DrawLine(sep, b.Left, b.Bottom - 1, b.Right, b.Bottom - 1);
             }
@@ -366,7 +366,7 @@ namespace AquaBill.WinForms.Forms
             ChartArea area = new ChartArea("Main");
             area.BackColor = UiTheme.Surface;
             area.AxisX.MajorGrid.Enabled = false;
-            area.AxisY.MajorGrid.LineColor = Color.FromArgb(241, 245, 249);
+            area.AxisY.MajorGrid.LineColor = Color.FromArgb(230, 240, 250);
             area.AxisX.LineColor = UiTheme.Border;
             area.AxisY.LineColor = Color.Transparent;
             area.AxisY.MajorTickMark.LineColor = UiTheme.Border;
@@ -449,7 +449,7 @@ namespace AquaBill.WinForms.Forms
             kpiInvoices.SubtitleText = "Chưa thu / Quá hạn";
 
             chartRevenue.Series.Clear();
-            Series sBilled = new Series("Phải thu") { ChartType = SeriesChartType.Column, Color = UiTheme.Secondary, ToolTip = "#SERIESNAME (#VALX): #VALY{N0} đ" };
+            Series sBilled = new Series("Phải thu") { ChartType = SeriesChartType.Column, Color = UiTheme.PrimaryDark, ToolTip = "#SERIESNAME (#VALX): #VALY{N0} đ" };
             Series sCollected = new Series("Đã thu") { ChartType = SeriesChartType.Column, Color = UiTheme.Primary, ToolTip = "#SERIESNAME (#VALX): #VALY{N0} đ" };
             sBilled["PointWidth"] = "0.52";
             sCollected["PointWidth"] = "0.52";
@@ -475,7 +475,7 @@ namespace AquaBill.WinForms.Forms
             Series sGroup = new Series("Nhóm KH") { ChartType = SeriesChartType.Doughnut, ToolTip = "#VALX: #VALY KH (#PERCENT{P0})" };
             sGroup["PieLabelStyle"] = "Disabled";
             sGroup["DoughnutRadius"] = "58";
-            Color[] palette = new Color[] { UiTheme.Primary, UiTheme.Secondary, UiTheme.Accent, UiTheme.Warning };
+            Color[] palette = new Color[] { UiTheme.Primary, UiTheme.PrimaryDark, UiTheme.Accent, Color.FromArgb(6, 182, 212) };
             int idx = 0;
             foreach (CustomerGroupStat g in b.Groups)
             {
@@ -494,10 +494,10 @@ namespace AquaBill.WinForms.Forms
             recentInvoicesGrid.Columns.Add("Total", "Tổng tiền (đ)");
             recentInvoicesGrid.Columns.Add("Status", "Trạng thái");
             recentInvoicesGrid.Columns["Code"].FillWeight = 112f;
-            recentInvoicesGrid.Columns["Cust"].FillWeight = 140f;
-            recentInvoicesGrid.Columns["Period"].FillWeight = 58f;
-            recentInvoicesGrid.Columns["Total"].FillWeight = 96f;
-            recentInvoicesGrid.Columns["Status"].FillWeight = 90f;
+            recentInvoicesGrid.Columns["Cust"].FillWeight = 128f;
+            recentInvoicesGrid.Columns["Period"].FillWeight = 62f;
+            recentInvoicesGrid.Columns["Total"].FillWeight = 110f;
+            recentInvoicesGrid.Columns["Status"].FillWeight = 122f;
             recentInvoicesGrid.Columns["Total"].DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleRight;
             foreach (Invoice i in b.Invoices.Take(8))
             {
@@ -512,10 +512,10 @@ namespace AquaBill.WinForms.Forms
             overdueGrid.Columns.Add("Remain", "Còn nợ (đ)");
             overdueGrid.Columns.Add("Overdue", "Quá hạn (ngày)");
             overdueGrid.Columns["Code"].FillWeight = 105f;
-            overdueGrid.Columns["Cust"].FillWeight = 155f;
+            overdueGrid.Columns["Cust"].FillWeight = 145f;
             overdueGrid.Columns["Period"].FillWeight = 65f;
-            overdueGrid.Columns["Remain"].FillWeight = 100f;
-            overdueGrid.Columns["Overdue"].FillWeight = 85f;
+            overdueGrid.Columns["Remain"].FillWeight = 98f;
+            overdueGrid.Columns["Overdue"].FillWeight = 102f;
             overdueGrid.Columns["Remain"].DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleRight;
             overdueGrid.Columns["Overdue"].DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleRight;
             foreach (DebtRow d in b.Debts.Take(8))

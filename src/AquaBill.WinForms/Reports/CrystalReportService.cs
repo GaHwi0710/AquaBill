@@ -368,8 +368,8 @@ namespace AquaBill.WinForms.Reports
                 using (Brush dark = new SolidBrush(UiTheme.TextPrimary))
                 using (Brush primary = new SolidBrush(UiTheme.Primary))
                 using (Brush muted = new SolidBrush(UiTheme.TextSecondary))
-                using (Brush headerFill = new SolidBrush(Color.FromArgb(241, 245, 249)))
-                using (Brush totalFill = new SolidBrush(Color.FromArgb(240, 253, 250)))
+                using (Brush headerFill = new SolidBrush(UiTheme.SurfaceTint))
+                using (Brush totalFill = new SolidBrush(UiTheme.SurfaceTintSoft))
                 using (Pen linePen = new Pen(UiTheme.Border))
                 {
                     float x = 56f;
@@ -465,7 +465,7 @@ namespace AquaBill.WinForms.Reports
                 using (Brush dark = new SolidBrush(UiTheme.TextPrimary))
                 using (Brush primary = new SolidBrush(UiTheme.Primary))
                 using (Brush muted = new SolidBrush(UiTheme.TextSecondary))
-                using (Brush boxFill = new SolidBrush(Color.FromArgb(248, 250, 252)))
+                using (Brush boxFill = new SolidBrush(UiTheme.SurfaceTintSoft))
                 using (Pen linePen = new Pen(UiTheme.Border))
                 {
                     float x = 56f;
@@ -643,7 +643,7 @@ namespace AquaBill.WinForms.Reports
                 using (Brush dark = new SolidBrush(UiTheme.TextPrimary))
                 using (Brush primary = new SolidBrush(UiTheme.Primary))
                 using (Brush muted = new SolidBrush(UiTheme.TextSecondary))
-                using (Brush boxFill = new SolidBrush(Color.FromArgb(248, 250, 252)))
+                using (Brush boxFill = new SolidBrush(UiTheme.SurfaceTintSoft))
                 using (Pen linePen = new Pen(UiTheme.Border))
                 using (Pen boxPen = new Pen(UiTheme.TextPrimary, 1.2f))
                 {
@@ -764,7 +764,7 @@ namespace AquaBill.WinForms.Reports
                 using (Brush dark = new SolidBrush(UiTheme.TextPrimary))
                 using (Brush primary = new SolidBrush(UiTheme.Primary))
                 using (Brush muted = new SolidBrush(UiTheme.TextSecondary))
-                using (Brush boxFill = new SolidBrush(Color.FromArgb(240, 253, 250)))
+                using (Brush boxFill = new SolidBrush(UiTheme.SurfaceTintSoft))
                 using (Pen linePen = new Pen(UiTheme.Border))
                 {
                     float x = 56f;
@@ -883,8 +883,8 @@ namespace AquaBill.WinForms.Reports
                 using (Brush dark = new SolidBrush(UiTheme.TextPrimary))
                 using (Brush primary = new SolidBrush(UiTheme.Primary))
                 using (Brush muted = new SolidBrush(UiTheme.TextSecondary))
-                using (Brush headerFill = new SolidBrush(Color.FromArgb(241, 245, 249)))
-                using (Brush altFill = new SolidBrush(Color.FromArgb(250, 252, 254)))
+                using (Brush headerFill = new SolidBrush(UiTheme.SurfaceTint))
+                using (Brush altFill = new SolidBrush(UiTheme.SurfaceAlt))
                 using (Pen linePen = new Pen(UiTheme.Border))
                 {
                     float x = 44f;

@@ -129,14 +129,14 @@ namespace AquaBill.WinForms.Forms
             grid.Columns.Add("Remain", "Còn nợ (đ)");
             grid.Columns.Add("Status", "Trạng thái");
 
-            grid.Columns["Code"].FillWeight = 105f;
-            grid.Columns["Customer"].FillWeight = 145f;
-            grid.Columns["Period"].FillWeight = 62f;
-            grid.Columns["Cons"].FillWeight = 82f;
-            grid.Columns["Total"].FillWeight = 95f;
-            grid.Columns["Paid"].FillWeight = 95f;
-            grid.Columns["Remain"].FillWeight = 95f;
-            grid.Columns["Status"].FillWeight = 72f;
+            grid.Columns["Code"].FillWeight = 116f;
+            grid.Columns["Customer"].FillWeight = 132f;
+            grid.Columns["Period"].FillWeight = 74f;
+            grid.Columns["Cons"].FillWeight = 102f;
+            grid.Columns["Total"].FillWeight = 102f;
+            grid.Columns["Paid"].FillWeight = 88f;
+            grid.Columns["Remain"].FillWeight = 88f;
+            grid.Columns["Status"].FillWeight = 132f;
 
             grid.Columns["Cons"].DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleRight;
             grid.Columns["Total"].DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleRight;
@@ -297,7 +297,7 @@ namespace AquaBill.WinForms.Forms
                 Label l3 = new Label { Text = "Hạn thanh toán", Location = new Point(20, 102), AutoSize = true, Font = UiTheme.FontBold };
                 DateTimePicker dtDue = new DateTimePicker { Location = new Point(185, 98), Width = 170, Value = DateTime.Today.AddDays(dueDays > 0 ? dueDays : 15), Format = DateTimePickerFormat.Short };
 
-                TextBox txtPreview = new TextBox { Location = new Point(20, 140), Size = new Size(510, 195), Multiline = true, ReadOnly = true, BackColor = Color.White, Font = new Font("Consolas", 9.5f), BorderStyle = BorderStyle.FixedSingle };
+                TextBox txtPreview = new TextBox { Location = new Point(20, 140), Size = new Size(510, 195), Multiline = true, ReadOnly = true, BackColor = UiTheme.SurfaceTintSoft, ForeColor = UiTheme.TextPrimary, Font = new Font("Consolas", 9.5f), BorderStyle = BorderStyle.FixedSingle };
 
                 Action updatePreview = delegate
                 {

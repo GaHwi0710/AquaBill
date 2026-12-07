@@ -81,7 +81,7 @@ namespace AquaBill.WinForms.Forms
             }
 
             kpiVolume = new KpiCard { Dock = DockStyle.Fill, Margin = new Padding(0, 0, 10, 0), TitleText = "Tổng sản lượng tiêu thụ", IconType = ErpIcon.Gauge, AccentColor = UiTheme.Primary };
-            kpiBilled = new KpiCard { Dock = DockStyle.Fill, Margin = new Padding(0, 0, 10, 0), TitleText = "Tổng doanh thu phải thu", IconType = ErpIcon.Invoice, AccentColor = UiTheme.Secondary };
+            kpiBilled = new KpiCard { Dock = DockStyle.Fill, Margin = new Padding(0, 0, 10, 0), TitleText = "Tổng doanh thu phải thu", IconType = ErpIcon.Invoice, AccentColor = UiTheme.Accent };
             kpiCollected = new KpiCard { Dock = DockStyle.Fill, Margin = new Padding(0, 0, 10, 0), TitleText = "Tổng tiền đã thu", IconType = ErpIcon.CreditCard, AccentColor = UiTheme.Success };
             kpiOutstanding = new KpiCard { Dock = DockStyle.Fill, Margin = new Padding(0), TitleText = "Còn nợ & Tỷ lệ thu", IconType = ErpIcon.AlertClock, AccentColor = UiTheme.Danger };
 
@@ -186,16 +186,16 @@ namespace AquaBill.WinForms.Forms
             grid.Columns.Add("Collected", "Đã thu");
             grid.Columns.Add("Outstanding", "Còn nợ");
 
-            grid.Columns["Period"].FillWeight = 62f;
-            grid.Columns["Type"].FillWeight = 165f;
-            grid.Columns["Count"].FillWeight = 55f;
-            grid.Columns["Cons"].FillWeight = 95f;
-            grid.Columns["Water"].FillWeight = 95f;
-            grid.Columns["Tax"].FillWeight = 75f;
-            grid.Columns["Env"].FillWeight = 80f;
-            grid.Columns["Billed"].FillWeight = 95f;
+            grid.Columns["Period"].FillWeight = 72f;
+            grid.Columns["Type"].FillWeight = 158f;
+            grid.Columns["Count"].FillWeight = 68f;
+            grid.Columns["Cons"].FillWeight = 115f;
+            grid.Columns["Water"].FillWeight = 90f;
+            grid.Columns["Tax"].FillWeight = 72f;
+            grid.Columns["Env"].FillWeight = 86f;
+            grid.Columns["Billed"].FillWeight = 92f;
             grid.Columns["Collected"].FillWeight = 90f;
-            grid.Columns["Outstanding"].FillWeight = 95f;
+            grid.Columns["Outstanding"].FillWeight = 90f;
 
             for (int i = 2; i < grid.Columns.Count; i++)
             {

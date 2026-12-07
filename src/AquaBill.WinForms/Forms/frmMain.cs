@@ -193,8 +193,9 @@ namespace AquaBill.WinForms.Forms
             {
                 Graphics g = e.Graphics;
                 g.SmoothingMode = SmoothingMode.AntiAlias;
-                using (GraphicsPath gp = VectorIcons.CreateRoundRect(new RectangleF(0, 0, 35, 35), 8f))
-                using (SolidBrush br = new SolidBrush(UiTheme.Primary))
+                RectangleF rect = new RectangleF(0, 0, 35, 35);
+                using (GraphicsPath gp = VectorIcons.CreateRoundRect(rect, 8f))
+                using (LinearGradientBrush br = new LinearGradientBrush(rect, UiTheme.Primary, UiTheme.Accent, 45f))
                 {
                     g.FillPath(br, gp);
                 }
@@ -259,7 +260,7 @@ namespace AquaBill.WinForms.Forms
             {
                 Height = chipH,
                 Width = Math.Max(220, chipTextWidth + 56),
-                BackColor = UiTheme.Background,
+                BackColor = UiTheme.SurfaceTintSoft,
                 Margin = new Padding(0, 0, 4, 0)
             };
             userChip.Paint += delegate(object s, PaintEventArgs e)
@@ -384,7 +385,7 @@ namespace AquaBill.WinForms.Forms
             {
                 Text = text,
                 Font = new Font("Segoe UI", 7.8f, FontStyle.Bold),
-                ForeColor = Color.FromArgb(148, 163, 184),
+                ForeColor = Color.FromArgb(147, 197, 253),
                 Margin = new Padding(12, 12, 0, 4),
                 Height = 18,
                 Width = 210

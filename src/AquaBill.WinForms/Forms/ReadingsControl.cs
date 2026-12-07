@@ -134,14 +134,14 @@ namespace AquaBill.WinForms.Forms
             grid.Columns.Add("Cons", "Tiêu thụ (m³)");
             grid.Columns.Add("Type", "Loại ghi");
             grid.Columns.Add("Invoiced", "Hóa đơn");
-            grid.Columns["Period"].FillWeight = 62f;
-            grid.Columns["Meter"].FillWeight = 74f;
+            grid.Columns["Period"].FillWeight = 66f;
+            grid.Columns["Meter"].FillWeight = 76f;
             grid.Columns["Customer"].FillWeight = 145f;
-            grid.Columns["Prev"].FillWeight = 70f;
-            grid.Columns["Curr"].FillWeight = 70f;
-            grid.Columns["Cons"].FillWeight = 82f;
-            grid.Columns["Type"].FillWeight = 85f;
-            grid.Columns["Invoiced"].FillWeight = 82f;
+            grid.Columns["Prev"].FillWeight = 72f;
+            grid.Columns["Curr"].FillWeight = 72f;
+            grid.Columns["Cons"].FillWeight = 98f;
+            grid.Columns["Type"].FillWeight = 132f;
+            grid.Columns["Invoiced"].FillWeight = 96f;
 
             grid.Columns["Prev"].DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleRight;
             grid.Columns["Curr"].DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleRight;
@@ -192,7 +192,7 @@ namespace AquaBill.WinForms.Forms
             {
                 dlg.Text = "Ghi nhận chỉ số nước theo kỳ";
                 dlg.Width = 490;
-                dlg.Height = 360;
+                dlg.Height = 392;
                 UiTheme.StyleModalDialog(dlg);
 
                 Label l1 = new Label { Text = "Kỳ ghi (MM/yyyy)", Location = new Point(20, 24), AutoSize = true, Font = UiTheme.FontBold };
@@ -220,17 +220,49 @@ namespace AquaBill.WinForms.Forms
                 cboType.SelectedIndex = 0;
 
                 Label l6 = new Label { Text = "Ngưỡng quay vòng", Location = new Point(20, 224), AutoSize = true, Font = UiTheme.FontBold };
-                NumericUpDown numMax = new NumericUpDown { Location = new Point(190, 220), Width = 260, Maximum = 999999, DecimalPlaces = 2, Value = 10000 };
+                NumericUpDown numMax = new NumericUpDown { Location = new Point(190, 220), Width = 260, Maximum = 999999, DecimalPlaces = 2, Value = 10000, Enabled = false };
+
+                Label lblCalcPreview = new Label
+                {
+                    Location = new Point(20, 264),
+                    Size = new Size(430, 22),
+                    Font = UiTheme.FontBold,
+                    ForeColor = UiTheme.Primary
+                };
+
+                Action updateCalcPreview = delegate
+                {
+                    string rType = UiTheme.GetOptionValue(cboType, "normal");
+                    numMax.Enabled = (rType == "rollover");
+                    try
+                    {
+                        decimal? maxScale = rType == "rollover" ? (decimal?)numMax.Value : null;
+                        decimal q = BillingCalculator.ComputeConsumption(numPrev.Value, numCurr.Value, rType, maxScale);
+                        lblCalcPreview.ForeColor = UiTheme.Primary;
+                        lblCalcPreview.Text = string.Format("Sản lượng tiêu thụ tạm tính: {0:0.##} m³", q);
+                    }
+                    catch (Exception ex)
+                    {
+                        lblCalcPreview.ForeColor = UiTheme.Danger;
+                        lblCalcPreview.Text = ex.Message;
+                    }
+                };
 
                 cboMeter.SelectedIndexChanged += delegate
                 {
                     WaterMeter m = cboMeter.SelectedItem as WaterMeter;
                     if (m != null) { numPrev.Value = m.LastReading; numCurr.Value = m.LastReading; }
+                    updateCalcPreview();
                 };
+                numPrev.ValueChanged += delegate { updateCalcPreview(); };
+                numCurr.ValueChanged += delegate { updateCalcPreview(); };
+                cboType.SelectedIndexChanged += delegate { updateCalcPreview(); };
+                numMax.ValueChanged += delegate { updateCalcPreview(); };
                 if (meters.Count > 0) { numPrev.Value = meters[0].LastReading; numCurr.Value = meters[0].LastReading; }
+                updateCalcPreview();
 
                 ErpButton btnSave = new ErpButton { Text = "Lưu chỉ số", Kind = ErpButtonKind.Primary, Width = 140 };
-                UiTheme.AlignBottomRight(dlg, btnSave, 268, 24);
+                UiTheme.AlignBottomRight(dlg, btnSave, 298, 24);
                 btnSave.Click += delegate
                 {
                     if (cboMeter.SelectedValue == null)
@@ -251,7 +283,7 @@ namespace AquaBill.WinForms.Forms
                     catch (Exception ex) { UiTheme.ShowMessage(ex.Message, "Lỗi nhập chỉ số"); }
                 };
 
-                dlg.Controls.AddRange(new Control[] { l1, cboPeriod, l2, cboMeter, l3, numPrev, l4, numCurr, l5, cboType, l6, numMax, btnSave });
+                dlg.Controls.AddRange(new Control[] { l1, cboPeriod, l2, cboMeter, l3, numPrev, l4, numCurr, l5, cboType, l6, numMax, lblCalcPreview, btnSave });
                 if (dlg.ShowDialog() == DialogResult.OK)
                 {
                     UiTheme.ShowMessage("Đã ghi nhận chỉ số thành công.", "AquaBill", MessageBoxButtons.OK, MessageBoxIcon.Information);

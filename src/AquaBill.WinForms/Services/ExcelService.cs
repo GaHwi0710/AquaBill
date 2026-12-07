@@ -283,22 +283,22 @@ namespace AquaBill.WinForms.Services
                 "<numFmt numFmtId=\"168\" formatCode=\"dd/mm/yyyy hh:mm\"/>" +
                 "</numFmts>" +
                 "<fonts count=\"5\">" +
-                "<font><sz val=\"11\"/><color rgb=\"FF172B3A\"/><name val=\"Segoe UI\"/></font>" +
-                "<font><b/><sz val=\"14\"/><color rgb=\"FF164E63\"/><name val=\"Segoe UI\"/></font>" +
-                "<font><i/><sz val=\"10\"/><color rgb=\"FF64748B\"/><name val=\"Segoe UI\"/></font>" +
+                "<font><sz val=\"11\"/><color rgb=\"FF0F2740\"/><name val=\"Segoe UI\"/></font>" +
+                "<font><b/><sz val=\"14\"/><color rgb=\"FF0C4A6E\"/><name val=\"Segoe UI\"/></font>" +
+                "<font><i/><sz val=\"10\"/><color rgb=\"FF47627D\"/><name val=\"Segoe UI\"/></font>" +
                 "<font><b/><sz val=\"11\"/><color rgb=\"FFFFFFFF\"/><name val=\"Segoe UI\"/></font>" +
-                "<font><b/><sz val=\"11\"/><color rgb=\"FF0F766E\"/><name val=\"Segoe UI\"/></font>" +
+                "<font><b/><sz val=\"11\"/><color rgb=\"FF0284C7\"/><name val=\"Segoe UI\"/></font>" +
                 "</fonts>" +
                 "<fills count=\"5\">" +
                 "<fill><patternFill patternType=\"none\"/></fill>" +
                 "<fill><patternFill patternType=\"gray125\"/></fill>" +
-                "<fill><patternFill patternType=\"solid\"><fgColor rgb=\"FF164E63\"/></patternFill></fill>" +
-                "<fill><patternFill patternType=\"solid\"><fgColor rgb=\"FFF8FAFC\"/></patternFill></fill>" +
-                "<fill><patternFill patternType=\"solid\"><fgColor rgb=\"FFF0FDFA\"/></patternFill></fill>" +
+                "<fill><patternFill patternType=\"solid\"><fgColor rgb=\"FF0C4A6E\"/></patternFill></fill>" +
+                "<fill><patternFill patternType=\"solid\"><fgColor rgb=\"FFF0F9FF\"/></patternFill></fill>" +
+                "<fill><patternFill patternType=\"solid\"><fgColor rgb=\"FFE0F2FE\"/></patternFill></fill>" +
                 "</fills>" +
                 "<borders count=\"2\">" +
                 "<border><left/><right/><top/><bottom/><diagonal/></border>" +
-                "<border><left style=\"thin\"><color rgb=\"FFCBD5E1\"/></left><right style=\"thin\"><color rgb=\"FFCBD5E1\"/></right><top style=\"thin\"><color rgb=\"FFCBD5E1\"/></top><bottom style=\"thin\"><color rgb=\"FFCBD5E1\"/></bottom><diagonal/></border>" +
+                "<border><left style=\"thin\"><color rgb=\"FFCFE2F3\"/></left><right style=\"thin\"><color rgb=\"FFCFE2F3\"/></right><top style=\"thin\"><color rgb=\"FFCFE2F3\"/></top><bottom style=\"thin\"><color rgb=\"FFCFE2F3\"/></bottom><diagonal/></border>" +
                 "</borders>" +
                 "<cellStyleXfs count=\"1\"><xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"0\"/></cellStyleXfs>" +
                 "<cellXfs count=\"14\">" +

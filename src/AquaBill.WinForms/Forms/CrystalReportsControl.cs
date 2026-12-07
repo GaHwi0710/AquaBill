@@ -174,15 +174,17 @@ namespace AquaBill.WinForms.Forms
                 Padding = new Padding(0, 0, 0, 8)
             };
             Panel topLine = new Panel { Dock = DockStyle.Bottom, Height = 1, BackColor = UiTheme.Border };
-            previewTopBar.Controls.Add(topLine);
 
             lblPreviewTitle = new Label
             {
-                Text = "Xem trước trực tiếp: Hóa đơn Tiền nước sạch",
+                Text = "Xem trước: Hóa đơn Tiền nước sạch",
                 Font = UiTheme.FontSection,
                 ForeColor = UiTheme.TextPrimary,
-                AutoSize = true,
-                Location = new Point(2, 8),
+                AutoSize = false,
+                Dock = DockStyle.Fill,
+                TextAlign = ContentAlignment.MiddleLeft,
+                AutoEllipsis = true,
+                Padding = new Padding(2, 0, 12, 0),
                 UseMnemonic = false
             };
 
@@ -219,18 +221,19 @@ namespace AquaBill.WinForms.Forms
             zoomBar.Controls.Add(zoomWrap);
             previewTopBar.Controls.Add(lblPreviewTitle);
             previewTopBar.Controls.Add(zoomBar);
+            previewTopBar.Controls.Add(topLine);
 
             Panel previewSurface = new Panel
             {
                 Dock = DockStyle.Fill,
-                BackColor = Color.FromArgb(241, 245, 249),
+                BackColor = Color.FromArgb(224, 236, 248),
                 Padding = new Padding(8)
             };
 
             previewControl = new PrintPreviewControl
             {
                 Dock = DockStyle.Fill,
-                BackColor = Color.FromArgb(241, 245, 249),
+                BackColor = Color.FromArgb(224, 236, 248),
                 UseAntiAlias = true,
                 AutoZoom = true
             };
@@ -297,7 +300,7 @@ namespace AquaBill.WinForms.Forms
             p.Paint += delegate(object s, PaintEventArgs e)
             {
                 bool active = (selectedReportIndex == index);
-                Color bg = active ? Color.FromArgb(240, 253, 250) : Color.FromArgb(248, 250, 252);
+                Color bg = active ? UiTheme.SurfaceTint : UiTheme.SurfaceTintSoft;
                 Color bd = active ? UiTheme.Primary : UiTheme.Border;
                 using (SolidBrush br = new SolidBrush(bg))
                 {
@@ -366,15 +369,15 @@ namespace AquaBill.WinForms.Forms
 
             if (lblPreviewTitle != null)
             {
-                if (selectedReportIndex == 0) lblPreviewTitle.Text = "Xem trước trực tiếp: Hóa đơn Tiền nước sạch";
-                else if (selectedReportIndex == 1) lblPreviewTitle.Text = "Xem trước trực tiếp: Báo cáo Doanh thu & Sản lượng";
-                else if (selectedReportIndex == 2) lblPreviewTitle.Text = "Xem trước trực tiếp: Báo cáo Công nợ theo tuổi nợ";
-                else if (selectedReportIndex == 3) lblPreviewTitle.Text = "Xem trước trực tiếp: Bảng kê Hóa đơn Bán ra (GTGT 5%)";
-                else if (selectedReportIndex == 4) lblPreviewTitle.Text = "Xem trước trực tiếp: Sổ ghi chỉ số Đồng hồ nước";
-                else if (selectedReportIndex == 5) lblPreviewTitle.Text = "Xem trước trực tiếp: Phiếu đăng ký sử dụng nước sạch";
-                else if (selectedReportIndex == 6) lblPreviewTitle.Text = "Xem trước trực tiếp: Hợp đồng dịch vụ cấp nước";
-                else if (selectedReportIndex == 7) lblPreviewTitle.Text = "Xem trước trực tiếp: Biên lai Thu tiền (Mẫu số 06-TT)";
-                else lblPreviewTitle.Text = "Xem trước trực tiếp: Giấy báo nợ tiền nước quá hạn";
+                if (selectedReportIndex == 0) lblPreviewTitle.Text = "Xem trước: Hóa đơn Tiền nước sạch";
+                else if (selectedReportIndex == 1) lblPreviewTitle.Text = "Xem trước: Báo cáo Doanh thu & Sản lượng";
+                else if (selectedReportIndex == 2) lblPreviewTitle.Text = "Xem trước: Báo cáo Công nợ theo tuổi nợ";
+                else if (selectedReportIndex == 3) lblPreviewTitle.Text = "Xem trước: Bảng kê Hóa đơn Bán ra (GTGT 5%)";
+                else if (selectedReportIndex == 4) lblPreviewTitle.Text = "Xem trước: Sổ ghi chỉ số Đồng hồ nước";
+                else if (selectedReportIndex == 5) lblPreviewTitle.Text = "Xem trước: Phiếu đăng ký sử dụng nước sạch";
+                else if (selectedReportIndex == 6) lblPreviewTitle.Text = "Xem trước: Hợp đồng dịch vụ cấp nước";
+                else if (selectedReportIndex == 7) lblPreviewTitle.Text = "Xem trước: Biên lai Thu tiền (Mẫu số 06-TT)";
+                else lblPreviewTitle.Text = "Xem trước: Giấy báo nợ tiền nước quá hạn";
             }
         }
 
