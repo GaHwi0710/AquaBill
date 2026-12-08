@@ -37,8 +37,8 @@ namespace AquaBill.WinForms.Forms
             ErpCard toolbar = new ErpCard { Dock = DockStyle.Top };
             Panel spacer = new Panel { Dock = DockStyle.Top, Height = 10, BackColor = UiTheme.Background };
 
-            Panel summaryBar = new Panel { Dock = DockStyle.Top, Height = 26, BackColor = UiTheme.Surface };
-            lblSummary = new Label { Location = new Point(2, 4), AutoSize = true, Font = UiTheme.FontBold, ForeColor = UiTheme.Danger };
+            Panel summaryBar = new Panel { Dock = DockStyle.Top, Height = Math.Max(28, TextRenderer.MeasureText("ĐÁgpy", UiTheme.FontBold).Height + 10), BackColor = UiTheme.Surface };
+            lblSummary = new Label { Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleLeft, AutoEllipsis = true, Padding = new Padding(2, 2, 2, 0), Font = UiTheme.FontBold, ForeColor = UiTheme.Danger };
             summaryBar.Controls.Add(lblSummary);
             toolbar.Controls.Add(summaryBar);
 

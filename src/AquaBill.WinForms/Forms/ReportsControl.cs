@@ -66,7 +66,7 @@ namespace AquaBill.WinForms.Forms
             flow.Controls.AddRange(new Control[] { lPeriod, periodWrap, lGroup, groupWrap, btnExportExcel, btnExportCsv, btnRefresh });
             UiTheme.RegisterFlexToolbarControl(toolbar, flow, groupWrap, 195, 340);
 
-            int kpiH = Math.Max(134, TextRenderer.MeasureText("Ag", UiTheme.FontTitle).Height * 2 + 76);
+            int kpiH = KpiCard.GetRecommendedHeight() + 4;
             TableLayoutPanel kpiRow = new TableLayoutPanel
             {
                 Dock = DockStyle.Top,

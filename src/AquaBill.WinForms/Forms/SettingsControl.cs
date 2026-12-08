@@ -134,6 +134,7 @@ namespace AquaBill.WinForms.Forms
                 if (txtHotline != null && txtHotline.Parent != null) txtHotline.Parent.Width = shortW;
             };
             card.SizeChanged += delegate { syncFieldWidths(); };
+            card.HandleCreated += delegate { syncFieldWidths(); };
         }
 
         private TextBox AddRow(TableLayoutPanel tbl, int row, string label, int width)

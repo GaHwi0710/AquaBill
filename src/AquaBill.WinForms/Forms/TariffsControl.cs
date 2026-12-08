@@ -44,6 +44,7 @@ namespace AquaBill.WinForms.Forms
             ErpButton btnSim = new ErpButton { Text = "Tính thử", Kind = ErpButtonKind.Primary, Width = 96, Height = 36, Margin = new Padding(0, 2, 12, 2) };
             btnSim.Click += OnSimulateClick;
             lblSimResult = new Label { AutoSize = true, Font = UiTheme.FontBold, ForeColor = UiTheme.Primary, Margin = new Padding(0, 10, 4, 2) };
+            lblSimResult.TextChanged += delegate { UiTheme.RefreshToolbarLayout(simCard, simFlow); };
             simFlow.Controls.AddRange(new Control[] { lSim, simTypeWrap, simNumWrap, btnSim, lblSimResult });
             UiTheme.RegisterFlexToolbarControl(simCard, simFlow, simTypeWrap, 188, 300);
 

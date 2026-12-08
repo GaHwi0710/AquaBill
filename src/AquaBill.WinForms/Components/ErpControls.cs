@@ -219,8 +219,23 @@ namespace AquaBill.WinForms.Components
 
         public KpiCard()
         {
-            Size = new Size(228, 122);
+            Size = new Size(228, GetRecommendedHeight());
             Margin = new Padding(0, 0, 12, 10);
+        }
+
+        public static int GetRecommendedHeight()
+        {
+            using (Font fTitle = new Font("Segoe UI", 8.8f, FontStyle.Bold))
+            using (Font fVal = new Font("Segoe UI", 15f, FontStyle.Bold))
+            using (Font fSub = new Font("Segoe UI", 8.2f, FontStyle.Regular))
+            {
+                int titleH = Math.Max(34, fTitle.Height * 2 + 2);
+                int valTop = Math.Max(52, 12 + titleH + 4);
+                int valH = Math.Max(30, TextRenderer.MeasureText("ĐÁgpy", fVal).Height + 4);
+                int subTop = Math.Max(84, valTop + valH + 2);
+                int subH = Math.Max(22, TextRenderer.MeasureText("ĐÁgpy", fSub).Height + 4);
+                return Math.Max(122, subTop + subH + 10);
+            }
         }
 
         protected override void OnPaint(PaintEventArgs e)

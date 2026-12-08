@@ -120,7 +120,7 @@ namespace AquaBill.WinForms.Forms
             kpiGrid = new TableLayoutPanel
             {
                 Dock = DockStyle.Top,
-                Height = Math.Max(120, TextRenderer.MeasureText("ĐÁgpy", UiTheme.FontTitle).Height * 2 + 64),
+                Height = KpiCard.GetRecommendedHeight() + 10,
                 ColumnCount = 5,
                 RowCount = 1,
                 BackColor = UiTheme.Background,
@@ -270,8 +270,8 @@ namespace AquaBill.WinForms.Forms
         private void UpdateResponsiveHeights()
         {
             if (ClientSize.Height <= 0 || kpiGrid == null || chartsRow == null || topWrap == null) return;
-            int minKpiH = Math.Max(114, TextRenderer.MeasureText("ĐÁgpy", UiTheme.FontTitle).Height * 2 + 56);
-            int targetKpiH = ClientSize.Height >= 760 ? Math.Max(minKpiH, 126) : minKpiH;
+            int minKpiH = KpiCard.GetRecommendedHeight() + 10;
+            int targetKpiH = ClientSize.Height >= 760 ? Math.Max(minKpiH, 128) : minKpiH;
             if (kpiGrid.Height != targetKpiH) kpiGrid.Height = targetKpiH;
 
             int availForChartsAndBottom = ClientSize.Height - topWrap.Height - targetKpiH - 8;

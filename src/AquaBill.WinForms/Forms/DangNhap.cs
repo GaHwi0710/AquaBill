@@ -1,6 +1,10 @@
 using System;
 using System.Drawing;
 using System.Drawing.Drawing2D;
+using System.IO;
+using System.Runtime.InteropServices;
+using System.Security.Cryptography;
+using System.Text;
 using System.Windows.Forms;
 using AquaBill.WinForms.Components;
 using AquaBill.WinForms.Data;
@@ -11,9 +15,13 @@ namespace AquaBill.WinForms.Forms
 {
     public class DangNhap : Form
     {
+        [DllImport("kernel32.dll")]
+        private static extern ulong GetTickCount64();
+
         private TextBox txtUsername;
         private TextBox txtPassword;
         private CheckBox chkShowPass;
+        private CheckBox chkRemember;
         private ErpButton btnLogin;
         private ErpButton btnExit;
         private Label lblError;
@@ -32,6 +40,7 @@ namespace AquaBill.WinForms.Forms
             BackColor = UiTheme.Background;
 
             BuildUi();
+            LoadRememberedCredentials();
             CheckDbStatus();
         }
 
@@ -162,7 +171,7 @@ namespace AquaBill.WinForms.Forms
             };
             txtUsername = new TextBox
             {
-                Text = "kieugiahuy"
+                Text = string.Empty
             };
             UiTheme.SetPlaceholder(txtUsername, "Nhập tên đăng nhập...");
             ErpCard userWrap = UiTheme.CreateInputWrapper(txtUsername, fieldWidth, new Padding(0));
@@ -181,7 +190,7 @@ namespace AquaBill.WinForms.Forms
             txtPassword = new TextBox
             {
                 UseSystemPasswordChar = true,
-                Text = "123456"
+                Text = string.Empty
             };
             UiTheme.SetPlaceholder(txtPassword, "Nhập mật khẩu...");
             ErpCard passWrap = UiTheme.CreateInputWrapper(txtPassword, fieldWidth, new Padding(0));
@@ -201,12 +210,30 @@ namespace AquaBill.WinForms.Forms
                 txtPassword.UseSystemPasswordChar = !chkShowPass.Checked;
             };
 
+            chkRemember = new CheckBox
+            {
+                Text = "Lưu mật khẩu",
+                Font = new Font("Segoe UI", 8.5f),
+                ForeColor = UiTheme.TextSecondary,
+                AutoSize = true
+            };
+            int remW = chkRemember.PreferredSize.Width;
+            chkRemember.Location = new Point(Math.Max(32 + chkShowPass.PreferredSize.Width + 16, 32 + fieldWidth - remW), passWrap.Bottom + 12);
+            chkRemember.CheckedChanged += delegate
+            {
+                if (!chkRemember.Checked)
+                {
+                    ClearRememberedCredentials();
+                }
+            };
+
             lblError = new Label
             {
                 ForeColor = UiTheme.Danger,
                 Font = UiTheme.FontSubtitle,
                 Location = new Point(32, chkShowPass.Bottom + 8),
-                Size = new Size(fieldWidth, 24)
+                Size = new Size(fieldWidth, 28),
+                AutoEllipsis = true
             };
 
             int btnY = lblError.Bottom + 10;
@@ -236,7 +263,7 @@ namespace AquaBill.WinForms.Forms
             card.Controls.AddRange(new Control[]
             {
                 lblWelcome, lblDesc, lblUser, userWrap, lblPass, passWrap,
-                chkShowPass, lblError, btnLogin, btnExit
+                chkShowPass, chkRemember, lblError, btnLogin, btnExit
             });
 
             rightArea.Controls.Add(card);
@@ -278,6 +305,92 @@ namespace AquaBill.WinForms.Forms
             }
         }
 
+        private static string GetRememberFilePath()
+        {
+            string dir = Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                "AquaBill");
+            return Path.Combine(dir, "remember_login.dat");
+        }
+
+        private static long GetWindowsBootTimeUtcTicks()
+        {
+            return DateTime.UtcNow.Ticks - (long)(GetTickCount64() * TimeSpan.TicksPerMillisecond);
+        }
+
+        private void ClearRememberedCredentials()
+        {
+            try
+            {
+                string path = GetRememberFilePath();
+                if (File.Exists(path))
+                {
+                    File.Delete(path);
+                }
+            }
+            catch
+            {
+            }
+        }
+
+        private void SaveRememberedCredentials(string username, string password)
+        {
+            try
+            {
+                string path = GetRememberFilePath();
+                string dir = Path.GetDirectoryName(path);
+                if (!Directory.Exists(dir))
+                {
+                    Directory.CreateDirectory(dir);
+                }
+                long bootTicks = GetWindowsBootTimeUtcTicks();
+                string payload = bootTicks.ToString() + "\n" + (username ?? string.Empty) + "\n" + (password ?? string.Empty);
+                byte[] plainBytes = Encoding.UTF8.GetBytes(payload);
+                byte[] cipherBytes = ProtectedData.Protect(plainBytes, null, DataProtectionScope.CurrentUser);
+                File.WriteAllBytes(path, cipherBytes);
+            }
+            catch
+            {
+            }
+        }
+
+        private void LoadRememberedCredentials()
+        {
+            chkShowPass.Checked = false;
+            txtPassword.UseSystemPasswordChar = true;
+            txtUsername.Text = string.Empty;
+            txtPassword.Text = string.Empty;
+            chkRemember.Checked = false;
+
+            try
+            {
+                string path = GetRememberFilePath();
+                if (!File.Exists(path)) return;
+
+                byte[] cipherBytes = File.ReadAllBytes(path);
+                byte[] plainBytes = ProtectedData.Unprotect(cipherBytes, null, DataProtectionScope.CurrentUser);
+                string payload = Encoding.UTF8.GetString(plainBytes);
+                string[] parts = payload.Split(new char[] { '\n' }, 3);
+                long savedBootTicks;
+                if (parts.Length == 3 && long.TryParse(parts[0], out savedBootTicks))
+                {
+                    long currentBootTicks = GetWindowsBootTimeUtcTicks();
+                    if (Math.Abs(currentBootTicks - savedBootTicks) <= TimeSpan.FromSeconds(30).Ticks)
+                    {
+                        txtUsername.Text = parts[1];
+                        txtPassword.Text = parts[2];
+                        chkRemember.Checked = true;
+                        return;
+                    }
+                }
+                ClearRememberedCredentials();
+            }
+            catch
+            {
+                ClearRememberedCredentials();
+            }
+        }
+
         private void OnLoginClick(object sender, EventArgs e)
         {
             lblError.Text = string.Empty;
@@ -287,16 +400,43 @@ namespace AquaBill.WinForms.Forms
                 string err;
                 if (AuthService.Login(txtUsername.Text, txtPassword.Text, out user, out err))
                 {
+                    if (chkRemember.Checked)
+                    {
+                        SaveRememberedCredentials(txtUsername.Text.Trim(), txtPassword.Text);
+                    }
+                    else
+                    {
+                        ClearRememberedCredentials();
+                    }
+
                     frmMain main = new frmMain();
                     main.FormClosed += delegate
                     {
                         if (main.IsLoggingOut)
                         {
-                            txtPassword.Text = string.Empty;
+                            chkShowPass.Checked = false;
+                            txtPassword.UseSystemPasswordChar = true;
                             lblError.Text = string.Empty;
+                            if (chkRemember.Checked)
+                            {
+                                LoadRememberedCredentials();
+                            }
+                            else
+                            {
+                                ClearRememberedCredentials();
+                                txtUsername.Text = string.Empty;
+                                txtPassword.Text = string.Empty;
+                            }
                             this.Show();
                             this.Activate();
-                            txtPassword.Focus();
+                            if (string.IsNullOrEmpty(txtUsername.Text))
+                            {
+                                txtUsername.Focus();
+                            }
+                            else
+                            {
+                                txtPassword.Focus();
+                            }
                         }
                         else
                         {

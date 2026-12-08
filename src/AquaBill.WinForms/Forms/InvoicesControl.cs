@@ -288,7 +288,7 @@ namespace AquaBill.WinForms.Forms
                 cboRead.SelectedIndex = 0;
 
                 Label l2 = new Label { Text = "Trạng thái khởi tạo", Location = new Point(20, 62), AutoSize = true, Font = UiTheme.FontBold };
-                ComboBox cboInit = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Location = new Point(185, 58), Width = 170 };
+                ComboBox cboInit = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Location = new Point(185, 58), Width = 220 };
                 cboInit.Items.AddRange(new object[] {
                     new UiTheme.UiOption("issued", "Phát hành ngay"),
                     new UiTheme.UiOption("draft", "Lưu bản nháp")
@@ -296,9 +296,9 @@ namespace AquaBill.WinForms.Forms
                 cboInit.SelectedIndex = 0;
 
                 Label l3 = new Label { Text = "Hạn thanh toán", Location = new Point(20, 102), AutoSize = true, Font = UiTheme.FontBold };
-                DateTimePicker dtDue = new DateTimePicker { Location = new Point(185, 98), Width = 170, Value = DateTime.Today.AddDays(dueDays > 0 ? dueDays : 15), Format = DateTimePickerFormat.Short };
+                DateTimePicker dtDue = new DateTimePicker { Location = new Point(185, 98), Width = 220, Value = DateTime.Today.AddDays(dueDays > 0 ? dueDays : 15), Format = DateTimePickerFormat.Short };
 
-                TextBox txtPreview = new TextBox { Location = new Point(20, 140), Size = new Size(510, 195), Multiline = true, ReadOnly = true, BackColor = UiTheme.SurfaceTintSoft, ForeColor = UiTheme.TextPrimary, Font = new Font("Consolas", 9.5f), BorderStyle = BorderStyle.FixedSingle };
+                TextBox txtPreview = new TextBox { Location = new Point(20, 140), Size = new Size(510, 195), Multiline = true, ScrollBars = ScrollBars.Vertical, ReadOnly = true, BackColor = UiTheme.SurfaceTintSoft, ForeColor = UiTheme.TextPrimary, Font = new Font("Consolas", 9.5f), BorderStyle = BorderStyle.FixedSingle };
 
                 Action updatePreview = delegate
                 {

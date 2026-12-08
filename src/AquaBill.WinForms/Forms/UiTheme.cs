@@ -390,16 +390,47 @@ namespace AquaBill.WinForms.Forms
             Size oldClient = dlg.ClientSize;
             const int hdrH = 48;
 
+            Dictionary<Control, AnchorStyles> savedAnchors = new Dictionary<Control, AnchorStyles>();
+            foreach (Control c in dlg.Controls)
+            {
+                if (c.Dock == DockStyle.None)
+                {
+                    savedAnchors[c] = c.Anchor;
+                    c.Anchor = AnchorStyles.Top | AnchorStyles.Left;
+                }
+            }
+
+            dlg.SuspendLayout();
             dlg.FormBorderStyle = FormBorderStyle.None;
             dlg.BackColor = Surface;
             dlg.Padding = new Padding(1);
 
+            int maxRight = 0;
+            int maxBottom = 0;
             foreach (Control c in dlg.Controls)
             {
-                c.Top += hdrH;
+                ErpButton btn = c as ErpButton;
+                if (btn != null)
+                {
+                    btn.FitToText();
+                }
+                if (c.Dock == DockStyle.None)
+                {
+                    c.Top += hdrH;
+                    if (c.Right > maxRight) maxRight = c.Right;
+                    if (c.Bottom > maxBottom) maxBottom = c.Bottom;
+                }
             }
 
-            dlg.Size = new Size(oldClient.Width + 2, oldClient.Height + hdrH + 4);
+            int finalW = Math.Max(oldClient.Width + 2, maxRight + 22);
+            int finalH = Math.Max(oldClient.Height + hdrH + 4, maxBottom + 22);
+            dlg.ClientSize = new Size(finalW, finalH);
+
+            foreach (KeyValuePair<Control, AnchorStyles> kv in savedAnchors)
+            {
+                kv.Key.Anchor = kv.Value;
+            }
+            dlg.ResumeLayout(true);
 
             Panel headerBar = new Panel
             {
@@ -415,6 +446,8 @@ namespace AquaBill.WinForms.Forms
                 Font = new Font("Segoe UI", 10.5f, FontStyle.Bold),
                 ForeColor = Color.White,
                 AutoSize = true,
+                MaximumSize = new Size(Math.Max(120, headerBar.Width - 68), 0),
+                AutoEllipsis = true,
                 UseMnemonic = false,
                 Location = new Point(16, (hdrH - 20) / 2)
             };
@@ -468,19 +501,24 @@ namespace AquaBill.WinForms.Forms
         private static void CenterToParentPublic(this Form dlg)
         {
             Form owner = dlg.Owner ?? Form.ActiveForm;
+            Rectangle wa = (owner != null && owner.Visible)
+                ? Screen.FromControl(owner).WorkingArea
+                : Screen.PrimaryScreen.WorkingArea;
+            int x;
+            int y;
             if (owner != null && owner.Visible)
             {
-                dlg.Location = new Point(
-                    owner.Left + Math.Max(0, (owner.Width - dlg.Width) / 2),
-                    owner.Top + Math.Max(0, (owner.Height - dlg.Height) / 2));
+                x = owner.Left + (owner.Width - dlg.Width) / 2;
+                y = owner.Top + (owner.Height - dlg.Height) / 2;
             }
             else
             {
-                Rectangle wa = Screen.PrimaryScreen.WorkingArea;
-                dlg.Location = new Point(
-                    wa.Left + (wa.Width - dlg.Width) / 2,
-                    wa.Top + (wa.Height - dlg.Height) / 2);
+                x = wa.Left + (wa.Width - dlg.Width) / 2;
+                y = wa.Top + (wa.Height - dlg.Height) / 2;
             }
+            x = Math.Max(wa.Left, Math.Min(x, wa.Right - dlg.Width));
+            y = Math.Max(wa.Top, Math.Min(y, wa.Bottom - dlg.Height));
+            dlg.Location = new Point(x, y);
         }
 
         private static void EnableWindowDrag(Control handle, Form target)
@@ -899,7 +937,8 @@ namespace AquaBill.WinForms.Forms
         public static ErpCard CreateComboWrapper(ComboBox cbo, int width, Padding margin)
         {
             StyleComboBox(cbo);
-            int boxH = 36;
+            int cboH = Math.Max(28, cbo.Height);
+            int boxH = Math.Max(36, cboH + 4);
             ErpCard box = new ErpCard
             {
                 CornerRadius = 7,
@@ -913,12 +952,12 @@ namespace AquaBill.WinForms.Forms
             Panel clip = new Panel
             {
                 Location = new Point(3, 3),
-                Size = new Size(Math.Max(40, width - 6), boxH - 6),
+                Size = new Size(Math.Max(40, width - 6), Math.Max(28, boxH - 6)),
                 BackColor = Surface,
                 Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right
             };
 
-            cbo.Location = new Point(-2, -1);
+            cbo.Location = new Point(-2, Math.Min(-1, (clip.Height - cboH) / 2));
             cbo.Width = clip.Width + 4;
             cbo.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
 
@@ -943,7 +982,8 @@ namespace AquaBill.WinForms.Forms
             num.Font = FontBody;
             num.ForeColor = TextPrimary;
             num.BackColor = Surface;
-            int boxH = 36;
+            int numH = num.PreferredHeight;
+            int boxH = Math.Max(36, numH + 14);
             ErpCard box = new ErpCard
             {
                 CornerRadius = 7,
@@ -953,7 +993,7 @@ namespace AquaBill.WinForms.Forms
                 Size = new Size(width, boxH),
                 Margin = margin
             };
-            num.Location = new Point(10, Math.Max(5, (boxH - num.PreferredHeight) / 2));
+            num.Location = new Point(10, Math.Max(4, (boxH - numH) / 2));
             num.Width = Math.Max(40, width - 16);
             num.Anchor = AnchorStyles.Left | AnchorStyles.Right | AnchorStyles.Top;
             num.Enter += delegate { box.BorderColor = Primary; box.Invalidate(); };
@@ -985,6 +1025,12 @@ namespace AquaBill.WinForms.Forms
             flow.ControlAdded += delegate { syncHeight(); };
             toolbarCard.Controls.Add(flow);
             return flow;
+        }
+
+        public static void RefreshToolbarLayout(ErpCard toolbarCard, FlowLayoutPanel flow)
+        {
+            if (toolbarCard == null || flow == null) return;
+            SyncToolbarLayout(toolbarCard, flow);
         }
 
         private class FlexToolbarBinding

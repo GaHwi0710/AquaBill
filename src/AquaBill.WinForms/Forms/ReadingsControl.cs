@@ -193,7 +193,7 @@ namespace AquaBill.WinForms.Forms
             {
                 dlg.Text = "Ghi nhận chỉ số nước theo kỳ";
                 dlg.Width = 490;
-                dlg.Height = 392;
+                dlg.Height = 404;
                 UiTheme.StyleModalDialog(dlg);
 
                 Label l1 = new Label { Text = "Kỳ ghi (MM/yyyy)", Location = new Point(20, 24), AutoSize = true, Font = UiTheme.FontBold };
@@ -226,7 +226,8 @@ namespace AquaBill.WinForms.Forms
                 Label lblCalcPreview = new Label
                 {
                     Location = new Point(20, 264),
-                    Size = new Size(430, 22),
+                    AutoSize = true,
+                    MaximumSize = new Size(430, 0),
                     Font = UiTheme.FontBold,
                     ForeColor = UiTheme.Primary
                 };
@@ -263,7 +264,7 @@ namespace AquaBill.WinForms.Forms
                 updateCalcPreview();
 
                 ErpButton btnSave = new ErpButton { Text = "Lưu chỉ số", Kind = ErpButtonKind.Primary, Width = 140 };
-                UiTheme.AlignBottomRight(dlg, btnSave, 298, 24);
+                UiTheme.AlignBottomRight(dlg, btnSave, 310, 24);
                 btnSave.Click += delegate
                 {
                     if (cboMeter.SelectedValue == null)
