@@ -316,6 +316,7 @@ namespace AquaBill.WinForms.Forms
                         UiTheme.ShowMessage("Vui lòng nhập mã đồng hồ mới và số sê-ri mới.", "Lỗi nhập liệu");
                         return;
                     }
+                    btnConfirm.Enabled = false;
                     try
                     {
                         int? uid = AuthService.CurrentUser != null ? (int?)AuthService.CurrentUser.Id : null;
@@ -324,12 +325,16 @@ namespace AquaBill.WinForms.Forms
                         dlg.Close();
                     }
                     catch (Exception ex) { UiTheme.ShowMessage(ex.Message, "Lỗi"); }
+                    finally
+                    {
+                        if (!dlg.IsDisposed) btnConfirm.Enabled = true;
+                    }
                 };
 
                 dlg.Controls.AddRange(new Control[] { l1, tCode, l2, tSerial, l3, numOldFinal, l4, numNewInit, l5, tReason, btnConfirm });
                 if (dlg.ShowDialog() == DialogResult.OK)
                 {
-                    UiTheme.ShowMessage("Đã thay thế đồng hồ thành công!", "AquaBill", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    UiTheme.ShowMessage("Đã thay thế đồng hồ thành công! Sản lượng chưa lập HĐ của đồng hồ cũ đã được ghi nhận để cộng dồn vào kỳ ghi kế tiếp.", "AquaBill", MessageBoxButtons.OK, MessageBoxIcon.Information);
                     LoadData();
                 }
             }

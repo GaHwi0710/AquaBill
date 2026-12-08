@@ -94,6 +94,7 @@ namespace AquaBill.WinForms.Services
         private static readonly XNamespace NsMain = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
         private static readonly XNamespace NsRel = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
         private const long MaxImportFileBytes = 50L * 1024L * 1024L;
+        private const int MaxImportRows = 5000;
 
         public static void ExportWorkbook<T>(string filePath, string sheetTitle, string subtitle, List<ExcelColumnDef> columns, IList<T> items)
         {
@@ -144,6 +145,10 @@ namespace AquaBill.WinForms.Services
                     WriteZipEntry(zip, "xl/_rels/workbook.xml.rels", BuildWorkbookRelsXml());
                     WriteZipEntry(zip, "xl/styles.xml", BuildStylesXml());
                     WriteZipEntry(zip, "xl/worksheets/sheet1.xml", BuildSheetXml(sheetTitle, subtitle, columns, matrix, colWidths));
+                }
+                if (AuthService.CurrentUser != null)
+                {
+                    AppRepositories.LogDataExport(sheetTitle, filePath, items.Count);
                 }
             }
             catch (UnauthorizedAccessException)
@@ -739,8 +744,11 @@ namespace AquaBill.WinForms.Services
                         DataTable schema = conn.GetOleDbSchemaTable(OleDbSchemaGuid.Tables, null);
                         if (schema == null || schema.Rows.Count == 0)
                             throw new InvalidOperationException("File .xls không có trang tính nào.");
-                        string sheetName = Convert.ToString(schema.Rows[0]["TABLE_NAME"]);
-                        using (OleDbCommand cmd = new OleDbCommand("SELECT * FROM [" + sheetName + "]", conn))
+                        string sheetName = Convert.ToString(schema.Rows[0]["TABLE_NAME"]) ?? string.Empty;
+                        string safeSheet = sheetName.Trim().Trim('\'', '[', ']').Replace("]", "]]");
+                        if (string.IsNullOrWhiteSpace(safeSheet))
+                            throw new InvalidOperationException("Tên trang tính .xls không hợp lệ.");
+                        using (OleDbCommand cmd = new OleDbCommand("SELECT * FROM [" + safeSheet + "]", conn))
                         using (OleDbDataAdapter adapter = new OleDbDataAdapter(cmd))
                         {
                             adapter.Fill(dt);
@@ -892,6 +900,8 @@ namespace AquaBill.WinForms.Services
 
             if (body.Count == 0)
                 throw new InvalidOperationException("File chỉ có tiêu đề, không có dòng dữ liệu nào để nhập.");
+            if (body.Count > MaxImportRows)
+                throw new InvalidOperationException(string.Format("Tệp vượt quá giới hạn tối đa {0:N0} dòng mỗi lần nhập để đảm bảo hiệu năng. Vui lòng chia nhỏ tệp.", MaxImportRows));
 
             return new ExcelSheetResult { Headers = headers, Rows = body };
         }
@@ -1135,6 +1145,11 @@ namespace AquaBill.WinForms.Services
                 {
                     errs.Add("Đồng hồ đã thay thế");
                 }
+                else if (string.Equals(meter.Status, "broken", StringComparison.OrdinalIgnoreCase) &&
+                         !string.Equals(rType, "broken_estimate", StringComparison.OrdinalIgnoreCase))
+                {
+                    errs.Add("ĐH đang hỏng (chỉ nhận loại broken_estimate)");
+                }
 
                 decimal prev = meter != null ? meter.LastReading : 0m;
                 if (idxPrev >= 0 && !string.IsNullOrWhiteSpace(row[idxPrev]))
@@ -1206,6 +1221,7 @@ namespace AquaBill.WinForms.Services
             if (validRows.Count == 0)
                 throw new InvalidOperationException("Không có dòng chỉ số hợp lệ nào để nhập.");
 
+            DbSchemaCapabilities cap = DbSchemaCapabilities.Current();
             int count = 0;
             using (SqlConnection conn = DbHelper.CreateConnection())
             using (SqlTransaction tx = conn.BeginTransaction())
@@ -1214,10 +1230,33 @@ namespace AquaBill.WinForms.Services
                 {
                     foreach (ReadingImportPreviewRow item in validRows)
                     {
+                        string mStatus;
+                        string cStatus;
+                        using (SqlCommand mcCmd = new SqlCommand(@"
+                            SELECT wm.status, c.status
+                            FROM dbo.water_meters wm WITH (UPDLOCK, ROWLOCK)
+                            INNER JOIN dbo.customers c ON c.id = wm.customer_id
+                            WHERE wm.id = @mid;", conn, tx))
+                        {
+                            mcCmd.Parameters.AddWithValue("@mid", item.MeterId);
+                            using (SqlDataReader mrdr = mcCmd.ExecuteReader())
+                            {
+                                if (!mrdr.Read()) throw new InvalidOperationException("Không tìm thấy đồng hồ " + item.MeterCode);
+                                mStatus = mrdr.GetString(0);
+                                cStatus = mrdr.GetString(1);
+                            }
+                        }
+                        if (!string.Equals(cStatus, "active", StringComparison.OrdinalIgnoreCase))
+                            throw new InvalidOperationException("Khách hàng của ĐH " + item.MeterCode + " đã ngừng hoạt động.");
+                        if (string.Equals(mStatus, "replaced", StringComparison.OrdinalIgnoreCase))
+                            throw new InvalidOperationException("Đồng hồ " + item.MeterCode + " đã được thay thế.");
+                        if (string.Equals(mStatus, "broken", StringComparison.OrdinalIgnoreCase) && !string.Equals(item.ReadingType, "broken_estimate", StringComparison.OrdinalIgnoreCase))
+                            throw new InvalidOperationException("Đồng hồ " + item.MeterCode + " đang hỏng (chỉ nhận loại broken_estimate).");
+
                         DateTime parsedPeriod = DateTime.ParseExact(item.PeriodCode, "MM/yyyy", CultureInfo.InvariantCulture);
                         int periodId = 0;
                         string periodStatus = "open";
-                        using (SqlCommand pCmd = new SqlCommand("SELECT id, status FROM dbo.billing_periods WHERE period_code = @p", conn, tx))
+                        using (SqlCommand pCmd = new SqlCommand("SELECT id, status FROM dbo.billing_periods WITH (UPDLOCK, HOLDLOCK) WHERE period_code = @p", conn, tx))
                         {
                             pCmd.Parameters.AddWithValue("@p", item.PeriodCode);
                             using (SqlDataReader rdr = pCmd.ExecuteReader())
@@ -1250,30 +1289,71 @@ namespace AquaBill.WinForms.Services
                             }
                         }
 
-                        using (SqlCommand dupCmd = new SqlCommand(
-                            "SELECT COUNT(1) FROM dbo.meter_readings WHERE water_meter_id = @mid AND billing_period_id = @pid", conn, tx))
+                        string dupSql = cap.HasReadingVoidColumns
+                            ? "SELECT COUNT(1) FROM dbo.meter_readings WHERE water_meter_id = @mid AND billing_period_id = @pid AND is_voided = 0"
+                            : "SELECT COUNT(1) FROM dbo.meter_readings WHERE water_meter_id = @mid AND billing_period_id = @pid";
+
+                        using (SqlCommand dupCmd = new SqlCommand(dupSql, conn, tx))
                         {
                             dupCmd.Parameters.AddWithValue("@mid", item.MeterId);
                             dupCmd.Parameters.AddWithValue("@pid", periodId);
                             if (Convert.ToInt32(dupCmd.ExecuteScalar()) > 0)
-                                throw new InvalidOperationException("Đồng hồ " + item.MeterCode + " đã có chỉ số kỳ " + item.PeriodCode + ".");
+                                throw new InvalidOperationException("Đồng hồ " + item.MeterCode + " đã có chỉ số hiệu lực kỳ " + item.PeriodCode + ".");
                         }
 
-                        using (SqlCommand insR = new SqlCommand(@"
-                            INSERT INTO dbo.meter_readings (water_meter_id, billing_period_id, previous_reading, current_reading, consumption, reading_type, meter_max_scale, reading_date, recorded_by, note)
-                            VALUES (@mid, @pid, @prev, @curr, @cons, @rtype, @maxS, @rdate, @uid, @note);", conn, tx))
+                        decimal pendingOldCons = 0m;
+                        string effType = item.ReadingType;
+                        decimal effCons = item.Consumption;
+                        if (cap.HasMeterReplacementsTable)
+                        {
+                            using (SqlCommand rCmd = new SqlCommand(
+                                "SELECT ISNULL(SUM(old_unbilled_consumption), 0) FROM dbo.meter_replacements WITH (UPDLOCK, ROWLOCK) WHERE new_meter_id = @mid AND consumed_in_reading_id IS NULL;", conn, tx))
+                            {
+                                rCmd.Parameters.AddWithValue("@mid", item.MeterId);
+                                object o = rCmd.ExecuteScalar();
+                                if (o != null && o != DBNull.Value) pendingOldCons = Convert.ToDecimal(o);
+                            }
+                            if (pendingOldCons > 0m)
+                            {
+                                effType = "replacement";
+                                effCons = BillingCalculator.ComputeConsumption(item.PreviousReading, item.CurrentReading, effType, item.MaxScale, pendingOldCons);
+                            }
+                        }
+
+                        int newReadingId;
+                        string insSql = cap.HasReadingVoidColumns
+                            ? @"INSERT INTO dbo.meter_readings (water_meter_id, billing_period_id, previous_reading, current_reading, replacement_old_consumption, consumption, reading_type, meter_max_scale, reading_date, recorded_by, note, is_voided)
+                                VALUES (@mid, @pid, @prev, @curr, @replOld, @cons, @rtype, @maxS, @rdate, @uid, @note, 0);
+                                SELECT CAST(SCOPE_IDENTITY() AS INT);"
+                            : @"INSERT INTO dbo.meter_readings (water_meter_id, billing_period_id, previous_reading, current_reading, consumption, reading_type, meter_max_scale, reading_date, recorded_by, note)
+                                VALUES (@mid, @pid, @prev, @curr, @cons, @rtype, @maxS, @rdate, @uid, @note);
+                                SELECT CAST(SCOPE_IDENTITY() AS INT);";
+
+                        using (SqlCommand insR = new SqlCommand(insSql, conn, tx))
                         {
                             insR.Parameters.AddWithValue("@mid", item.MeterId);
                             insR.Parameters.AddWithValue("@pid", periodId);
                             insR.Parameters.AddWithValue("@prev", item.PreviousReading);
                             insR.Parameters.AddWithValue("@curr", item.CurrentReading);
-                            insR.Parameters.AddWithValue("@cons", item.Consumption);
-                            insR.Parameters.AddWithValue("@rtype", item.ReadingType);
+                            if (cap.HasReadingVoidColumns) insR.Parameters.AddWithValue("@replOld", pendingOldCons);
+                            insR.Parameters.AddWithValue("@cons", effCons);
+                            insR.Parameters.AddWithValue("@rtype", effType);
                             insR.Parameters.AddWithValue("@maxS", item.MaxScale.HasValue ? (object)item.MaxScale.Value : DBNull.Value);
                             insR.Parameters.AddWithValue("@rdate", item.ReadingDate.Date);
                             insR.Parameters.AddWithValue("@uid", recordedBy.HasValue ? (object)recordedBy.Value : DBNull.Value);
                             insR.Parameters.AddWithValue("@note", string.IsNullOrWhiteSpace(item.Note) ? (object)DBNull.Value : item.Note);
-                            insR.ExecuteNonQuery();
+                            newReadingId = Convert.ToInt32(insR.ExecuteScalar());
+                        }
+
+                        if (cap.HasMeterReplacementsTable && pendingOldCons > 0m)
+                        {
+                            using (SqlCommand linkRepl = new SqlCommand(
+                                "UPDATE dbo.meter_replacements SET consumed_in_reading_id = @rid WHERE new_meter_id = @mid AND consumed_in_reading_id IS NULL;", conn, tx))
+                            {
+                                linkRepl.Parameters.AddWithValue("@rid", newReadingId);
+                                linkRepl.Parameters.AddWithValue("@mid", item.MeterId);
+                                linkRepl.ExecuteNonQuery();
+                            }
                         }
 
                         using (SqlCommand updM = new SqlCommand("UPDATE dbo.water_meters SET last_reading = @curr WHERE id = @mid", conn, tx))

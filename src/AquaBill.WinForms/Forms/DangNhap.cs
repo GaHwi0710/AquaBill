@@ -40,6 +40,7 @@ namespace AquaBill.WinForms.Forms
             BackColor = UiTheme.Background;
 
             BuildUi();
+            ApplyRememberPolicy();
             LoadRememberedCredentials();
             CheckDbStatus();
         }
@@ -318,6 +319,24 @@ namespace AquaBill.WinForms.Forms
             return DateTime.UtcNow.Ticks - (long)(GetTickCount64() * TimeSpan.TicksPerMillisecond);
         }
 
+        private static bool IsRememberPasswordAllowed()
+        {
+            string raw = System.Configuration.ConfigurationManager.AppSettings["AllowRememberPassword"];
+            return string.Equals(raw, "true", StringComparison.OrdinalIgnoreCase);
+        }
+
+        private void ApplyRememberPolicy()
+        {
+            bool allowed = IsRememberPasswordAllowed();
+            chkRemember.Visible = allowed;
+            chkRemember.Enabled = allowed;
+            if (!allowed)
+            {
+                chkRemember.Checked = false;
+                ClearRememberedCredentials();
+            }
+        }
+
         private void ClearRememberedCredentials()
         {
             try
@@ -328,13 +347,19 @@ namespace AquaBill.WinForms.Forms
                     File.Delete(path);
                 }
             }
-            catch
+            catch (Exception ex)
             {
+                AppLogger.Warn("DangNhap.ClearRememberedCredentials", "Không thể xóa tệp lưu đăng nhập.", ex);
             }
         }
 
         private void SaveRememberedCredentials(string username, string password)
         {
+            if (!IsRememberPasswordAllowed())
+            {
+                ClearRememberedCredentials();
+                return;
+            }
             try
             {
                 string path = GetRememberFilePath();
@@ -349,8 +374,9 @@ namespace AquaBill.WinForms.Forms
                 byte[] cipherBytes = ProtectedData.Protect(plainBytes, null, DataProtectionScope.CurrentUser);
                 File.WriteAllBytes(path, cipherBytes);
             }
-            catch
+            catch (Exception ex)
             {
+                AppLogger.Warn("DangNhap.SaveRememberedCredentials", "Không thể lưu thông tin đăng nhập.", ex);
             }
         }
 
@@ -361,6 +387,12 @@ namespace AquaBill.WinForms.Forms
             txtUsername.Text = string.Empty;
             txtPassword.Text = string.Empty;
             chkRemember.Checked = false;
+
+            if (!IsRememberPasswordAllowed())
+            {
+                ClearRememberedCredentials();
+                return;
+            }
 
             try
             {
@@ -385,8 +417,9 @@ namespace AquaBill.WinForms.Forms
                 }
                 ClearRememberedCredentials();
             }
-            catch
+            catch (Exception ex)
             {
+                AppLogger.Warn("DangNhap.LoadRememberedCredentials", "Không thể đọc thông tin đăng nhập đã lưu.", ex);
                 ClearRememberedCredentials();
             }
         }
@@ -394,13 +427,28 @@ namespace AquaBill.WinForms.Forms
         private void OnLoginClick(object sender, EventArgs e)
         {
             lblError.Text = string.Empty;
+            btnLogin.Enabled = false;
             try
             {
                 UserInfo user;
                 string err;
                 if (AuthService.Login(txtUsername.Text, txtPassword.Text, out user, out err))
                 {
-                    if (chkRemember.Checked)
+                    if (user.MustChangePassword)
+                    {
+                        using (ChangePasswordDialog pwdDlg = new ChangePasswordDialog(true))
+                        {
+                            if (pwdDlg.ShowDialog(this) != DialogResult.OK)
+                            {
+                                AuthService.Logout();
+                                ClearRememberedCredentials();
+                                lblError.Text = "Bạn phải đổi mật khẩu trước khi tiếp tục sử dụng hệ thống.";
+                                return;
+                            }
+                        }
+                    }
+
+                    if (IsRememberPasswordAllowed() && chkRemember.Checked && !user.MustChangePassword)
                     {
                         SaveRememberedCredentials(txtUsername.Text.Trim(), txtPassword.Text);
                     }
@@ -417,7 +465,8 @@ namespace AquaBill.WinForms.Forms
                             chkShowPass.Checked = false;
                             txtPassword.UseSystemPasswordChar = true;
                             lblError.Text = string.Empty;
-                            if (chkRemember.Checked)
+                            ApplyRememberPolicy();
+                            if (IsRememberPasswordAllowed() && chkRemember.Checked)
                             {
                                 LoadRememberedCredentials();
                             }
@@ -454,7 +503,15 @@ namespace AquaBill.WinForms.Forms
             }
             catch (Exception ex)
             {
+                AppLogger.Error("DangNhap.OnLoginClick", "Không thể kết nối SQL Server khi đăng nhập.", ex);
                 lblError.Text = "Không thể kết nối SQL Server: " + ex.Message;
+            }
+            finally
+            {
+                if (!IsDisposed)
+                {
+                    btnLogin.Enabled = true;
+                }
             }
         }
     }

@@ -85,12 +85,15 @@ namespace AquaBill.WinForms.Forms
 
             ToolStripMenuItem mnuAccount = new ToolStripMenuItem("Thông tin tài khoản");
             mnuAccount.Click += OnAccountInfoClick;
+            ToolStripMenuItem mnuChangePassword = new ToolStripMenuItem("Đổi mật khẩu...");
+            mnuChangePassword.Click += OnChangePasswordClick;
             ToolStripMenuItem mnuLogout = new ToolStripMenuItem("Đăng xuất");
             mnuLogout.Click += delegate { PerformLogout(); };
             ToolStripMenuItem mnuExit = new ToolStripMenuItem("Thoát");
             mnuExit.Click += delegate { this.Close(); };
 
             mnuSystem.DropDownItems.Add(mnuAccount);
+            mnuSystem.DropDownItems.Add(mnuChangePassword);
             mnuSystem.DropDownItems.Add(mnuLogout);
             mnuSystem.DropDownItems.Add(new ToolStripSeparator());
             mnuSystem.DropDownItems.Add(mnuExit);
@@ -566,15 +569,23 @@ namespace AquaBill.WinForms.Forms
                 MessageBoxIcon.Information);
         }
 
+        private void OnChangePasswordClick(object sender, EventArgs e)
+        {
+            using (ChangePasswordDialog dlg = new ChangePasswordDialog(false))
+            {
+                dlg.ShowDialog(this);
+            }
+        }
+
         private void OnHelpGuideClick(object sender, EventArgs e)
         {
             UiTheme.ShowMessage(
                 "QUY TRÌNH NGHIỆP VỤ AQUABILL:\n\n" +
                 "1. Quản lý -> Khách hàng, Đồng hồ nước, Nhóm khách hàng.\n" +
-                "2. Nghiệp vụ -> Ghi chỉ số nước theo kỳ.\n" +
-                "3. Nghiệp vụ -> Biểu giá bậc thang & Lập hóa đơn.\n" +
+                "2. Nghiệp vụ -> Ghi chỉ số nước theo kỳ (có kiểm tra ngưỡng bất thường & quản lý kỳ).\n" +
+                "3. Nghiệp vụ -> Biểu giá bậc thang (hỗ trợ phê duyệt Maker-Checker) & Lập phiếu báo.\n" +
                 "4. Nghiệp vụ -> Thanh toán & Theo dõi công nợ quá hạn.\n" +
-                "5. Báo cáo -> Thống kê doanh thu & Trung tâm Báo cáo – In ấn.",
+                "5. Báo cáo -> Thống kê doanh thu & Trung tâm Báo cáo – In ấn nội bộ.",
                 "Hướng dẫn sử dụng",
                 MessageBoxButtons.OK,
                 MessageBoxIcon.Information);
@@ -586,7 +597,8 @@ namespace AquaBill.WinForms.Forms
                 "AquaBill – Phần mềm Quản lý & Tính tiền Nước Sạch\n" +
                 "Nền tảng: Ứng dụng máy tính Windows (.NET Framework 4.8)\n" +
                 "Cơ sở dữ liệu: Microsoft SQL Server 2022 Express\n" +
-                "Báo cáo: Hỗ trợ mẫu in Crystal Reports & Xem trước tích hợp",
+                "Chứng từ & In ấn: Xem trước/In phiếu báo nội bộ (PrintPreview) & mở rộng Crystal Reports.\n" +
+                "Lưu ý: Để phát hành hóa đơn điện tử GTGT hợp pháp, cần tích hợp nhà cung cấp HĐĐT và chữ ký số.",
                 "Giới thiệu phần mềm AquaBill",
                 MessageBoxButtons.OK,
                 MessageBoxIcon.Information);

@@ -49,10 +49,13 @@ namespace AquaBill.WinForms.Forms
             ErpButton btnReset = new ErpButton { Text = "Đặt lại mật khẩu", Kind = ErpButtonKind.Secondary, Icon = ErpIcon.Edit, Width = 148, Margin = new Padding(0, 2, 8, 2) };
             btnReset.Click += OnResetPasswordClick;
 
+            ErpButton btnUnlock = new ErpButton { Text = "Mở khóa ĐN", Kind = ErpButtonKind.Secondary, Icon = ErpIcon.Shield, Width = 114, Margin = new Padding(0, 2, 8, 2) };
+            btnUnlock.Click += OnUnlockClick;
+
             ErpButton btnRefresh = new ErpButton { Text = "Làm mới", Kind = ErpButtonKind.Secondary, Icon = ErpIcon.Refresh, Width = 106, Margin = new Padding(0, 2, 4, 2) };
             btnRefresh.Click += delegate { LoadData(); };
 
-            flow.Controls.AddRange(new Control[] { searchWrap, btnAdd, btnToggle, btnReset, btnRefresh });
+            flow.Controls.AddRange(new Control[] { searchWrap, btnAdd, btnToggle, btnReset, btnUnlock, btnRefresh });
             UiTheme.RegisterFlexToolbarControl(toolbar, flow, searchWrap, 225, 440);
 
             grid = new DataGridView();
@@ -137,24 +140,45 @@ namespace AquaBill.WinForms.Forms
             catch (Exception ex) { UiTheme.ShowMessage("Lỗi cập nhật tài khoản: " + ex.Message, "AquaBill", MessageBoxButtons.OK, MessageBoxIcon.Error); }
         }
 
+        private void OnUnlockClick(object sender, EventArgs e)
+        {
+            UserInfo u = GetSelected();
+            if (u == null) return;
+            try
+            {
+                AppRepositories.UnlockUserAccount(u.Id);
+                UiTheme.ShowMessage("Đã xóa bộ đếm khóa tạm cho tài khoản " + u.Username + ".", "AquaBill", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                LoadData();
+            }
+            catch (Exception ex)
+            {
+                UiTheme.ShowMessage("Lỗi mở khóa: " + ex.Message, "AquaBill", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
+        }
+
         private void OnResetPasswordClick(object sender, EventArgs e)
         {
             UserInfo u = GetSelected();
             if (u == null) return;
-            using (Form dlg = new Form { Text = "Đặt lại mật khẩu - " + u.Username, Width = 410, Height = 190 })
+            using (Form dlg = new Form { Text = "Đặt lại mật khẩu - " + u.Username, Width = 440, Height = 205 })
             {
                 UiTheme.StyleModalDialog(dlg);
-                Label l = new Label { Text = "Mật khẩu mới (>= 6 ký tự):", Location = new Point(20, 22), AutoSize = true, Font = UiTheme.FontBold };
-                TextBox txt = new TextBox { Location = new Point(20, 48), Width = 354, UseSystemPasswordChar = true, BorderStyle = BorderStyle.FixedSingle };
+                Label l = new Label { Text = "Mật khẩu mới (>= 8 ký tự, gồm hoa, thường, số):", Location = new Point(20, 22), AutoSize = true, Font = UiTheme.FontBold };
+                TextBox txt = new TextBox { Location = new Point(20, 48), Width = 384, UseSystemPasswordChar = true, BorderStyle = BorderStyle.FixedSingle };
                 ErpButton btn = new ErpButton { Text = "Cập nhật", Kind = ErpButtonKind.Primary, Width = 120 };
-                UiTheme.AlignBottomRight(dlg, btn, 96, 20);
+                UiTheme.AlignBottomRight(dlg, btn, 108, 20);
                 btn.Click += delegate
                 {
-                    if ((txt.Text ?? "").Length < 6) { UiTheme.ShowMessage("Mật khẩu tối thiểu 6 ký tự."); return; }
+                    string err;
+                    if (!AquaBill.WinForms.Data.PasswordHasher.ValidatePasswordStrength(txt.Text, u.Username, out err))
+                    {
+                        UiTheme.ShowMessage(err, "Chính sách mật khẩu");
+                        return;
+                    }
                     try
                     {
                         AppRepositories.ResetUserPassword(u.Id, txt.Text);
-                        UiTheme.ShowMessage("Đặt lại mật khẩu thành công.", "AquaBill", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                        UiTheme.ShowMessage("Đặt lại mật khẩu thành công (tài khoản sẽ phải đổi mật khẩu khi đăng nhập).", "AquaBill", MessageBoxButtons.OK, MessageBoxIcon.Information);
                         dlg.Close();
                     }
                     catch (Exception ex) { UiTheme.ShowMessage("Lỗi đặt lại mật khẩu: " + ex.Message, "AquaBill", MessageBoxButtons.OK, MessageBoxIcon.Error); }
@@ -187,25 +211,31 @@ namespace AquaBill.WinForms.Forms
                 Label l1 = new Label { Text = "Tên đăng nhập *", Location = new Point(20, 24), AutoSize = true, Font = UiTheme.FontBold };
                 TextBox tUser = new TextBox { Location = new Point(175, 20), Width = 260, BorderStyle = BorderStyle.FixedSingle };
 
-                Label l2 = new Label { Text = "Mật khẩu *", Location = new Point(20, 64), AutoSize = true, Font = UiTheme.FontBold };
-                TextBox tPass = new TextBox { Location = new Point(175, 60), Width = 260, UseSystemPasswordChar = true, Text = "123456", BorderStyle = BorderStyle.FixedSingle };
+                Label l2 = new Label { Text = "Mật khẩu * (hoa+thường+số)", Location = new Point(20, 64), AutoSize = true, Font = UiTheme.FontBold };
+                TextBox tPass = new TextBox { Location = new Point(195, 60), Width = 240, UseSystemPasswordChar = true, Text = "", BorderStyle = BorderStyle.FixedSingle };
 
                 Label l3 = new Label { Text = "Họ và tên *", Location = new Point(20, 104), AutoSize = true, Font = UiTheme.FontBold };
-                TextBox tName = new TextBox { Location = new Point(175, 100), Width = 260, BorderStyle = BorderStyle.FixedSingle };
+                TextBox tName = new TextBox { Location = new Point(195, 100), Width = 240, BorderStyle = BorderStyle.FixedSingle };
 
                 Label l4 = new Label { Text = "Email", Location = new Point(20, 144), AutoSize = true, Font = UiTheme.FontBold };
-                TextBox tEmail = new TextBox { Location = new Point(175, 140), Width = 260, BorderStyle = BorderStyle.FixedSingle };
+                TextBox tEmail = new TextBox { Location = new Point(195, 140), Width = 240, BorderStyle = BorderStyle.FixedSingle };
 
                 Label l5 = new Label { Text = "Vai trò", Location = new Point(20, 184), AutoSize = true, Font = UiTheme.FontBold };
-                ComboBox cboRole = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Location = new Point(175, 180), Width = 260, DataSource = rolesDt, DisplayMember = "role_name", ValueMember = "id" };
+                ComboBox cboRole = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Location = new Point(195, 180), Width = 240, DataSource = rolesDt, DisplayMember = "role_name", ValueMember = "id" };
 
                 ErpButton btnSave = new ErpButton { Text = "Tạo tài khoản", Kind = ErpButtonKind.Primary, Width = 148 };
                 UiTheme.AlignBottomRight(dlg, btnSave, 236, 24);
                 btnSave.Click += delegate
                 {
-                    if (string.IsNullOrWhiteSpace(tUser.Text) || string.IsNullOrWhiteSpace(tName.Text) || (tPass.Text ?? "").Length < 6)
+                    if (string.IsNullOrWhiteSpace(tUser.Text) || string.IsNullOrWhiteSpace(tName.Text))
                     {
-                        UiTheme.ShowMessage("Nhập đủ tên đăng nhập, họ tên và mật khẩu >= 6 ký tự.");
+                        UiTheme.ShowMessage("Vui lòng nhập tên đăng nhập và họ tên.");
+                        return;
+                    }
+                    string pwdErr;
+                    if (!AquaBill.WinForms.Data.PasswordHasher.ValidatePasswordStrength(tPass.Text, tUser.Text, out pwdErr))
+                    {
+                        UiTheme.ShowMessage(pwdErr, "Chính sách mật khẩu");
                         return;
                     }
                     try

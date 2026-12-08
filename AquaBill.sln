@@ -4,6 +4,8 @@ VisualStudioVersion = 17.0.31903.59
 MinimumVisualStudioVersion = 10.0.40219.1
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AquaBill.WinForms", "src\AquaBill.WinForms\AquaBill.WinForms.csproj", "{B1F94E10-7A42-4B8E-9C11-2D3F8E9A1001}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AquaBill.Tests", "tests\AquaBill.Tests\AquaBill.Tests.csproj", "{C2A85F21-8B53-4C9F-A022-3E4A9F8B2002}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -14,5 +16,9 @@ Global
 		{B1F94E10-7A42-4B8E-9C11-2D3F8E9A1001}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{B1F94E10-7A42-4B8E-9C11-2D3F8E9A1001}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{B1F94E10-7A42-4B8E-9C11-2D3F8E9A1001}.Release|Any CPU.Build.0 = Release|Any CPU
+		{C2A85F21-8B53-4C9F-A022-3E4A9F8B2002}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{C2A85F21-8B53-4C9F-A022-3E4A9F8B2002}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{C2A85F21-8B53-4C9F-A022-3E4A9F8B2002}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{C2A85F21-8B53-4C9F-A022-3E4A9F8B2002}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 EndGlobal

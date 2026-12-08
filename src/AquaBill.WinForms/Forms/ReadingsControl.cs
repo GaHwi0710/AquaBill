@@ -15,6 +15,10 @@ namespace AquaBill.WinForms.Forms
         private DataGridView grid;
         private TextBox txtSearch;
         private ComboBox cboInvoiceFilter;
+        private CheckBox chkIncludeVoided;
+        private UiPagerBar pager;
+        private int currentPage = 1;
+        private const int PageSize = 50;
         private List<MeterReading> allReadings = new List<MeterReading>();
 
         public ReadingsControl()
@@ -38,42 +42,66 @@ namespace AquaBill.WinForms.Forms
 
             txtSearch = new TextBox();
             UiTheme.SetPlaceholder(txtSearch, "Tìm mã đồng hồ, khách hàng...");
-            txtSearch.TextChanged += delegate { BindGrid(); };
+            txtSearch.TextChanged += delegate { currentPage = 1; LoadData(); };
             ErpCard searchWrap = UiTheme.CreateInputWrapper(txtSearch, 210, new Padding(0, 2, 8, 2));
 
             cboInvoiceFilter = new ComboBox();
             cboInvoiceFilter.Items.AddRange(new object[] { "Mọi trạng thái", "Chờ lập HĐ", "Đã lập HĐ" });
             cboInvoiceFilter.SelectedIndex = 0;
             cboInvoiceFilter.SelectedIndexChanged += delegate { BindGrid(); };
-            ErpCard filterWrap = UiTheme.CreateComboWrapper(cboInvoiceFilter, 152, new Padding(0, 2, 8, 2));
+            ErpCard filterWrap = UiTheme.CreateComboWrapper(cboInvoiceFilter, 146, new Padding(0, 2, 8, 2));
 
-            ErpButton btnAdd = new ErpButton { Text = "Ghi chỉ số", Kind = ErpButtonKind.Primary, Icon = ErpIcon.Plus, Width = 116, Margin = new Padding(0, 2, 8, 2) };
+            chkIncludeVoided = new CheckBox
+            {
+                Text = "Hiện đã hủy",
+                AutoSize = true,
+                Font = UiTheme.FontSubtitle,
+                ForeColor = UiTheme.TextSecondary,
+                Margin = new Padding(0, 10, 8, 2)
+            };
+            chkIncludeVoided.CheckedChanged += delegate { currentPage = 1; LoadData(); };
+
+            ErpButton btnAdd = new ErpButton { Text = "Ghi chỉ số", Kind = ErpButtonKind.Primary, Icon = ErpIcon.Plus, Width = 114, Margin = new Padding(0, 2, 8, 2) };
             btnAdd.Enabled = AuthService.HasRole("admin", "reader");
             btnAdd.Click += delegate { OpenRecordDialog(); };
 
-            ErpButton btnDelete = new ErpButton { Text = "Xóa", Kind = ErpButtonKind.Danger, Icon = ErpIcon.Trash, Width = 84, Margin = new Padding(0, 2, 8, 2) };
-            btnDelete.Enabled = AuthService.HasRole("admin", "reader");
-            btnDelete.Click += OnDeleteClick;
+            ErpButton btnVoid = new ErpButton { Text = "Hủy chỉ số", Kind = ErpButtonKind.Danger, Icon = ErpIcon.Trash, Width = 112, Margin = new Padding(0, 2, 8, 2) };
+            btnVoid.Enabled = AuthService.HasRole("admin", "reader", "manager");
+            btnVoid.Click += OnDeleteClick;
 
-            ErpButton btnImport = new ErpButton { Text = "Nhập Excel", Kind = ErpButtonKind.Secondary, Icon = ErpIcon.Clipboard, Width = 112, Margin = new Padding(0, 2, 8, 2) };
+            ErpButton btnPeriods = new ErpButton { Text = "Kỳ cước", Kind = ErpButtonKind.Secondary, Icon = ErpIcon.Settings, Width = 96, Margin = new Padding(0, 2, 8, 2) };
+            btnPeriods.Enabled = AuthService.HasRole("admin", "accountant", "manager");
+            btnPeriods.Click += delegate
+            {
+                using (BillingPeriodsDialog dlg = new BillingPeriodsDialog())
+                {
+                    dlg.ShowDialog(this);
+                    LoadData();
+                }
+            };
+
+            ErpButton btnImport = new ErpButton { Text = "Nhập Excel", Kind = ErpButtonKind.Secondary, Icon = ErpIcon.Clipboard, Width = 108, Margin = new Padding(0, 2, 8, 2) };
             btnImport.Enabled = AuthService.HasRole("admin", "reader");
             btnImport.Click += OnImportExcelClick;
 
-            ErpButton btnExport = new ErpButton { Text = "Xuất Excel", Kind = ErpButtonKind.Secondary, Icon = ErpIcon.BarChart, Width = 112, Margin = new Padding(0, 2, 8, 2) };
+            ErpButton btnExport = new ErpButton { Text = "Xuất Excel", Kind = ErpButtonKind.Secondary, Icon = ErpIcon.BarChart, Width = 108, Margin = new Padding(0, 2, 8, 2) };
             btnExport.Click += OnExportExcelClick;
 
-            ErpButton btnPrintBook = new ErpButton { Text = "In sổ chỉ số", Kind = ErpButtonKind.Secondary, Icon = ErpIcon.Printer, Width = 122, Margin = new Padding(0, 2, 8, 2) };
+            ErpButton btnPrintBook = new ErpButton { Text = "In sổ chỉ số", Kind = ErpButtonKind.Secondary, Icon = ErpIcon.Printer, Width = 118, Margin = new Padding(0, 2, 8, 2) };
             btnPrintBook.Click += OnPrintReadingBookClick;
 
-            ErpButton btnRefresh = new ErpButton { Text = "Làm mới", Kind = ErpButtonKind.Secondary, Icon = ErpIcon.Refresh, Width = 102, Margin = new Padding(0, 2, 4, 2) };
+            ErpButton btnRefresh = new ErpButton { Text = "Làm mới", Kind = ErpButtonKind.Secondary, Icon = ErpIcon.Refresh, Width = 98, Margin = new Padding(0, 2, 4, 2) };
             btnRefresh.Click += delegate { LoadData(); };
 
-            flow.Controls.AddRange(new Control[] { searchWrap, filterWrap, btnAdd, btnDelete, btnImport, btnExport, btnPrintBook, btnRefresh });
+            flow.Controls.AddRange(new Control[] { searchWrap, filterWrap, chkIncludeVoided, btnAdd, btnVoid, btnPeriods, btnImport, btnExport, btnPrintBook, btnRefresh });
             UiTheme.RegisterFlexToolbarControl(toolbar, flow, searchWrap, 210, 440);
 
             grid = new DataGridView();
             UiTheme.StyleGrid(grid);
             ErpCard gridCard = UiTheme.WrapGridInCard(grid);
+            pager = new UiPagerBar();
+            pager.PageChanged += delegate(int nextPage) { currentPage = nextPage; LoadData(); };
+            gridCard.Controls.Add(pager);
 
             Controls.Add(gridCard);
             Controls.Add(spacer);
@@ -83,12 +111,16 @@ namespace AquaBill.WinForms.Forms
 
         private void LoadData()
         {
+            string kw = txtSearch != null ? txtSearch.Text : string.Empty;
+            bool includeVoided = chkIncludeVoided != null && chkIncludeVoided.Checked;
+            int page = currentPage;
             UiTheme.RunAsync(
                 this,
-                delegate { return AppRepositories.GetReadings(); },
-                delegate(List<MeterReading> data)
+                delegate { return AppRepositories.GetReadingsPaged(kw, "all", includeVoided, page, PageSize); },
+                delegate(PagedResult<MeterReading> data)
                 {
-                    allReadings = data;
+                    allReadings = data.Items ?? new List<MeterReading>();
+                    pager.SetState(data.PageIndex, data.PageSize, data.TotalCount);
                     BindGrid();
                 },
                 delegate(Exception ex)
@@ -150,14 +182,47 @@ namespace AquaBill.WinForms.Forms
 
             foreach (MeterReading r in filtered)
             {
-                grid.Rows.Add(r.Id, r.Period, r.MeterCode, r.CustomerName, r.PreviousReading, r.CurrentReading, r.Consumption, UiTheme.TranslateReadingType(r.ReadingType), r.Invoiced ? "Đã lập HĐ" : "Chờ lập HĐ");
+                string invText = r.IsVoided
+                    ? ("Đã hủy (" + (string.IsNullOrWhiteSpace(r.VoidReason) ? "không hiệu lực" : r.VoidReason) + ")")
+                    : (r.Invoiced ? "Đã lập HĐ" : "Chờ lập HĐ");
+                grid.Rows.Add(r.Id, r.Period, r.MeterCode, r.CustomerName, r.PreviousReading, r.CurrentReading, r.Consumption, UiTheme.TranslateReadingType(r.ReadingType), invText);
             }
         }
 
         private void OnDeleteClick(object sender, EventArgs e)
         {
-            if (grid.SelectedRows.Count == 0) { UiTheme.ShowMessage("Vui lòng chọn bản ghi chỉ số cần xóa.", "AquaBill"); return; }
+            if (grid.SelectedRows.Count == 0) { UiTheme.ShowMessage("Vui lòng chọn bản ghi chỉ số cần hủy/xóa.", "AquaBill"); return; }
             int id = Convert.ToInt32(grid.SelectedRows[0].Cells["Id"].Value);
+            MeterReading sel = allReadings.FirstOrDefault(x => x.Id == id);
+            if (sel != null && sel.IsVoided)
+            {
+                UiTheme.ShowMessage("Bản ghi chỉ số này đã bị hủy hiệu lực trước đó.", "AquaBill");
+                return;
+            }
+            if (sel != null && sel.Invoiced)
+            {
+                UiTheme.ShowMessage("Chỉ số đang gắn với chứng từ còn hiệu lực. Vui lòng hủy chứng từ trước khi hủy hiệu lực chỉ số.", "AquaBill", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
+
+            if (AquaBill.WinForms.Data.DbSchemaCapabilities.Current().HasReadingVoidColumns)
+            {
+                string reason;
+                if (!UiTheme.ShowInputPrompt(this, "Hủy hiệu lực chỉ số #" + id,
+                    "Nhập lý do hủy hiệu lực chỉ số (sẽ bảo toàn lịch sử & cho phép ghi lại chỉ số đúng cho kỳ này):", out reason, true))
+                {
+                    return;
+                }
+                try
+                {
+                    AppRepositories.VoidReading(id, reason);
+                    UiTheme.ShowMessage("Đã hủy hiệu lực chỉ số và đồng bộ lại chỉ số gần nhất của đồng hồ.", "AquaBill", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    LoadData();
+                }
+                catch (Exception ex) { UiTheme.ShowMessage(ex.Message, "Không thể hủy chỉ số", MessageBoxButtons.OK, MessageBoxIcon.Warning); }
+                return;
+            }
+
             if (UiTheme.ShowMessage("Xác nhận xóa bản ghi chỉ số này?", "Xác nhận", MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes) return;
             try
             {
@@ -174,7 +239,11 @@ namespace AquaBill.WinForms.Forms
             List<string> periods;
             try
             {
-                meters = AppRepositories.GetWaterMeters().Where(m => m.Status == "active").ToList();
+                HashSet<int> activeCustIds = new HashSet<int>(
+                    AppRepositories.GetCustomersPaged(null, null, "active", 1, 5000).Items.Select(c => c.Id));
+                meters = AppRepositories.GetWaterMeters()
+                    .Where(m => m.Status != "replaced" && activeCustIds.Contains(m.CustomerId))
+                    .ToList();
                 periods = AppRepositories.GetBillingPeriodCodes();
             }
             catch (Exception ex)
@@ -232,6 +301,35 @@ namespace AquaBill.WinForms.Forms
                     ForeColor = UiTheme.Primary
                 };
 
+                decimal pendingOldCons = 0m;
+                Action refreshMeterState = delegate
+                {
+                    WaterMeter m = cboMeter.SelectedItem as WaterMeter;
+                    pendingOldCons = 0m;
+                    if (m != null)
+                    {
+                        numPrev.Value = m.LastReading;
+                        numCurr.Value = m.LastReading;
+                        try { pendingOldCons = AppRepositories.GetPendingReplacementConsumption(m.Id); }
+                        catch { pendingOldCons = 0m; }
+
+                        if (pendingOldCons > 0m)
+                        {
+                            cboType.SelectedIndex = 2;
+                            cboType.Enabled = false;
+                        }
+                        else if (string.Equals(m.Status, "broken", StringComparison.OrdinalIgnoreCase))
+                        {
+                            cboType.SelectedIndex = 3;
+                            cboType.Enabled = false;
+                        }
+                        else
+                        {
+                            cboType.Enabled = true;
+                        }
+                    }
+                };
+
                 Action updateCalcPreview = delegate
                 {
                     string rType = UiTheme.GetOptionValue(cboType, "normal");
@@ -239,9 +337,11 @@ namespace AquaBill.WinForms.Forms
                     try
                     {
                         decimal? maxScale = rType == "rollover" ? (decimal?)numMax.Value : null;
-                        decimal q = BillingCalculator.ComputeConsumption(numPrev.Value, numCurr.Value, rType, maxScale);
+                        decimal q = BillingCalculator.ComputeConsumption(numPrev.Value, numCurr.Value, rType, maxScale, pendingOldCons);
                         lblCalcPreview.ForeColor = UiTheme.Primary;
-                        lblCalcPreview.Text = string.Format("Sản lượng tiêu thụ tạm tính: {0:0.##} m³", q);
+                        lblCalcPreview.Text = pendingOldCons > 0m
+                            ? string.Format("Sản lượng tạm tính: {0:0.##} m³ (gồm +{1:0.##} m³ đồng hồ cũ chưa lập HĐ)", q, pendingOldCons)
+                            : string.Format("Sản lượng tiêu thụ tạm tính: {0:0.##} m³", q);
                     }
                     catch (Exception ex)
                     {
@@ -250,17 +350,12 @@ namespace AquaBill.WinForms.Forms
                     }
                 };
 
-                cboMeter.SelectedIndexChanged += delegate
-                {
-                    WaterMeter m = cboMeter.SelectedItem as WaterMeter;
-                    if (m != null) { numPrev.Value = m.LastReading; numCurr.Value = m.LastReading; }
-                    updateCalcPreview();
-                };
+                cboMeter.SelectedIndexChanged += delegate { refreshMeterState(); updateCalcPreview(); };
                 numPrev.ValueChanged += delegate { updateCalcPreview(); };
                 numCurr.ValueChanged += delegate { updateCalcPreview(); };
                 cboType.SelectedIndexChanged += delegate { updateCalcPreview(); };
                 numMax.ValueChanged += delegate { updateCalcPreview(); };
-                if (meters.Count > 0) { numPrev.Value = meters[0].LastReading; numCurr.Value = meters[0].LastReading; }
+                refreshMeterState();
                 updateCalcPreview();
 
                 ErpButton btnSave = new ErpButton { Text = "Lưu chỉ số", Kind = ErpButtonKind.Primary, Width = 140 };
@@ -272,17 +367,38 @@ namespace AquaBill.WinForms.Forms
                         UiTheme.ShowMessage("Vui lòng chọn đồng hồ nước.", "Lỗi nhập liệu");
                         return;
                     }
+                    btnSave.Enabled = false;
                     try
                     {
+                        int meterId = Convert.ToInt32(cboMeter.SelectedValue);
                         string rType = UiTheme.GetOptionValue(cboType, "normal");
                         decimal? maxScale = rType == "rollover" ? (decimal?)numMax.Value : null;
+                        decimal candidateCons = BillingCalculator.ComputeConsumption(numPrev.Value, numCurr.Value, rType, maxScale, pendingOldCons);
+
+                        ConsumptionAnomalyCheckResult anom = AppRepositories.CheckConsumptionAnomaly(meterId, candidateCons);
+                        string finalNote = string.Empty;
+                        if (anom.IsAnomaly)
+                        {
+                            if (UiTheme.ShowMessage(anom.WarningMessage, "Cảnh báo tiêu thụ bất thường",
+                                MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes)
+                            {
+                                return;
+                            }
+                            finalNote = string.Format("Xác nhận lưu bất thường ({0:0.##} m³ > {1:0.##}x TB {2:0.##} m³)",
+                                anom.CurrentConsumption, anom.ThresholdMultiplier, anom.AveragePrevious);
+                        }
+
                         int? uid = AuthService.CurrentUser != null ? (int?)AuthService.CurrentUser.Id : null;
-                        AppRepositories.RecordReading(cboPeriod.Text, Convert.ToInt32(cboMeter.SelectedValue),
-                            numPrev.Value, numCurr.Value, rType, maxScale, DateTime.Today, uid, "");
+                        AppRepositories.RecordReading(cboPeriod.Text, meterId,
+                            numPrev.Value, numCurr.Value, rType, maxScale, DateTime.Today, uid, finalNote);
                         dlg.DialogResult = DialogResult.OK;
                         dlg.Close();
                     }
                     catch (Exception ex) { UiTheme.ShowMessage(ex.Message, "Lỗi nhập chỉ số"); }
+                    finally
+                    {
+                        if (!dlg.IsDisposed) btnSave.Enabled = true;
+                    }
                 };
 
                 dlg.Controls.AddRange(new Control[] { l1, cboPeriod, l2, cboMeter, l3, numPrev, l4, numCurr, l5, cboType, l6, numMax, lblCalcPreview, btnSave });
@@ -296,18 +412,9 @@ namespace AquaBill.WinForms.Forms
 
         private void OnExportExcelClick(object sender, EventArgs e)
         {
-            if (allReadings == null || allReadings.Count == 0)
-            {
-                UiTheme.ShowMessage("Không có dữ liệu chỉ số để xuất Excel.", "AquaBill");
-                return;
-            }
-            string q = (txtSearch.Text ?? string.Empty).Trim().ToLowerInvariant();
+            string kw = (txtSearch.Text ?? string.Empty).Trim();
+            bool includeVoided = chkIncludeVoided != null && chkIncludeVoided.Checked;
             int fIdx = cboInvoiceFilter.SelectedIndex;
-            List<MeterReading> snapshot = allReadings.Where(r =>
-                (string.IsNullOrEmpty(q) || r.MeterCode.ToLowerInvariant().Contains(q) || r.CustomerName.ToLowerInvariant().Contains(q)) &&
-                (fIdx <= 0 || (fIdx == 1 && !r.Invoiced) || (fIdx == 2 && r.Invoiced))
-            ).ToList();
-            if (snapshot.Count == 0) { UiTheme.ShowMessage("Không có dòng chỉ số phù hợp bộ lọc.", "AquaBill"); return; }
 
             using (SaveFileDialog sfd = new SaveFileDialog { Filter = "Excel Workbook (*.xlsx)|*.xlsx", FileName = "AquaBill_ChiSoNuoc.xlsx" })
             {
@@ -320,16 +427,21 @@ namespace AquaBill.WinForms.Forms
                     new ExcelColumnDef("Khách hàng", ExcelCellFormat.Text, ExcelAlign.Left, false, x => ((MeterReading)x).CustomerName),
                     new ExcelColumnDef("Đầu kỳ", ExcelCellFormat.Quantity, ExcelAlign.Right, false, x => ((MeterReading)x).PreviousReading),
                     new ExcelColumnDef("Cuối kỳ", ExcelCellFormat.Quantity, ExcelAlign.Right, false, x => ((MeterReading)x).CurrentReading),
+                    new ExcelColumnDef("Cộng ĐH cũ", ExcelCellFormat.Quantity, ExcelAlign.Right, false, x => ((MeterReading)x).ReplacementOldConsumption),
                     new ExcelColumnDef("Tiêu thụ (m³)", ExcelCellFormat.Quantity, ExcelAlign.Right, true, x => ((MeterReading)x).Consumption),
                     new ExcelColumnDef("Loại ghi", ExcelCellFormat.Text, ExcelAlign.Center, false, x => ((MeterReading)x).ReadingType),
                     new ExcelColumnDef("Ngày ghi", ExcelCellFormat.Date, ExcelAlign.Center, false, x => ((MeterReading)x).ReadingDate),
-                    new ExcelColumnDef("Trạng thái HĐ", ExcelCellFormat.Text, ExcelAlign.Center, false, x => ((MeterReading)x).Invoiced ? "Đã lập HĐ" : "Chờ lập HĐ")
+                    new ExcelColumnDef("Trạng thái HĐ", ExcelCellFormat.Text, ExcelAlign.Center, false, x => ((MeterReading)x).IsVoided ? "Đã hủy" : (((MeterReading)x).Invoiced ? "Đã lập HĐ" : "Chờ lập HĐ"))
                 };
 
                 UiTheme.RunAsync(
                     this,
                     delegate
                     {
+                        List<MeterReading> raw = AppRepositories.GetReadingsPaged(kw, "all", includeVoided, 1, 5000).Items;
+                        List<MeterReading> snapshot = raw.Where(r => fIdx <= 0 || (fIdx == 1 && !r.Invoiced) || (fIdx == 2 && r.Invoiced)).ToList();
+                        if (snapshot.Count == 0)
+                            throw new InvalidOperationException("Không có dòng chỉ số phù hợp bộ lọc để xuất Excel.");
                         ExcelService.ExportWorkbook(path, "BẢNG KÊ CHỈ SỐ NƯỚC THEO KỲ",
                             string.Format("Ngày xuất: {0:dd/MM/yyyy HH:mm} | Tổng số bản ghi: {1}", DateTime.Now, snapshot.Count), cols, snapshot);
                         return true;

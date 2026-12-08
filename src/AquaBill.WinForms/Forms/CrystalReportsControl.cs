@@ -98,10 +98,10 @@ namespace AquaBill.WinForms.Forms
             leftStack.Controls.Add(lblLeftHdr);
 
             const int cardWidth = 282;
-            AddOptionCard(leftStack, cardWidth, 0, "1. Hóa đơn GTGT Tiền nước sạch", "Theo NĐ 70/2025 & TT 32/2025/TT-BTC (chi tiết bậc giá, VAT, BVMT).");
+            AddOptionCard(leftStack, cardWidth, 0, "1. Phiếu báo Tiền nước & Bảng kê (Nội bộ)", "Bảng kê chi tiết bậc giá, VAT, BVMT (không thay thế HĐĐT GTGT).");
             AddOptionCard(leftStack, cardWidth, 1, "2. Báo cáo Doanh thu & Sản lượng", "Tổng hợp doanh thu, sản lượng, đã thu, còn nợ (TT 99/2025/TT-BTC).");
             AddOptionCard(leftStack, cardWidth, 2, "3. Báo cáo Công nợ (Mẫu S31-DN)", "Tổng hợp công nợ phải thu TK 131 theo tuổi nợ (TT 99/2025/TT-BTC).");
-            AddOptionCard(leftStack, cardWidth, 3, "4. Bảng kê Bán ra (01-1/GTGT)", "Bảng kê hóa đơn chịu thuế GTGT 5% (TT 80/2021 & NĐ 70/2025).");
+            AddOptionCard(leftStack, cardWidth, 3, "4. Bảng kê chứng từ nước (Nội bộ)", "Tổng hợp chứng từ phát sinh để đối chiếu nội bộ.");
             AddOptionCard(leftStack, cardWidth, 4, "5. Sổ ghi chỉ số Đồng hồ nước", "Danh sách ghi chỉ số theo kỳ, tổng sản lượng và xác nhận kiểm soát.");
             AddOptionCard(leftStack, cardWidth, 5, "6. Phiếu đăng ký sử dụng nước", "Tiếp nhận đăng ký, khảo sát và xác nhận lắp đặt đồng hồ nước.");
             AddOptionCard(leftStack, cardWidth, 6, "7. Hợp đồng dịch vụ cấp nước", "Theo NĐ 117/2007, TT 01/2008/TT-BXD và Luật 19/2023/QH15.");
@@ -528,10 +528,10 @@ namespace AquaBill.WinForms.Forms
                 {
                     return new ReportDataBundle
                     {
-                        Invoices = AppRepositories.GetInvoices(),
-                        Customers = AppRepositories.GetCustomers(),
-                        Payments = AppRepositories.GetPayments(),
-                        Debts = AppRepositories.GetDebtRows()
+                        Invoices = AppRepositories.GetInvoicesPaged(null, "all", "all", 1, 200).Items,
+                        Customers = AppRepositories.GetCustomersPaged(null, null, "all", 1, 200).Items,
+                        Payments = AppRepositories.GetPaymentsPaged(null, 1, 200).Items,
+                        Debts = AppRepositories.GetDebtRowsPaged(null, 1, 200).Items
                     };
                 },
                 delegate(ReportDataBundle data)
@@ -627,7 +627,7 @@ namespace AquaBill.WinForms.Forms
             }
             if (selectedReportIndex == 4)
             {
-                return CrystalReportService.CreateReadingBookSource(AppRepositories.GetReadings());
+                return CrystalReportService.CreateReadingBookSource(AppRepositories.GetReadingsPaged(null, "all", false, 1, 300).Items);
             }
             if (selectedReportIndex == 5 || selectedReportIndex == 6)
             {
@@ -755,7 +755,7 @@ namespace AquaBill.WinForms.Forms
                 }
                 else if (selectedReportIndex == 4)
                 {
-                    CrystalReportService.PreviewReadingBook(AppRepositories.GetReadings());
+                    CrystalReportService.PreviewReadingBook(AppRepositories.GetReadingsPaged(null, "all", false, 1, 300).Items);
                 }
                 else if (selectedReportIndex == 5 || selectedReportIndex == 6)
                 {

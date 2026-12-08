@@ -1,8 +1,20 @@
+-- ============================================================================
+-- AquaBill - Views và Stored Procedures (Chuẩn v2, An toàn đồng thời)
+-- ============================================================================
+
 USE AquaBill;
 GO
 
 SET ANSI_NULLS ON;
 SET QUOTED_IDENTIFIER ON;
+GO
+
+IF OBJECT_ID(N'dbo.seq_payment_tx_code', N'SO') IS NULL
+    CREATE SEQUENCE dbo.seq_payment_tx_code AS BIGINT START WITH 1001 INCREMENT BY 1;
+GO
+
+IF OBJECT_ID(N'dbo.seq_invoice_code', N'SO') IS NULL
+    CREATE SEQUENCE dbo.seq_invoice_code AS BIGINT START WITH 1001 INCREMENT BY 1;
 GO
 
 CREATE OR ALTER VIEW dbo.vw_InvoiceSummary
@@ -15,6 +27,8 @@ SELECT
     c.full_name        AS customer_name,
     c.phone            AS customer_phone,
     c.address          AS customer_address,
+    c.tax_code         AS customer_tax_code,
+    c.citizen_id       AS customer_citizen_id,
     ct.id              AS customer_type_id,
     ct.type_name       AS customer_type_name,
     i.meter_reading_id,
@@ -35,6 +49,9 @@ SELECT
     i.issue_date,
     i.due_date,
     i.status,
+    i.approval_status,
+    i.e_invoice_status,
+    i.e_invoice_lookup_code,
     i.note,
     i.created_at
 FROM dbo.invoices i
@@ -53,6 +70,8 @@ SELECT
     v.customer_name,
     v.customer_phone,
     v.customer_address,
+    v.customer_tax_code,
+    v.customer_citizen_id,
     v.customer_type_name,
     v.period,
     v.tariff_code,
@@ -69,6 +88,7 @@ SELECT
     v.issue_date,
     v.due_date,
     v.status,
+    v.e_invoice_status,
     d.tier_order,
     d.range_label,
     d.quantity,
@@ -142,14 +162,24 @@ BEGIN
         THROW 50001, N'Số tiền thanh toán phải lớn hơn 0.', 1;
     END
 
+    IF @payment_method NOT IN ('cash', 'bank_transfer', 'e_wallet')
+    BEGIN
+        THROW 50006, N'Phương thức thanh toán không hợp lệ.', 1;
+    END
+
     BEGIN TRANSACTION;
 
-    DECLARE @total_amount DECIMAL(18,2), @paid_amount DECIMAL(18,2), @status VARCHAR(20), @remaining DECIMAL(18,2);
+    DECLARE @total_amount DECIMAL(18,2),
+            @paid_amount DECIMAL(18,2),
+            @status VARCHAR(20),
+            @approval_status VARCHAR(20),
+            @remaining DECIMAL(18,2);
 
     SELECT
-        @total_amount = total_amount,
-        @paid_amount  = paid_amount,
-        @status       = status
+        @total_amount    = total_amount,
+        @paid_amount     = paid_amount,
+        @status          = status,
+        @approval_status = approval_status
     FROM dbo.invoices WITH (UPDLOCK, ROWLOCK)
     WHERE id = @invoice_id;
 
@@ -160,14 +190,19 @@ BEGIN
 
     IF @status IN ('draft', 'cancelled')
     BEGIN
-        THROW 50003, N'Không thể thanh toán hóa đơn bản nháp hoặc đã hủy.', 1;
+        THROW 50003, N'Không thể thanh toán chứng từ bản nháp hoặc đã hủy.', 1;
+    END
+
+    IF @approval_status = 'cancel_pending'
+    BEGIN
+        THROW 50007, N'Chứng từ đang chờ duyệt hủy (Maker-Checker), không thể thu tiền.', 1;
     END
 
     SET @remaining = @total_amount - @paid_amount;
 
     IF @remaining <= 0 OR @status = 'paid'
     BEGIN
-        THROW 50004, N'Hóa đơn này đã được thanh toán đủ trước đó.', 1;
+        THROW 50004, N'Chứng từ này đã được thanh toán đủ trước đó.', 1;
     END
 
     IF @amount > @remaining
@@ -175,7 +210,8 @@ BEGIN
         THROW 50005, N'Số tiền thanh toán vượt quá công nợ còn lại.', 1;
     END
 
-    SET @transaction_code = 'GD-' + FORMAT(GETDATE(), 'yyyyMM') + '-' + RIGHT('0000' + CAST(ABS(CHECKSUM(NEWID())) % 10000 AS VARCHAR(4)), 4);
+    DECLARE @seqVal BIGINT = NEXT VALUE FOR dbo.seq_payment_tx_code;
+    SET @transaction_code = 'GD-' + FORMAT(GETDATE(), 'yyyyMM') + '-' + RIGHT('000000' + CAST(@seqVal AS VARCHAR(20)), 6);
 
     INSERT INTO dbo.payments (transaction_code, invoice_id, amount, payment_method, paid_at, collected_by, note)
     VALUES (@transaction_code, @invoice_id, @amount, @payment_method, SYSDATETIME(), @collected_by, @note);

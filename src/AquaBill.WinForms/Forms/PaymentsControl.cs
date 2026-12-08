@@ -233,6 +233,7 @@ namespace AquaBill.WinForms.Forms
                         UiTheme.ShowMessage(string.Format("Số tiền thu phải lớn hơn 0 và không vượt quá dư nợ {0:N0} đ.", opt.Remaining), "Lỗi nhập liệu");
                         return;
                     }
+                    btnSave.Enabled = false;
                     try
                     {
                         int? uid = AuthService.CurrentUser != null ? (int?)AuthService.CurrentUser.Id : null;
@@ -242,6 +243,10 @@ namespace AquaBill.WinForms.Forms
                         dlg.Close();
                     }
                     catch (Exception ex) { UiTheme.ShowMessage(ex.Message, "Lỗi thanh toán"); }
+                    finally
+                    {
+                        if (!dlg.IsDisposed) btnSave.Enabled = true;
+                    }
                 };
 
                 dlg.Controls.AddRange(new Control[] { l1, cboInv, l2, numAmt, l3, cboMethodDlg, l4, tNote, btnSave });

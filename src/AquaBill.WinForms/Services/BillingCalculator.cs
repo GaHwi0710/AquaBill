@@ -9,7 +9,7 @@ namespace AquaBill.WinForms.Services
     {
         public static BillingPreviewResult CalculateWaterBill(decimal consumption, WaterTariff tariff)
         {
-            if (consumption < 0)
+            if (consumption < 0m)
             {
                 throw new ArgumentException("Lượng nước tiêu thụ phải >= 0.");
             }
@@ -17,8 +17,18 @@ namespace AquaBill.WinForms.Services
             {
                 throw new InvalidOperationException("Chưa cấu hình biểu giá bậc thang đang hiệu lực.");
             }
+            if (tariff.TaxRate < 0m || tariff.TaxRate > 1m || tariff.EnvFeeRate < 0m || tariff.EnvFeeRate > 1m)
+            {
+                throw new ArgumentException("Thuế GTGT và phí BVMT phải nằm trong khoảng 0 đến 1 (ví dụ 0.05 cho 5%).");
+            }
 
             List<TariffTier> sorted = tariff.Tiers.OrderBy(t => t.TierOrder).ToList();
+            string tierErr = ValidateContiguousTiers(sorted);
+            if (!string.IsNullOrEmpty(tierErr))
+            {
+                throw new InvalidOperationException("Biểu giá không hợp lệ: " + tierErr);
+            }
+
             List<InvoiceDetail> details = new List<InvoiceDetail>();
             decimal remaining = consumption;
             decimal waterAmount = 0m;
@@ -85,12 +95,21 @@ namespace AquaBill.WinForms.Services
 
         public static decimal ComputeConsumption(decimal prev, decimal curr, string readingType, decimal? maxScale)
         {
-            if (prev < 0 || curr < 0)
+            return ComputeConsumption(prev, curr, readingType, maxScale, 0m);
+        }
+
+        public static decimal ComputeConsumption(decimal prev, decimal curr, string readingType, decimal? maxScale, decimal replacementOldConsumption)
+        {
+            if (prev < 0m || curr < 0m)
             {
                 throw new ArgumentException("Chỉ số nước không được âm.");
             }
+            if (replacementOldConsumption < 0m)
+            {
+                throw new ArgumentException("Sản lượng cộng dồn đồng hồ cũ không được âm.");
+            }
 
-            if (readingType == "normal" || string.IsNullOrEmpty(readingType))
+            if (string.IsNullOrEmpty(readingType) || readingType == "normal")
             {
                 if (curr < prev)
                 {
@@ -109,7 +128,20 @@ namespace AquaBill.WinForms.Services
                 return (maxScale.Value - prev) + curr;
             }
 
-            if (readingType == "replacement" || readingType == "broken_estimate")
+            if (readingType == "replacement")
+            {
+                if (replacementOldConsumption > 0m)
+                {
+                    if (curr < prev)
+                    {
+                        throw new ArgumentException("Chỉ số đồng hồ mới không được nhỏ hơn chỉ số bàn giao.");
+                    }
+                    return (curr - prev) + replacementOldConsumption;
+                }
+                return curr >= prev ? (curr - prev) : curr;
+            }
+
+            if (readingType == "broken_estimate")
             {
                 return curr >= prev ? (curr - prev) : curr;
             }
@@ -142,7 +174,7 @@ namespace AquaBill.WinForms.Services
                 {
                     if (!t.MaxUsage.HasValue)
                     {
-                        return string.Format("Chỉ bậc cuối cùng mới được để trống mức trên (không giới hạn).");
+                        return "Chỉ bậc cuối cùng mới được để trống mức trên (không giới hạn).";
                     }
                     if (sorted[i + 1].MinUsage != t.MaxUsage.Value)
                     {

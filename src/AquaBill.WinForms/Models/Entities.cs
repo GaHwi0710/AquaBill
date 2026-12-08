@@ -14,6 +14,9 @@ namespace AquaBill.WinForms.Models
         public string RoleLabel { get; set; }
         public string Status { get; set; }
         public DateTime? LastLogin { get; set; }
+        public int FailedLoginCount { get; set; }
+        public DateTime? LockedUntil { get; set; }
+        public bool MustChangePassword { get; set; }
     }
 
     public class CustomerType
@@ -32,6 +35,8 @@ namespace AquaBill.WinForms.Models
         public string Phone { get; set; }
         public string Email { get; set; }
         public string Address { get; set; }
+        public string TaxCode { get; set; }
+        public string CitizenId { get; set; }
         public int CustomerTypeId { get; set; }
         public string CustomerTypeName { get; set; }
         public DateTime RegisteredAt { get; set; }
@@ -52,6 +57,16 @@ namespace AquaBill.WinForms.Models
         public string Note { get; set; }
     }
 
+    public class BillingPeriod
+    {
+        public int Id { get; set; }
+        public string PeriodCode { get; set; }
+        public string PeriodName { get; set; }
+        public DateTime StartDate { get; set; }
+        public DateTime EndDate { get; set; }
+        public string Status { get; set; }
+    }
+
     public class MeterReading
     {
         public int Id { get; set; }
@@ -64,13 +79,32 @@ namespace AquaBill.WinForms.Models
         public string Period { get; set; }
         public decimal PreviousReading { get; set; }
         public decimal CurrentReading { get; set; }
+        public decimal ReplacementOldConsumption { get; set; }
         public decimal Consumption { get; set; }
         public string ReadingType { get; set; }
         public decimal? MeterMaxScale { get; set; }
         public DateTime ReadingDate { get; set; }
         public string StaffName { get; set; }
         public bool Invoiced { get; set; }
+        public bool IsVoided { get; set; }
+        public string VoidReason { get; set; }
+        public DateTime? VoidedAt { get; set; }
         public string Note { get; set; }
+    }
+
+    public class MeterReplacement
+    {
+        public int Id { get; set; }
+        public int CustomerId { get; set; }
+        public int OldMeterId { get; set; }
+        public int NewMeterId { get; set; }
+        public DateTime ReplacedAt { get; set; }
+        public decimal OldLastBilledReading { get; set; }
+        public decimal OldFinalReading { get; set; }
+        public decimal OldUnbilledConsumption { get; set; }
+        public decimal NewInitialReading { get; set; }
+        public int? ConsumedInReadingId { get; set; }
+        public string Reason { get; set; }
     }
 
     public class TariffTier
@@ -95,10 +129,18 @@ namespace AquaBill.WinForms.Models
         public DateTime EffectiveFrom { get; set; }
         public DateTime? EffectiveTo { get; set; }
         public string Status { get; set; }
+        public string ApprovalStatus { get; set; }
+        public int? CreatedBy { get; set; }
+        public string CreatedByName { get; set; }
+        public int? ApprovedBy { get; set; }
+        public string ApprovedByName { get; set; }
+        public DateTime? ApprovedAt { get; set; }
+        public string ApprovalNote { get; set; }
         public List<TariffTier> Tiers { get; set; }
 
         public WaterTariff()
         {
+            ApprovalStatus = "approved";
             Tiers = new List<TariffTier>();
         }
     }
@@ -141,6 +183,8 @@ namespace AquaBill.WinForms.Models
         public string CustomerName { get; set; }
         public string CustomerPhone { get; set; }
         public string CustomerAddress { get; set; }
+        public string CustomerTaxCode { get; set; }
+        public string CustomerCitizenId { get; set; }
         public string CustomerTypeName { get; set; }
         public int MeterReadingId { get; set; }
         public int BillingPeriodId { get; set; }
@@ -159,11 +203,25 @@ namespace AquaBill.WinForms.Models
         public DateTime IssueDate { get; set; }
         public DateTime? DueDate { get; set; }
         public string Status { get; set; }
+        public string ApprovalStatus { get; set; }
+        public int? CreatedBy { get; set; }
+        public int? CancelRequestedBy { get; set; }
+        public string CancelRequestedByName { get; set; }
+        public DateTime? CancelRequestedAt { get; set; }
+        public string CancelReason { get; set; }
+        public int? CancelApprovedBy { get; set; }
+        public string CancelApprovedByName { get; set; }
+        public DateTime? CancelApprovedAt { get; set; }
+        public string EInvoiceProvider { get; set; }
+        public string EInvoiceStatus { get; set; }
+        public string EInvoiceLookupCode { get; set; }
         public string Note { get; set; }
         public List<InvoiceDetail> Details { get; set; }
 
         public Invoice()
         {
+            ApprovalStatus = "approved";
+            EInvoiceStatus = "not_issued";
             Details = new List<InvoiceDetail>();
         }
     }
@@ -234,14 +292,26 @@ namespace AquaBill.WinForms.Models
         public decimal DefaultEnvFee { get; set; }
         public int DueDays { get; set; }
         public decimal AnomalyThresholdMultiplier { get; set; }
+        public bool EnableAnomalyWarning { get; set; }
+        public bool EnableMakerChecker { get; set; }
+        public bool AllowRememberPassword { get; set; }
+        public int MaxLoginFailedAttempts { get; set; }
+        public int LockoutMinutes { get; set; }
+        public int Pbkdf2Iterations { get; set; }
+        public int SqlCommandTimeoutSeconds { get; set; }
     }
 
     public class ActivityLog
     {
-        public int Id { get; set; }
+        public long Id { get; set; }
         public string ActorName { get; set; }
+        public string UserRole { get; set; }
         public string Action { get; set; }
         public string EntityType { get; set; }
+        public string EntityId { get; set; }
+        public string Summary { get; set; }
+        public string Details { get; set; }
+        public string MachineName { get; set; }
         public DateTime CreatedAt { get; set; }
     }
 
@@ -258,5 +328,28 @@ namespace AquaBill.WinForms.Models
         public string TypeCode { get; set; }
         public string TypeName { get; set; }
         public int CustomerCount { get; set; }
+    }
+
+    public class ConsumptionAnomalyCheckResult
+    {
+        public bool IsAnomaly { get; set; }
+        public decimal CurrentConsumption { get; set; }
+        public decimal AveragePrevious { get; set; }
+        public decimal ThresholdMultiplier { get; set; }
+        public int ValidHistoryCount { get; set; }
+        public string WarningMessage { get; set; }
+    }
+
+    public class PagedResult<T>
+    {
+        public List<T> Items { get; set; }
+        public int TotalCount { get; set; }
+        public int PageIndex { get; set; }
+        public int PageSize { get; set; }
+
+        public PagedResult()
+        {
+            Items = new List<T>();
+        }
     }
 }

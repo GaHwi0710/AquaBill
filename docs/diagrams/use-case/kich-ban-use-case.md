@@ -1,93 +1,82 @@
-# 3.2.3 XÂY DỰNG KỊCH BẢN CA SỬ DỤNG (USE CASE SCENARIOS) – AQUABILL ERP
+# 3.2.3 XÂY DỰNG KỊCH BẢN CA SỬ DỤNG (USE CASE SCENARIOS) – AQUABILL v2.0
 
-Tài liệu đặc tả kịch bản chuẩn cho 6 ca sử dụng cốt lõi của hệ thống **AquaBill (.NET Framework 4.8 WinForms + SQL Server 2022)**, đồng bộ với mô hình phân quyền 3 tầng (Admin 13/13 > Ban quản lý 11/13 > 3 Nhân viên chuyên môn).
+Tài liệu đặc tả kịch bản cho 6 ca sử dụng cốt lõi của hệ thống **AquaBill (.NET Framework 4.8 WinForms + SQL Server 2022)**, đã cập nhật đồng bộ với mã nguồn thực tế sau rà soát: phân quyền 3 tầng (Admin > Ban quản lý > 3 Nhân viên chuyên môn), xác thực `PBKDF2-SHA256` kèm khóa chống dò mật khẩu, quy trình **Maker–Checker** thực tế, hủy hiệu lực chỉ số (`is_voided`), cộng dồn thay đồng hồ giữa kỳ và cảnh báo tiêu thụ bất thường `2,5 lần`.
+
+> **Lưu ý pháp lý & chứng từ:** Các bản in hiện tại là **Phiếu báo tiền nước & Bảng kê chi tiết nội bộ**, chưa phát hành hóa đơn điện tử GTGT hợp pháp khi chưa tích hợp nhà cung cấp HĐĐT và chữ ký số thông qua `IEInvoiceProvider`.
 
 ---
 
-## Kịch bản 1: Đăng nhập & Xác thực phiên làm việc (`UC1.1`)
+## Kịch bản 1: Đăng nhập, Khóa tạm & Đổi mật khẩu (`UC1.1`)
 - **Tác nhân chính:** Tất cả 5 vai trò (`Quản trị hệ thống`, `Ban quản lý`, `Nhân viên CSKH`, `Nhân viên ghi chỉ số`, `Nhân viên kế toán`).
-- **Tiền điều kiện:** Người dùng đã có tài khoản ở trạng thái `active` trong bảng `dbo.users`; ứng dụng kết nối thành công tới SQL Server (`AquaBill`).
+- **Tiền điều kiện:** Người dùng có tài khoản `status = 'active'` trong `dbo.users`; kết nối SQL Server thông suốt.
 - **Luồng sự kiện chính:**
-  1. Người dùng mở ứng dụng, màn hình `DangNhap` hiển thị.
-  2. Người dùng nhập `username`, `password` và nhấn **Đăng nhập**.
-  3. Hệ thống gọi `AuthService.Authenticate(username, password)` truy vấn `dbo.users` kết hợp `dbo.roles` theo tham số hóa `@username`.
-  4. `PasswordHasher.Verify()` kiểm tra mật khẩu nhập vào khớp với `password_hash` (SHA256 kèm salt `AquaBill@2026` hoặc PBKDF2).
-  5. Hệ thống cập nhật `last_login`, ghi nhận nhật ký hoạt động (`Audit Log`), đóng `DangNhap` và mở `frmMain`.
-  6. `frmMain` tự động lọc `MenuStrip`, `Sidebar` và điều hướng tới màn hình mặc định tương ứng với `RoleCode`.
+  1. Người dùng mở `DangNhap`, nhập `username` / `password` và nhấn **Đăng nhập**.
+  2. Hệ thống gọi `AuthService.Login(username, password, out user, out err)` truy vấn tham số hóa `@username` kèm trạng thái `failed_login_count`, `locked_until`, `must_change_password`.
+  3. `PasswordHasher.VerifyPassword` xác thực hàm băm (`PBKDF2-SHA256` 120.000 vòng; nếu là `SHA256:`/`PBKDF2` cũ sẽ tự động nâng cấp lên `PBKDF2-SHA256` sau khi đăng nhập đúng).
+  4. Nếu `must_change_password = 1`, hệ thống bắt buộc hiển thị `ChangePasswordDialog` (yêu cầu mật khẩu >= 8 ký tự gồm chữ hoa, chữ thường, chữ số) trước khi mở `frmMain`.
+  5. Ghi log kiểm toán vào `dbo.audit_logs` và điều hướng vào màn hình mặc định của vai trò.
 - **Luồng phụ / Ngoại lệ:**
-  - *Sai tên đăng nhập hoặc mật khẩu:* Hiển thị thông báo lỗi cụ thể ngay trên form đăng nhập, giữ nguyên phiên ở `DangNhap`.
-  - *Tài khoản bị khóa (`status = 'inactive'`):* Từ chối đăng nhập và thông báo *"Tài khoản này đã bị khóa. Vui lòng liên hệ Quản trị hệ thống."*
-- **Hậu điều kiện:** `AuthService.CurrentUser` được thiết lập; giao diện chỉ hiển thị đúng phân hệ thuộc quyền của tác nhân.
+  - *Sai thông tin:* Tăng `failed_login_count`; đạt ngưỡng cấu hình (mặc định 5 lần) sẽ tự khóa tạm `locked_until` (mặc định 15 phút). Trả về thông báo thống nhất để tránh dò tên đăng nhập.
+  - *Tài khoản `inactive` hoặc đang bị khóa tạm:* Từ chối đăng nhập và ghi `dbo.audit_logs`.
+- **Hậu điều kiện:** `AuthService.CurrentUser` được thiết lập; chức năng hiển thị đúng RBAC.
 
 ---
 
-## Kịch bản 2: Quản lý Khách hàng & Thay thế Đồng hồ nước (`UC2.2 – UC2.5`)
+## Kịch bản 2: Quản lý Khách hàng & Thay thế Đồng hồ nước giữa kỳ (`UC2.2 – UC2.5`)
 - **Tác nhân chính:** `Nhân viên CSKH (staff)`, `Quản trị hệ thống (admin)`.
-- **Tiền điều kiện:** Tác nhân đã đăng nhập; danh mục nhóm khách hàng (`SH`, `KD`, `SX`, `HC`) đã tồn tại trong `dbo.customer_types`.
+- **Tiền điều kiện:** Danh mục nhóm khách hàng (`SH`, `KD`, `SX`, `HC`) đã tồn tại; khách hàng ở trạng thái `active`.
 - **Luồng sự kiện chính (Thay đồng hồ giữa kỳ):**
-  1. Tác nhân mở màn hình `Đồng hồ nước` (`MetersControl`), chọn đồng hồ đang hoạt động hoặc bị hỏng.
-  2. Tác nhân nhấn **Thay đồng hồ**, nhập mã đồng hồ mới, số Serial mới, chỉ số chốt của đồng hồ cũ, chỉ số ban đầu của đồng hồ mới và lý do thay.
-  3. Hệ thống gọi `AppRepositories.ReplaceWaterMeter(...)` kiểm tra quyền (`RequireRole("admin", "staff")`) và kiểm tra không trùng `meter_code` / `serial_number`.
-  4. Trong một `SqlTransaction`, hệ thống chuyển trạng thái đồng hồ cũ sang `replaced`, cập nhật `last_reading` cuối và tạo bản ghi đồng hồ mới với trạng thái `active`.
-  5. Ghi log kiểm toán và tải lại lưới đồng hồ nước.
-- **Luồng phụ / Ngoại lệ:** Mã đồng hồ mới hoặc Serial đã tồn tại → hệ thống rollback giao dịch và báo lỗi chi tiết.
-- **Hậu điều kiện:** Dữ liệu lịch sử chỉ số đồng hồ cũ được bảo toàn; đồng hồ mới sẵn sàng ghi chỉ số kỳ tiếp theo.
+  1. Tác nhân mở `MetersControl`, chọn đồng hồ đang `active` hoặc `broken` cần thay.
+  2. Nhấn **Thay đồng hồ**, nhập mã ĐH mới, số Serial mới, chỉ số chốt của ĐH cũ (`>= last_reading`), chỉ số đầu ĐH mới và lý do.
+  3. Hệ thống gọi `AppRepositories.ReplaceWaterMeter(...)` trong `SqlTransaction` (`UPDLOCK, ROWLOCK`): kiểm tra khách hàng `active`, kiểm tra không trùng `meter_code`/`serial_number`, tính sản lượng chưa lập HĐ của đồng hồ cũ (`old_unbilled_consumption = old_final - old_last_billed`), đánh dấu ĐH cũ `replaced`, tạo ĐH mới `active` và lưu bản ghi vào `dbo.meter_replacements`.
+  4. Ghi `dbo.audit_logs`.
+- **Luồng phụ / Ngoại lệ:** Chỉ số chốt ĐH cũ nhỏ hơn chỉ số kỳ trước hoặc mã mới bị trùng → rollback và báo lỗi.
+- **Hậu điều kiện:** Sản lượng dở dang trên đồng hồ cũ được bảo toàn để tự động cộng dồn vào lần ghi chỉ số tiếp theo của đồng hồ mới.
 
 ---
 
-## Kịch bản 3: Ghi chỉ số nước định kỳ (`UC2.6 – UC2.9`)
-- **Tác nhân chính:** `Nhân viên ghi chỉ số (reader)`, `Quản trị hệ thống (admin)`.
-- **Tiền điều kiện:** Khách hàng có đồng hồ ở trạng thái `active`; kỳ ghi chỉ số `MM/yyyy` đang `open` (hoặc chưa tồn tại để hệ thống tự mở).
+## Kịch bản 3: Ghi chỉ số định kỳ, Cảnh báo 2,5x & Hủy hiệu lực chỉ số (`UC2.6 – UC2.9`)
+- **Tác nhân chính:** `Nhân viên ghi chỉ số (reader)`, `Ban quản lý (manager)`, `Quản trị hệ thống (admin)`.
+- **Tiền điều kiện:** Khách hàng `active`; đồng hồ chưa `replaced` (nếu `broken` chỉ cho phép `broken_estimate`); kỳ `MM/yyyy` đang ở trạng thái `open`.
 - **Luồng sự kiện chính:**
-  1. Tác nhân mở màn hình `Ghi chỉ số nước` (`ReadingsControl`), nhấn **Ghi chỉ số** (hoặc **Nhập Excel**).
-  2. Chọn kỳ (`MM/yyyy`), chọn đồng hồ nước, chọn chế độ ghi (`normal`, `rollover`, `replacement`, `broken_estimate`) và nhập chỉ số mới.
-  3. Hệ thống gọi `BillingCalculator.ComputeConsumption(...)` để tính sản lượng $Q$ theo đúng chế độ đã chọn.
-  4. Nếu $Q$ vượt ngưỡng cảnh báo bất thường (mặc định `>= 2.5` lần sản lượng trung bình trước đó trong `App.config`), hệ thống hiện cảnh báo xác nhận trước khi lưu.
-  5. Hệ thống kiểm tra ràng buộc `UQ_meter_period` chống ghi trùng kỳ, lưu bản ghi vào `dbo.meter_readings` và cập nhật `last_reading` vào `dbo.water_meters` trong `SqlTransaction`.
-- **Luồng phụ / Ngoại lệ:**
-  - *Đồng hồ đã ghi trong kỳ:* Báo lỗi trùng kỳ, không cho ghi đè.
-  - *Chỉ số cuối < chỉ số đầu ở chế độ `normal`:* Chặn lưu và yêu cầu kiểm tra lại hoặc chọn chế độ `rollover` / `replacement`.
-- **Hậu điều kiện:** Bản ghi chỉ số mới ở trạng thái *Chờ lập HĐ* (`Invoiced = false`).
+  1. Tại `ReadingsControl`, chọn kỳ `MM/yyyy`, đồng hồ, loại ghi và nhập chỉ số mới.
+  2. Nếu ĐH mới thay có dữ liệu chờ tại `dbo.meter_replacements`, hệ thống tự cộng dồn `replacement_old_consumption` với chế độ `replacement`.
+  3. Gọi `BillingCalculator.ComputeConsumption(...)` tính $Q$, đồng thời gọi `AppRepositories.CheckConsumptionAnomaly(...)` so sánh với trung bình tối đa 6 kỳ gần nhất (nếu `enableAnomalyWarning = true` và vượt hệ số `2,5` lần sẽ bật hộp thoại xác nhận).
+  4. Trong `SqlTransaction`, kiểm tra kỳ không bị khóa sổ (`closed`), kiểm tra Filtered Unique Index `UX_readings_meter_period_active (WHERE is_voided = 0)` chống trùng kỳ, lưu `dbo.meter_readings` và cập nhật `water_meters.last_reading`.
+- **Hủy hiệu lực & ghi lại chỉ số (`VoidReading`):**
+  - Khi chứng từ liên quan đã được duyệt hủy (`status = 'cancelled'`), nhân sự có quyền dùng chức năng **Hủy chỉ số** (nhập lý do bắt buộc) để đánh dấu `is_voided = 1` mà vẫn bảo toàn lịch sử, đồng bộ lại `last_reading` của đồng hồ và cho phép ghi lại chỉ số đúng cho chính kỳ đó.
 
 ---
 
-## Kịch bản 4: Tính tiền bậc thang, Lập & Phát hành Hóa đơn (`UC3.1 – UC3.3`)
+## Kịch bản 4: Biểu giá linh hoạt, Tính tiền bậc thang & Phiếu báo nội bộ (`UC3.1 – UC3.3`)
+- **Tác nhân chính:** `Nhân viên kế toán (accountant)`, `Ban quản lý (manager)`, `Quản trị hệ thống (admin)`.
+- **Tiền điều kiện:** Đã có bản ghi chỉ số hợp lệ (`is_voided = 0`) chưa gắn chứng từ hiệu lực; nhóm KH có biểu giá `status = 'active'`, `approval_status = 'approved'` và ngày ghi nằm trong `[effective_from, effective_to]`.
+- **Luồng sự kiện chính:**
+  1. Kế toán soạn biểu giá (1–6 bậc, tùy chỉnh VAT, phí BVMT riêng theo nhóm KH và ngày hiệu lực) tại `TariffsControl` (`CreateTariff`, chặn chồng lấn thời gian hiệu lực). Trạng thái khởi tạo là `pending` khi Maker–Checker bật.
+  2. Quản lý/Admin khác tài khoản người lập thực hiện **Phê duyệt** (`ApproveTariff`, cấm tự duyệt).
+  3. Tại `InvoicesControl`, chọn chỉ số chờ xử lý, xem trước chi tiết qua `BillingCalculator.CalculateWaterBill()`, lập chứng từ trong `SqlTransaction` (sinh mã tuần tự qua `dbo.seq_invoice_code`).
+  4. Mở **Xem & In** (`CrystalReportService`): xuất **Phiếu báo tiền nước & Bảng kê chi tiết (Tài liệu nội bộ)** có cảnh báo rõ chưa ký số/chưa tích hợp HĐĐT.
+- **Luồng phụ / Ngoại lệ:** Không có biểu giá đã duyệt phù hợp ngày ghi chỉ số → hệ thống chặn lập chứng từ thay vì tự lấy nhầm biểu giá hết hạn.
+
+---
+
+## Kịch bản 5: Thu tiền đồng thời an toàn & Quá hạn (`UC3.4`)
 - **Tác nhân chính:** `Nhân viên kế toán (accountant)`, `Quản trị hệ thống (admin)`.
-- **Tiền điều kiện:** Đã có bản ghi chỉ số chưa lập hóa đơn; nhóm khách hàng của đồng hồ có biểu giá `water_tariffs` ở trạng thái `active`.
+- **Tiền điều kiện:** Chứng từ ở trạng thái cho phép thu (`issued`, `unpaid`, `partial`, `overdue`) và không ở trạng thái `approval_status = 'cancel_pending'`.
 - **Luồng sự kiện chính:**
-  1. Tác nhân mở `Hóa đơn tiền nước` (`InvoicesControl`), nhấn **Lập HĐ** và chọn bản ghi chỉ số chờ lập hóa đơn.
-  2. Hệ thống gọi `AppRepositories.PreviewInvoiceForReading()` và `BillingCalculator.CalculateWaterBill()` để tự động phân bổ sản lượng qua các bậc giá, tính tiền nước trước thuế, VAT (5%) và phí BVMT (10%).
-  3. Tác nhân kiểm tra bảng mô phỏng chi tiết từng bậc, chọn trạng thái khởi tạo (`issued` hoặc `draft`), hạn thanh toán và bấm lưu.
-  4. Hệ thống chạy `SqlTransaction`: kiểm tra Filtered Unique Index `UX_invoices_active_reading` (chống lập trùng 2 hóa đơn cho cùng 1 bản ghi chỉ số), lưu `dbo.invoices` và chi tiết bậc giá vào `dbo.invoice_details`.
-  5. Tác nhân nhấn **Xem & In** để xuất hóa đơn qua `CrystalReportService`.
-- **Luồng phụ / Ngoại lệ:**
-  - *Chưa có biểu giá hiệu lực hoặc bản ghi đã được lập hóa đơn (chưa hủy):* Hệ thống chặn lập và thông báo lỗi.
-- **Hậu điều kiện:** Hóa đơn được tạo thành công kèm chi tiết bậc giá lưu vết bất biến (dù sau này biểu giá đổi cũng không làm sai hóa đơn cũ).
+  1. Tại `PaymentsControl` hoặc `DebtsControl`, chọn chứng từ còn dư nợ, nhập số tiền thu và phương thức thanh toán.
+  2. Gọi `dbo.sp_RecordPayment`: khóa dòng với `WITH (UPDLOCK, ROWLOCK)`, kiểm tra `cancel_pending`, kiểm tra `0 < amount <= remaining_amount`.
+  3. Sinh mã giao dịch không trùng qua `NEXT VALUE FOR dbo.seq_payment_tx_code`, thêm dòng `dbo.payments`, cập nhật `paid_amount` và trạng thái `partial`/`paid`.
+  4. Hỗ trợ in **Biên lai thu tiền (Mẫu 06-TT)** và **Phiếu thu (Mẫu 01-TT)**; hỗ trợ **Đóng sổ kỳ** và **Rà soát quá hạn** (`MarkOverdueInvoices`).
 
 ---
 
-## Kịch bản 5: Thu tiền thanh toán & Theo dõi Công nợ quá hạn (`UC3.4`)
-- **Tác nhân chính:** `Nhân viên kế toán (accountant)`, `Quản trị hệ thống (admin)`.
-- **Tiền điều kiện:** Tồn tại hóa đơn chưa thanh toán đủ (`issued`, `unpaid`, `partial`, `overdue`) với `total_amount - paid_amount > 0`.
+## Kịch bản 6: Kiểm soát Maker–Checker 2 lớp cho Hủy chứng từ (`UC3.7 – UC3.10`)
+- **Tác nhân chính:** `Nhân viên kế toán (accountant)` (Maker), `Ban quản lý (manager)` / `Admin` (Checker).
 - **Luồng sự kiện chính:**
-  1. Tác nhân mở `Thanh toán` (`PaymentsControl`) hoặc `Công nợ quá hạn` (`DebtsControl`), chọn hóa đơn cần thu.
-  2. Nhập số tiền thu (có thể thu đủ 100% hoặc thu một phần), chọn phương thức (`cash`, `bank_transfer`, `e_wallet`) và ghi chú.
-  3. Hệ thống gọi Stored Procedure `dbo.sp_RecordPayment`.
-  4. `sp_RecordPayment` khóa dòng hóa đơn bằng `WITH (UPDLOCK, ROWLOCK)`, xác thực `amount > 0` và `amount <= remaining_amount`.
-  5. Thêm giao dịch vào `dbo.payments` (tự sinh mã `GD-YYYYMM-xxx`), cộng dồn `paid_amount` và tự động cập nhật trạng thái hóa đơn thành `paid` (nếu đủ) hoặc `partial` (nếu còn dư nợ).
-- **Luồng phụ / Ngoại lệ:** Nhập số tiền lớn hơn số dư còn nợ hoặc thu hóa đơn đã `paid` / `cancelled` → Stored Procedure báo lỗi và rollback giao dịch.
-- **Hậu điều kiện:** Lịch sử thu tiền và dư nợ công nợ được cập nhật chính xác theo thời gian thực.
-
----
-
-## Kịch bản 6: Kiểm soát Maker-Checker & Giám sát điều hành (`UC3.7 – UC3.10`)
-- **Tác nhân chính:** `Ban quản lý (manager)`, `Quản trị hệ thống (admin)`.
-- **Tiền điều kiện:** Đã đăng nhập với quyền `manager` (11/13 màn hình) hoặc `admin` (13/13 màn hình).
-- **Luồng sự kiện chính:**
-  1. Tác nhân mở `Dashboard` (`DashboardControl`) để theo dõi 5 thẻ KPI, 3 biểu đồ (Doanh thu, Sản lượng, Cơ cấu nhóm KH) và Nhật ký hoạt động toàn hệ thống.
-  2. Khi cần điều chỉnh chính sách giá: vào `Biểu giá bậc thang` (`TariffsControl`), chọn biểu giá và bấm **Duyệt / Ngưng áp dụng** (`ToggleTariffStatus`).
-  3. Khi có hóa đơn lập sai chưa phát sinh thanh toán (`paid_amount = 0`): vào `Hóa đơn tiền nước` (`InvoicesControl`), chọn hóa đơn và bấm **Duyệt hủy HĐ** (`UpdateInvoiceStatus` → `cancelled`).
-  4. Mở `Thống kê doanh thu` (`ReportsControl`) hoặc `Báo cáo Crystal Reports` (`CrystalReportsControl`) để lọc số liệu, xuất Excel/CSV hoặc in báo cáo tổng hợp.
+  1. Khi phát hiện chứng từ lập sai chưa phát sinh thanh toán (`paid_amount = 0`), Kế toán bấm **Đề nghị hủy** (`RequestInvoiceCancel`), nhập lý do hủy → `approval_status = 'cancel_pending'`.
+  2. Trong thời gian `cancel_pending`, `sp_RecordPayment` chặn mọi giao dịch thu tiền trên chứng từ đó.
+  3. Quản lý hoặc Admin (khác `cancel_requested_by`) kiểm tra tại `InvoicesControl`, bấm **Duyệt hủy** để chấp thuận (`ApproveInvoiceCancel` cập nhật nguyên tử trong `SqlTransaction` `WHERE paid_amount = 0 AND status = @expected`) hoặc từ chối (`RejectInvoiceCancel`).
 - **Luồng phụ / Ngoại lệ:**
-  - *Cố hủy hóa đơn đã có giao dịch thu tiền (`paid_amount > 0`) hoặc đã `paid`:* Hệ thống từ chối để bảo toàn sổ sách kế toán.
-- **Hậu điều kiện:** Chỉ Ban quản lý hoặc Admin mới kích hoạt/ngưng biểu giá và duyệt hủy hóa đơn, đảm bảo chuẩn kiểm soát chéo **Maker-Checker**.
+  - Người gửi yêu cầu cố tình tự phê duyệt → hệ thống từ chối (*"Người gửi yêu cầu hủy không được tự phê duyệt hủy chính chứng từ này"*).
+  - Giao dịch thu tiền vừa hoàn tất ngay trước lúc duyệt hủy → câu lệnh `UPDATE ... WHERE paid_amount = 0` và khóa `UPDLOCK` chặn hủy sai lệch sổ quỹ.

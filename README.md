@@ -39,12 +39,13 @@ Nhóm thực hiện gồm 05 thành viên, mỗi thành viên đảm nhiệm m�
 | Thành phần | Công nghệ / Phiên bản | Vai trò |
 |---|---|---|
 | **Ngôn ngữ & UI** | C# / Windows Forms (`.NET Framework 4.8`) | Giao diện Desktop chủ đề màu nước (`UiTheme.cs`, `ErpControls.cs`, `VectorIcons.cs`), biểu đồ `System.Windows.Forms.DataVisualization` |
-| **Cơ sở dữ liệu** | Microsoft SQL Server 2022 Express (`.\SQLEXPRESS`) | Lưu trữ tập trung 12 bảng chuẩn hóa, 4 SQL Views, Stored Procedure `dbo.sp_RecordPayment` |
-| **Quản trị DB** | SQL Server Management Studio (SSMS 2022) / `sqlcmd` | Chạy script khởi tạo, nạp dữ liệu mẫu và kiểm tra truy vấn |
-| **Kết nối dữ liệu** | ADO.NET (`System.Data.SqlClient`) | Truy vấn tham số hóa (`SqlParameter`), giao dịch an toàn (`SqlTransaction`), bảo vệ chuỗi kết nối bằng DPAPI |
-| **Nhập / Xuất Excel** | `ExcelService.cs` (OpenXML thuần) | Nhập/xuất tệp `.xlsx` & `.csv` trực tiếp không cần cài Microsoft Office |
-| **Báo cáo & In ấn** | `CrystalReportService.cs` (`PrintDocument` / `PrintPreviewDialog` & tùy chọn SAP Crystal Reports 2022) | Xem trước trực tiếp và in **10 mẫu chứng từ/báo cáo** chuẩn NĐ 70/2025/NĐ-CP, TT 32/2025/TT-BTC, TT 99/2025/TT-BTC, TT 80/2021/TT-BTC và NĐ 53/2020/NĐ-CP |
-| **Môi trường lập trình** | Visual Studio 2022 / VS Code (`MSBuild.exe`) | Biên dịch `AquaBill.sln` và chạy ứng dụng |
+| **Cơ sở dữ liệu** | Microsoft SQL Server 2022 (`.\SQLEXPRESS` cục bộ hoặc SQL Server tập trung qua LAN) | Lưu trữ tập trung **16 bảng** (12 bảng nghiệp vụ cốt lõi + `meter_replacements`, `system_settings`, `audit_logs`, `schema_migrations`), `2 SEQUENCE` đánh số chứng từ, 4 SQL Views và Stored Procedure `dbo.sp_RecordPayment` |
+| **Quản trị DB & Bảo mật** | SSMS 2022 / `sqlcmd`, Least-Privilege SQL Role (`db_aquabill_app`) | Migration có phiên bản an toàn (`database/migrations/`), không có lệnh `DROP TABLE` trên script triển khai; bảo vệ chuỗi kết nối bằng DPAPI và khuyến nghị TLS `Encrypt=True;TrustServerCertificate=False` khi chạy LAN |
+| **Kết nối & Truy vấn** | ADO.NET (`System.Data.SqlClient`) | Truy vấn tham số hóa (`SqlParameter`), giao dịch khóa dòng (`SqlTransaction`, `UPDLOCK, ROWLOCK`), cấu hình `CommandTimeout` (mặc định 30s) và phân trang phía SQL (`OFFSET / FETCH`) |
+| **Xác thực & Kiểm toán** | `PasswordHasher.cs`, `AuthService.cs`, `AppLogger.cs` | Băm mật khẩu **PBKDF2-SHA256 (120.000 vòng)** (tự động nâng cấp tài khoản hash cũ khi đăng nhập), khóa tạm sau 5 lần nhập sai, ép đổi mật khẩu ban đầu (`must_change_password`), kiểm tra độ mạnh mật khẩu và ghi `dbo.audit_logs` |
+| **Nhập / Xuất Excel** | `ExcelService.cs` (OpenXML thuần) | Nhập/xuất `.xlsx` & `.csv`, chặn macro `.xlsm`/`vbaProject.bin`, vô hiệu hóa DTD XML, chống Formula/CSV Injection, giới hạn tối đa 5.000 dòng/lần nhập và ghi audit log khi xuất |
+| **Báo cáo & In ấn** | `CrystalReportService.cs` (`PrintDocument` / `PrintPreviewDialog` & tùy chọn SAP Crystal Reports 2022) + `IEInvoiceProvider` | Xem trước và in **10 mẫu chứng từ/báo cáo nội bộ** (Phiếu báo tiền nước nội bộ, Biên lai 06-TT, Phiếu thu 01-TT theo TT 99/2025/TT-BTC, Giấy báo nợ, Sổ ghi chỉ số...). Đã loại bỏ chữ ký số giả và tách riêng interface `IEInvoiceProvider` để tích hợp HĐĐT hợp pháp sau này |
+| **Kiểm thử & Build** | Visual Studio 2022 `MSBuild.exe` + `AquaBill.Tests` | Bộ kiểm thử đơn vị (Unit) và tích hợp SQL Server trên DB tạm cô lập `AquaBill_Test_Runner` |
 
 ---
 
@@ -52,21 +53,21 @@ Nhóm thực hiện gồm 05 thành viên, mỗi thành viên đảm nhiệm m�
 
 Ứng dụng khởi chạy từ `Program.Main()` → Form `DangNhap` → Form chính `frmMain` (gồm thanh `MenuStrip` 5 nhóm: **Hệ thống**, **Quản lý**, **Nghiệp vụ**, **Thống kê - Báo cáo**, **Trợ giúp** và Sidebar điều hướng phân quyền theo vai trò).
 
-### Danh sách 14 màn hình & thành phần giao diện (`src/AquaBill.WinForms/Forms/`)
-1. **`DangNhap.cs`:** Đăng nhập tài khoản (kiểm tra mật khẩu băm `SHA256` / `PBKDF2` qua `PasswordHasher`), tùy chọn hiển thị mật khẩu và hiển thị trạng thái kết nối SQL Server 2022.
-2. **`frmMain.cs`:** Khung giao diện chính mở ở chế độ phóng to (tối thiểu `1180 × 720`), chứa `MenuStrip`, Sidebar thu gọn/mở rộng, thông tin người dùng đang đăng nhập, nút **Đăng xuất** và nút **Thoát**. Mục *Người dùng & Phân quyền* và *Cài đặt hệ thống* chỉ hiển thị cho vai trò `admin`.
-3. **`DashboardControl.cs`:** Hiển thị 5 thẻ KPI tổng quan (*Khách hàng hoạt động*, *Đồng hồ đang sử dụng*, *Tổng doanh thu đã thu*, *Công nợ phải thu*, *HĐ chưa thu / Quá hạn*), 3 biểu đồ thống kê (`chartRevenue`, `chartConsumption`, `chartCustomerGroup`), tab danh sách hóa đơn gần đây / quá hạn / thanh toán mới nhất và nhật ký hoạt động.
-4. **`CustomersControl.cs`:** Thêm, sửa, tìm kiếm, lọc trạng thái, khóa/mở hồ sơ khách hàng, nhập/xuất Excel, in **Phiếu đăng ký sử dụng nước sạch** và **Hợp đồng dịch vụ cấp nước**.
+### Danh sách 16 màn hình & hộp thoại giao diện (`src/AquaBill.WinForms/Forms/`)
+1. **`DangNhap.cs` & `ChangePasswordDialog.cs`:** Đăng nhập tài khoản (`PBKDF2-SHA256` 120.000 vòng, khóa tạm chống brute-force), tắt tùy chọn lưu mật khẩu cục bộ theo cấu hình mặc định (`AllowRememberPassword=false`) và ép đổi mật khẩu nếu có cờ `must_change_password`.
+2. **`frmMain.cs`:** Khung giao diện chính mở ở chế độ phóng to (tối thiểu `1180 × 720`), chứa `MenuStrip` (kèm mục *Đổi mật khẩu*), Sidebar phân quyền theo vai trò, thông tin người dùng, **Đăng xuất** và **Thoát**.
+3. **`DashboardControl.cs`:** Hiển thị 5 thẻ KPI tổng quan, 3 biểu đồ thống kê, tab hóa đơn gần đây / quá hạn / thanh toán và nhật ký hoạt động đọc từ `dbo.audit_logs`.
+4. **`CustomersControl.cs`:** Phân trang SQL (`UiPagerBar`), thêm/sửa kèm `Mã số thuế` / `Số CCCD`, tìm kiếm, lọc trạng thái, khóa/mở (có xác nhận), nhập/xuất Excel có ghi log kiểm toán, in **Phiếu đăng ký** và **Hợp đồng dịch vụ cấp nước**.
 5. **`CustomerTypesControl.cs`:** Quản lý 4 nhóm khách hàng (`SH` – Hộ sinh hoạt, `KD` – Kinh doanh dịch vụ, `SX` – Sản xuất công nghiệp, `HC` – Cơ quan hành chính).
-6. **`MetersControl.cs`:** Quản lý đồng hồ nước theo khách hàng (`active`, `broken`, `replaced`) và nghiệp vụ **Thay thế đồng hồ** trong `SqlTransaction` (chuyển đồng hồ cũ sang `replaced` và tạo đồng hồ mới vẫn giữ nguyên lịch sử chỉ số cũ).
-7. **`ReadingsControl.cs`:** Ghi nhận chỉ số nước theo kỳ `MM/yyyy` với 4 chế độ (`normal`, `rollover` – quay vòng đồng hồ, `replacement` – thay đồng hồ, `broken_estimate` – ước tính hỏng), tự động chặn ghi trùng kỳ, chặn chỉ số âm/ngược với loại ghi thường, tính thử sản lượng tạm tính, hỗ trợ nhập/xuất Excel, xóa bản ghi chưa lập HĐ và in **Sổ ghi chỉ số**.
-8. **`TariffsControl.cs`:** Thiết lập biểu giá bậc thang theo từng nhóm khách hàng (có lối tắt tạo biểu giá 3 bậc chuẩn), kiểm tra tính liên tục giữa các bậc (`min_usage` bậc sau = `max_usage` bậc trước), bật/ngưng áp dụng và **Mô phỏng tính tiền thử** trực tiếp trên giao diện.
-9. **`InvoicesControl.cs`:** Chọn bản ghi chỉ số chưa lập hóa đơn, xem trước chi tiết từng bậc, lập hóa đơn trong `SqlTransaction` (chống lập trùng bằng Filtered Unique Index `UX_invoices_active_reading`), phát hành hóa đơn nháp, hủy hóa đơn chưa thanh toán (`admin` / `manager`), xuất Excel và mở bản in hóa đơn.
-10. **`PaymentsControl.cs`:** Ghi nhận thu tiền theo từng hóa đơn (`cash` – tiền mặt, `bank_transfer` – chuyển khoản, `e_wallet` – ví điện tử), hỗ trợ thanh toán đủ hoặc một phần qua `dbo.sp_RecordPayment`, in **Biên lai thu tiền (Mẫu số 06-TT)** và **Phiếu thu (Mẫu số 01-TT)** theo Thông tư 99/2025/TT-BTC.
-11. **`DebtsControl.cs`:** Theo dõi danh sách hóa đơn còn nợ / quá hạn từ View `vw_DebtAging` (số ngày quá hạn, phân nhóm tuổi nợ), thu nợ nhanh, xuất Excel/CSV, in **Giấy báo nợ** và **Báo cáo công nợ**.
-12. **`ReportsControl.cs`:** Thống kê sản lượng nước tiêu thụ, tiền nước, VAT, phí BVMT, tỷ lệ thu hồi theo kỳ & nhóm khách hàng và xuất Excel/CSV.
-13. **`CrystalReportsControl.cs`:** Trung tâm Báo cáo & In ấn trực tiếp tích hợp `PrintPreviewControl` với đầy đủ **10 mẫu chứng từ và báo cáo** chuẩn hóa mới nhất (Hóa đơn GTGT tiền nước NĐ 70/2025 & TT 32/2025/TT-BTC, Báo cáo doanh thu & sản lượng, Báo cáo công nợ TK 131 Mẫu S31-DN theo TT 99/2025/TT-BTC, Bảng kê bán ra Mẫu 01-1/GTGT theo TT 80/2021/TT-BTC, Sổ ghi chỉ số đồng hồ nước, Phiếu đăng ký cấp nước, Hợp đồng dịch vụ cấp nước Luật 19/2023/QH15 & NĐ 117/2007, Biên lai thu tiền Mẫu 06-TT, Giấy báo nợ quá hạn, Phiếu thu Mẫu 01-TT theo TT 99/2025/TT-BTC).
-14. **`UsersControl.cs` & `SettingsControl.cs`:** *(Chỉ `admin`)* Quản lý tài khoản nhân viên, gán 5 vai trò, khóa/mở khóa, đặt lại mật khẩu; cấu hình đơn vị cấp nước, VAT mặc định (`5%`), phí BVMT mặc định (`10%`), hạn thanh toán (`15 ngày`), hệ số ngưỡng (`2.5`) và mã hóa chuỗi kết nối bằng DPAPI.
+6. **`MetersControl.cs`:** Quản lý đồng hồ nước theo khách hàng và nghiệp vụ **Thay thế đồng hồ giữa kỳ** trong `SqlTransaction` (ghi bảng `dbo.meter_replacements` để cộng dồn sản lượng dở dang của đồng hồ cũ vào kỳ kế tiếp).
+7. **`ReadingsControl.cs` & `BillingPeriodsDialog.cs`:** Ghi chỉ số theo kỳ `MM/yyyy` (chặn khách hàng ngừng hoạt động / đồng hồ hỏng không dùng ước tính, tự động cộng dồn sản lượng thay ĐH giữa kỳ, **cảnh báo tiêu thụ bất thường 2,5 lần**), quản lý mở/khóa sổ kỳ cước, **hủy hiệu lực chỉ số (`VoidReading` -> `is_voided = 1`)** cho phép ghi lại sau khi hủy chứng từ, phân trang SQL và nhập/xuất Excel.
+8. **`TariffsControl.cs`:** Soạn biểu giá bậc thang linh hoạt **1–6 bậc**, tùy chỉnh VAT, phí BVMT riêng theo nhóm KH, khoảng ngày hiệu lực `[effective_from, effective_to]`, chặn chồng lấn thời gian hiệu lực, kiểm soát **Maker–Checker** (phê duyệt/từ chối tách biệt người lập và người duyệt) và **Mô phỏng tính tiền thử**.
+9. **`InvoicesControl.cs`:** Lập chứng từ từ chỉ số hợp lệ trong `SqlTransaction` (sinh mã bằng `dbo.seq_invoice_code`), lọc theo biểu giá đã duyệt đúng ngày hiệu lực, quy trình hủy **2 lớp Maker–Checker** (`Đề nghị hủy` -> `Quản lý duyệt/từ chối hủy`), rà soát quá hạn, phân trang SQL và in **Phiếu báo tiền nước nội bộ**.
+10. **`PaymentsControl.cs`:** Ghi nhận thu tiền qua `dbo.sp_RecordPayment` (khóa `UPDLOCK, ROWLOCK`, chặn thu tiền chứng từ `cancel_pending`, sinh mã bằng `dbo.seq_payment_tx_code`), in **Biên lai (Mẫu 06-TT)** và **Phiếu thu (Mẫu 01-TT)** theo TT 99/2025/TT-BTC.
+11. **`DebtsControl.cs`:** Theo dõi công nợ quá hạn từ View `vw_DebtAging`, thu nợ nhanh, xuất Excel và in **Giấy báo nợ** / **Báo cáo công nợ**.
+12. **`ReportsControl.cs`:** Thống kê sản lượng, tiền nước, VAT, phí BVMT theo kỳ & nhóm KH và xuất Excel.
+13. **`CrystalReportsControl.cs`:** Xem trước & in **10 mẫu chứng từ/báo cáo nội bộ** (đã gỡ bỏ chữ ký số giả `"✓ Signature Valid"` và nhãn gây hiểu nhầm hóa đơn điện tử GTGT hợp pháp; tải danh sách theo trang giới hạn).
+14. **`UsersControl.cs` & `SettingsControl.cs`:** *(Chỉ `admin`)* Quản lý tài khoản, chính sách mật khẩu mạnh (>= 8 ký tự gồm hoa/thường/số), tự bảo vệ không khóa/hạ quyền chính mình, mở khóa đăng nhập, bật/tắt Maker–Checker & cảnh báo 2,5x, lưu cấu hình tập trung vào `dbo.system_settings` và mã hóa chuỗi kết nối DPAPI.
 
 ---
 
@@ -95,9 +96,17 @@ Dữ liệu mẫu hóa đơn **`HD-202612-0101`** (Khách hàng `KH-001` – Ngu
 
 ---
 
-## 5. Thiết kế Cơ sở dữ liệu (12 bảng SQL Server 2022)
+## 5. Thiết kế Cơ sở dữ liệu (16 bảng & Migration v2.0 trên SQL Server 2022)
 
-CSDL `AquaBill` được chuẩn hóa gồm **12 bảng**, **4 SQL Views** và **1 Stored Procedure**:
+CSDL `AquaBill` gồm **12 bảng nghiệp vụ cốt lõi**, **4 bảng mở rộng Enterprise v2** (`meter_replacements`, `system_settings`, `audit_logs`, `schema_migrations`), **2 Sequence** (`seq_invoice_code`, `seq_payment_tx_code`), **4 SQL Views** và **1 Stored Procedure** (`dbo.sp_RecordPayment`):
+
+- **Cải tiến toàn vẹn dữ liệu v2:**
+  - Bảng `meter_readings` thay thế ràng buộc cũ bằng Filtered Unique Index `UX_readings_meter_period_active (water_meter_id, billing_period_id) WHERE is_voided = 0`, cho phép **hủy hiệu lực chỉ số (`is_voided = 1`)** và ghi lại chỉ số đúng sau khi hủy chứng từ mà không mất dấu vết lịch sử.
+  - Bảng `meter_replacements` lưu vết thay đồng hồ giữa kỳ và sản lượng dở dang `old_unbilled_consumption` để cộng dồn tự động.
+  - Cột Maker–Checker trên `water_tariffs` (`approval_status`, `created_by`, `approved_by`) và `invoices` (`approval_status`, `cancel_requested_by`, `cancel_approved_by`, kèm metadata `e_invoice_*`).
+  - Cột bảo mật tài khoản trên `users` (`failed_login_count`, `locked_until`, `must_change_password`, `password_changed_at`) và `tax_code`, `citizen_id` trên `customers`.
+
+*(Danh sách 12 bảng nền tảng trong báo cáo gốc vẫn giữ nguyên định danh vật lý; 4 bảng bổ sung phục vụ kiểm soát vận hành doanh nghiệp không phá vỡ tương thích ngược.)*
 
 | STT | Tên bảng SQL | Tên trong báo cáo & ERD | Ý nghĩa | Khóa & Ràng buộc chính |
 |---|---|---|---|---|
@@ -306,11 +315,22 @@ AquaBill/
 │   ├── launch.json
 │   └── tasks.json
 ├── database/
-│   ├── 01_schema_sqlserver.sql
-│   ├── 02_seed_sqlserver.sql
-│   ├── 03_procedures_views.sql
-│   └── AquaBill_Full_SSMS2022.sql
+│   ├── 01_schema_sqlserver.sql             # Schema v2.0 idempotent (KHÔNG DROP TABLE)
+│   ├── 02_seed_sqlserver.sql               # Danh mục cốt lõi (không chứa mật khẩu yếu)
+│   ├── 03_procedures_views.sql             # 4 Views & sp_RecordPayment (dùng SEQUENCE)
+│   ├── 04_security_least_privilege.sql     # Phân quyền tối thiểu role db_aquabill_app
+│   ├── 05_backup_restore_sample.sql        # Mẫu kiểm thử sao lưu & diễn tập khôi phục
+│   ├── AquaBill_Full_SSMS2022.sql          # Tổng hợp 01+02+03 an toàn cho SSMS
+│   ├── migrations/
+│   │   ├── 001_baseline_schema.sql
+│   │   ├── 002_enterprise_hardening.sql
+│   │   └── 003_views_and_procedures.sql
+│   └── dev/
+│       └── 99_dev_reset_and_seed.sql       # Script reset & dữ liệu dev (tự khóa an toàn)
+├── tests/
+│   └── AquaBill.Tests/                     # Bộ kiểm thử đơn vị & tích hợp SQL cô lập
 ├── docs/
+│   ├── DEPLOYMENT_OPERATIONS_GUIDE.md      # Hướng dẫn triển khai LAN, bảo mật, backup & Go-Live blockers
 │   ├── diagrams/
 │   │   ├── activity/                 # 27 biểu đồ hoạt động từ báo cáo (act-01 .. act-27)
 │   │   ├── class/
@@ -381,38 +401,35 @@ AquaBill/
 - **Microsoft SQL Server 2022 Express** (`.\SQLEXPRESS`) và **SSMS 2022**.
 - **Visual Studio 2022** (hoặc **Visual Studio Code** dùng `MSBuild.exe` của `.NET Framework 4.8`).
 
-### Bước 2: Khởi tạo Database mẫu trên SQL Server 2022
-- **Cách 1 (SSMS 2022):**
-  1. Mở SSMS 2022, kết nối Server name: `.\SQLEXPRESS` (Windows Authentication).
-  2. Mở file [database/AquaBill_Full_SSMS2022.sql](database/AquaBill_Full_SSMS2022.sql) và bấm **Execute (F5)** để tạo CSDL `AquaBill` gồm 12 bảng, dữ liệu mẫu, 4 Views và `sp_RecordPayment`.
-- **Cách 2 (Terminal / PowerShell):**
+### Bước 2: Khởi tạo hoặc Nâng cấp Database trên SQL Server 2022
+- **Khởi tạo mới an toàn (Production-safe, KHÔNG DROP bảng, KHÔNG mật khẩu yếu mặc định):**
   ```powershell
   sqlcmd -S ".\SQLEXPRESS" -E -b -f 65001 -i database\AquaBill_Full_SSMS2022.sql
+  sqlcmd -S ".\SQLEXPRESS" -E -b -f 65001 -i database\04_security_least_privilege.sql
   ```
-- *(Lưu ý: Nếu SQL Server trên máy dùng instance mặc định `MSSQLSERVER`, mở [src/AquaBill.WinForms/App.config](src/AquaBill.WinForms/App.config) và đổi `Data Source=.\SQLEXPRESS` thành `Data Source=.`.)*
+  Sau đó quản trị viên tạo tài khoản `admin` ban đầu bằng mật khẩu mạnh ngẫu nhiên và đặt `must_change_password = 1`.
+- **Nâng cấp từ CSDL v1 đang hoạt động (không mất dữ liệu):** Xem hướng dẫn chi tiết chạy bộ `database\migrations\001..003` tại [docs/DEPLOYMENT_OPERATIONS_GUIDE.md](docs/DEPLOYMENT_OPERATIONS_GUIDE.md).
+- **Môi trường DEV/Đánh giá cục bộ:** Để reset và nạp dữ liệu thử nghiệm mẫu, mở [database/dev/99_dev_reset_and_seed.sql](database/dev/99_dev_reset_and_seed.sql), đặt `@ConfirmDevReset = 1` và chạy trên DB dev (tuyệt đối không chạy lên DB thật).
 
-### Bước 3: Biên dịch và chạy ứng dụng
-- **Mở bằng Visual Studio 2022:** Mở file `AquaBill.sln`, chọn cấu hình `Debug` hoặc `Release` rồi nhấn **`F5`** (`Start`).
-- **Mở bằng Visual Studio Code / PowerShell:**
+### Bước 3: Biên dịch và chạy ứng dụng / kiểm thử tự động
+- **Biên dịch bằng Visual Studio 2022 (`MSBuild.exe`):**
   ```powershell
-  C:\Windows\Microsoft.NET\Framework64\v4.0.30319\MSBuild.exe AquaBill.sln /p:Configuration=Debug /m
-  .\src\AquaBill.WinForms\bin\Debug\AquaBill.exe
+  & 'E:\VisualStudio\2022\Community\MSBuild\Current\Bin\MSBuild.exe' AquaBill.sln /t:Rebuild /p:Configuration=Release
+  .\src\AquaBill.WinForms\bin\Release\AquaBill.exe
+  ```
+- **Chạy bộ kiểm thử tự động (chạy trên DB tạm cô lập `AquaBill_Test_Runner`, không chạm vào DB `AquaBill`):**
+  ```powershell
+  .\tests\AquaBill.Tests\bin\Release\AquaBill.Tests.exe
   ```
 
-### Bước 4: Cấu hình in Crystal Reports 2022 (Tùy chọn)
-- Mặc định trong `App.config`, `UseCrystalReports` đặt là `false`: ứng dụng sử dụng sẵn `PrintPreviewControl` / `PrintPreviewDialog` của WinForms để xem trước và in trực tiếp 10 mẫu chứng từ mà không cần cài thêm Crystal Reports Runtime.
-- Khi máy đã cài **SAP Crystal Reports 2022 Runtime / Designer**: thiết kế các mẫu `.rpt` trỏ tới [src/AquaBill.WinForms/Reports/AquaBillReportDataSet.xsd](src/AquaBill.WinForms/Reports/AquaBillReportDataSet.xsd), đặt vào thư mục `Reports\` cạnh file `.exe` và sửa `<add key="UseCrystalReports" value="true" />` trong `App.config`.
+### Bước 4: Cấu hình in Crystal Reports 2022 (Tùy chọn) & Hạng mục chờ Go-Live
+- Mặc định `UseCrystalReports = false`: ứng dụng sử dụng bộ dựng tích hợp (`PrintPreviewDialog`) để in **10 mẫu chứng từ/báo cáo nội bộ**. Hiện chưa có tệp `.rpt` biên dịch sẵn trong dự án.
+- Để phát hành **Hóa đơn điện tử GTGT hợp pháp** (NĐ 70/2025/NĐ-CP & TT 32/2025/TT-BTC), doanh nghiệp cần tích hợp nhà cung cấp HĐĐT qua `IEInvoiceProvider`, hoàn tất phê duyệt kế toán cho thuế GTGT/phí BVMT và rà soát tuân thủ dữ liệu cá nhân (xem mục 5 trong [docs/DEPLOYMENT_OPERATIONS_GUIDE.md](docs/DEPLOYMENT_OPERATIONS_GUIDE.md)).
 
 ---
 
-## 9. Tài khoản đăng nhập mẫu
+## 9. Trạng thái dữ liệu mẫu & Chính sách bảo mật tài khoản
 
-Tất cả tài khoản dữ liệu mẫu đều dùng mật khẩu chung **`123456`** (lưu bằng hàm băm `SHA256` kèm salt trong `dbo.users`; mật khẩu tạo mới/đặt lại dùng `PBKDF2`):
-
-| Tên đăng nhập | Họ và tên | Vai trò (Actor) | Quyền thao tác chính (RBAC) |
-|---|---|---|---|
-| `kieugiahuy` | Kiều Gia Huy | `admin` (**Quản trị hệ thống**) | **Toàn quyền (13/13 màn hình)**: Toàn bộ thao tác nghiệp vụ + Người dùng & Phân quyền + Cài đặt hệ thống (DPAPI) |
-| `ngogiahuy` | Ngô Gia Huy | `accountant` (**Nhân viên kế toán**) | Biểu giá & Tính thử, Lập/Phát hành hóa đơn, Thu tiền, Thu nợ quá hạn, Thống kê & In báo cáo tài chính |
-| `nguyenduyanh` | Nguyễn Duy Anh | `manager` (**Ban quản lý**) | **11/13 màn hình (dưới Admin)**: Giám sát Dashboard KPI, xem toàn bộ nghiệp vụ, Bật/Ngưng biểu giá, Hủy HĐ chưa thu & Báo cáo |
-| `nguyentrungduc` | Nguyễn Trung Đức | `staff` (**Nhân viên CSKH**) | Quản lý nhóm khách hàng, Hồ sơ khách hàng (Thêm/Sửa/Khóa/Nhập Excel, In phiếu ĐK & Hợp đồng) & Lắp đặt/Thay thế đồng hồ nước |
-| `dinhtiendat` | Đinh Tiến Đạt | `reader` (**Nhân viên ghi chỉ số**) | Ghi chỉ số nước định kỳ (Thường/Quay vòng/Thay thế/Ước tính), Xóa chỉ số chưa lập HĐ, Nhập Excel & In sổ chỉ số |
+- Từ phiên bản **v2.0**, bộ cài đặt chuẩn (`02_seed_sqlserver.sql`) **không** nạp sẵn 5 tài khoản mật khẩu yếu `123456` hay dữ liệu khách hàng giả lập nhằm tránh rủi ro bảo mật khi triển khai thật.
+- Danh sách 5 vai trò RBAC (`admin`, `accountant`, `manager`, `staff`, `reader`) giữ nguyên phân quyền kiểm soát truy cập; tài khoản mới tạo qua `UsersControl` bắt buộc mật khẩu mạnh (>= 8 ký tự gồm chữ hoa, chữ thường, chữ số) và lưu bằng **PBKDF2-SHA256 (120.000 vòng)** kèm cờ buộc đổi mật khẩu ở lần đăng nhập đầu tiên.
+- Dữ liệu mẫu phục vụ minh họa/học tập cũ được tách riêng vào [database/dev/99_dev_reset_and_seed.sql](database/dev/99_dev_reset_and_seed.sql) và bị khóa mặc định (`@ConfirmDevReset = 0`).

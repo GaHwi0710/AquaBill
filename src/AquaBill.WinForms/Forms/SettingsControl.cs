@@ -17,6 +17,8 @@ namespace AquaBill.WinForms.Forms
         private NumericUpDown numEnvFee;
         private NumericUpDown numDueDays;
         private NumericUpDown numAnomaly;
+        private CheckBox chkEnableAnomaly;
+        private CheckBox chkEnableMakerChecker;
         private Label lblConnSecurity;
         private ErpButton btnEncryptConn;
 
@@ -98,6 +100,34 @@ namespace AquaBill.WinForms.Forms
             tbl.SetColumnSpan(numGrid, 2);
             tbl.Controls.Add(numGrid, 0, 4);
 
+            FlowLayoutPanel flagFlow = new FlowLayoutPanel
+            {
+                AutoSize = true,
+                AutoSizeMode = AutoSizeMode.GrowAndShrink,
+                FlowDirection = FlowDirection.TopDown,
+                BackColor = UiTheme.Surface,
+                Margin = new Padding(0, 4, 0, 6)
+            };
+            chkEnableAnomaly = new CheckBox
+            {
+                Text = "Bật cảnh báo tiêu thụ bất thường khi ghi chỉ số (theo hệ số so với các kỳ trước)",
+                AutoSize = true,
+                Font = UiTheme.FontBody,
+                ForeColor = UiTheme.TextPrimary,
+                Margin = new Padding(0, 2, 0, 6)
+            };
+            chkEnableMakerChecker = new CheckBox
+            {
+                Text = "Bật kiểm soát 2 lớp Maker–Checker (người lập biểu giá / đề nghị hủy không tự phê duyệt)",
+                AutoSize = true,
+                Font = UiTheme.FontBody,
+                ForeColor = UiTheme.TextPrimary,
+                Margin = new Padding(0, 2, 0, 4)
+            };
+            flagFlow.Controls.AddRange(new Control[] { chkEnableAnomaly, chkEnableMakerChecker });
+            tbl.SetColumnSpan(flagFlow, 2);
+            tbl.Controls.Add(flagFlow, 0, 5);
+
             FlowLayoutPanel btnFlow = new FlowLayoutPanel
             {
                 AutoSize = true,
@@ -114,10 +144,10 @@ namespace AquaBill.WinForms.Forms
             btnEncryptConn.Click += OnToggleEncryptionClick;
 
             btnFlow.Controls.AddRange(new Control[] { btnSave, btnEncryptConn });
-            tbl.Controls.Add(btnFlow, 1, 5);
+            tbl.Controls.Add(btnFlow, 1, 6);
 
             lblConnSecurity = new Label { AutoSize = true, Font = UiTheme.FontSubtitle, ForeColor = UiTheme.TextSecondary, Margin = new Padding(0, 2, 0, 4) };
-            tbl.Controls.Add(lblConnSecurity, 1, 6);
+            tbl.Controls.Add(lblConnSecurity, 1, 7);
 
             card.Controls.Add(tbl);
             Controls.Add(card);
@@ -168,6 +198,8 @@ namespace AquaBill.WinForms.Forms
                 numEnvFee.Value = s.DefaultEnvFee;
                 numDueDays.Value = s.DueDays;
                 numAnomaly.Value = s.AnomalyThresholdMultiplier;
+                chkEnableAnomaly.Checked = s.EnableAnomalyWarning;
+                chkEnableMakerChecker.Checked = s.EnableMakerChecker;
                 RefreshEncryptionStatus();
             }
             catch (Exception ex)
@@ -218,7 +250,9 @@ namespace AquaBill.WinForms.Forms
                     DefaultVat = numVat.Value,
                     DefaultEnvFee = numEnvFee.Value,
                     DueDays = (int)numDueDays.Value,
-                    AnomalyThresholdMultiplier = numAnomaly.Value
+                    AnomalyThresholdMultiplier = numAnomaly.Value,
+                    EnableAnomalyWarning = chkEnableAnomaly.Checked,
+                    EnableMakerChecker = chkEnableMakerChecker.Checked
                 };
                 int? uid = AuthService.CurrentUser != null ? (int?)AuthService.CurrentUser.Id : null;
                 AppRepositories.SaveSettings(s, uid);

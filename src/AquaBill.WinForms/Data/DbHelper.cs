@@ -2,13 +2,41 @@ using System;
 using System.Configuration;
 using System.Data;
 using System.Data.SqlClient;
+using AquaBill.WinForms.Services;
 
 namespace AquaBill.WinForms.Data
 {
     public static class DbHelper
     {
+        private static string _connectionStringOverride;
+
+        public static int CommandTimeoutSeconds
+        {
+            get
+            {
+                string raw = ConfigurationManager.AppSettings["SqlCommandTimeoutSeconds"];
+                int val;
+                if (int.TryParse(raw, out val) && val >= 5 && val <= 300)
+                {
+                    return val;
+                }
+                return 30;
+            }
+        }
+
+        internal static void SetConnectionStringOverrideForTesting(string connectionString)
+        {
+            _connectionStringOverride = string.IsNullOrWhiteSpace(connectionString) ? null : connectionString;
+            DbSchemaCapabilities.Invalidate();
+        }
+
         public static string GetConnectionString()
         {
+            if (!string.IsNullOrWhiteSpace(_connectionStringOverride))
+            {
+                return _connectionStringOverride;
+            }
+
             ConnectionStringSettings cfg = ConfigurationManager.ConnectionStrings["AquaBillSqlServer"];
             if (cfg != null && !string.IsNullOrWhiteSpace(cfg.ConnectionString))
             {
@@ -33,6 +61,7 @@ namespace AquaBill.WinForms.Data
                 {
                     using (SqlCommand cmd = new SqlCommand("SELECT 1", conn))
                     {
+                        cmd.CommandTimeout = Math.Min(CommandTimeoutSeconds, 15);
                         cmd.ExecuteScalar();
                     }
                 }
@@ -40,6 +69,7 @@ namespace AquaBill.WinForms.Data
             }
             catch (Exception ex)
             {
+                AppLogger.Warn("DbHelper.TestConnection", "Kiểm tra kết nối SQL Server thất bại.", ex);
                 errorMessage = ex.Message;
                 return false;
             }
@@ -51,6 +81,7 @@ namespace AquaBill.WinForms.Data
             using (SqlConnection conn = CreateConnection())
             using (SqlCommand cmd = new SqlCommand(sql, conn))
             {
+                cmd.CommandTimeout = CommandTimeoutSeconds;
                 if (parameters != null && parameters.Length > 0)
                 {
                     cmd.Parameters.AddRange(parameters);
@@ -68,6 +99,7 @@ namespace AquaBill.WinForms.Data
             using (SqlConnection conn = CreateConnection())
             using (SqlCommand cmd = new SqlCommand(sql, conn))
             {
+                cmd.CommandTimeout = CommandTimeoutSeconds;
                 if (parameters != null && parameters.Length > 0)
                 {
                     cmd.Parameters.AddRange(parameters);
@@ -81,6 +113,7 @@ namespace AquaBill.WinForms.Data
             using (SqlConnection conn = CreateConnection())
             using (SqlCommand cmd = new SqlCommand(sql, conn))
             {
+                cmd.CommandTimeout = CommandTimeoutSeconds;
                 if (parameters != null && parameters.Length > 0)
                 {
                     cmd.Parameters.AddRange(parameters);
@@ -99,6 +132,12 @@ namespace AquaBill.WinForms.Data
         {
             if (row == null || !row.Table.Columns.Contains(col) || row[col] == DBNull.Value) return 0;
             return Convert.ToInt32(row[col]);
+        }
+
+        public static bool SafeBool(DataRow row, string col)
+        {
+            if (row == null || !row.Table.Columns.Contains(col) || row[col] == DBNull.Value) return false;
+            return Convert.ToBoolean(row[col]);
         }
 
         public static decimal SafeDecimal(DataRow row, string col)

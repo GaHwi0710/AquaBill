@@ -15,6 +15,9 @@ namespace AquaBill.WinForms.Forms
         private DataGridView grid;
         private TextBox txtSearch;
         private ComboBox cboStatus;
+        private UiPagerBar pager;
+        private int currentPage = 1;
+        private const int PageSize = 50;
         private List<Customer> allItems = new List<Customer>();
 
         public CustomersControl()
@@ -37,8 +40,8 @@ namespace AquaBill.WinForms.Forms
             FlowLayoutPanel flow = UiTheme.CreateToolbarFlow(toolbar);
 
             txtSearch = new TextBox();
-            UiTheme.SetPlaceholder(txtSearch, "Tìm mã KH, tên hoặc SĐT...");
-            txtSearch.TextChanged += delegate { BindGrid(); };
+            UiTheme.SetPlaceholder(txtSearch, "Tìm mã KH, tên, SĐT hoặc MST...");
+            txtSearch.TextChanged += delegate { currentPage = 1; LoadData(); };
             ErpCard searchWrap = UiTheme.CreateInputWrapper(txtSearch, 210, new Padding(0, 2, 8, 2));
 
             cboStatus = new ComboBox();
@@ -48,7 +51,7 @@ namespace AquaBill.WinForms.Forms
                 new UiTheme.UiOption("inactive", "Ngừng hoạt động")
             });
             cboStatus.SelectedIndex = 0;
-            cboStatus.SelectedIndexChanged += delegate { BindGrid(); };
+            cboStatus.SelectedIndexChanged += delegate { currentPage = 1; LoadData(); };
             ErpCard statusWrap = UiTheme.CreateComboWrapper(cboStatus, 162, new Padding(0, 2, 8, 2));
 
             ErpButton btnAdd = new ErpButton { Text = "Thêm mới", Kind = ErpButtonKind.Primary, Icon = ErpIcon.Plus, Width = 108, Margin = new Padding(0, 2, 8, 2) };
@@ -97,6 +100,9 @@ namespace AquaBill.WinForms.Forms
             grid = new DataGridView();
             UiTheme.StyleGrid(grid);
             ErpCard gridCard = UiTheme.WrapGridInCard(grid);
+            pager = new UiPagerBar();
+            pager.PageChanged += delegate(int nextPage) { currentPage = nextPage; LoadData(); };
+            gridCard.Controls.Add(pager);
 
             Controls.Add(gridCard);
             Controls.Add(spacer);
@@ -106,12 +112,16 @@ namespace AquaBill.WinForms.Forms
 
         private void LoadData()
         {
+            string kw = txtSearch != null ? txtSearch.Text : string.Empty;
+            string st = cboStatus != null ? UiTheme.GetOptionValue(cboStatus, "all") : "all";
+            int page = currentPage;
             UiTheme.RunAsync(
                 this,
-                delegate { return AppRepositories.GetCustomers(); },
-                delegate(List<Customer> data)
+                delegate { return AppRepositories.GetCustomersPaged(kw, null, st, page, PageSize); },
+                delegate(PagedResult<Customer> data)
                 {
-                    allItems = data;
+                    allItems = data.Items ?? new List<Customer>();
+                    pager.SetState(data.PageIndex, data.PageSize, data.TotalCount);
                     BindGrid();
                 },
                 delegate(Exception ex)
@@ -122,14 +132,6 @@ namespace AquaBill.WinForms.Forms
 
         private void BindGrid()
         {
-            string q = (txtSearch.Text ?? string.Empty).Trim().ToLowerInvariant();
-            string st = UiTheme.GetOptionValue(cboStatus, "all");
-
-            List<Customer> filtered = allItems.Where(c =>
-                (string.IsNullOrEmpty(q) || c.CustomerCode.ToLowerInvariant().Contains(q) || c.FullName.ToLowerInvariant().Contains(q) || c.Phone.Contains(q)) &&
-                (st == "all" || c.Status == st)
-            ).ToList();
-
             grid.Rows.Clear();
             grid.Columns.Clear();
             grid.Columns.Add("Id", "ID");
@@ -137,20 +139,23 @@ namespace AquaBill.WinForms.Forms
             grid.Columns.Add("Code", "Mã KH");
             grid.Columns.Add("Name", "Họ tên / Đơn vị");
             grid.Columns.Add("Phone", "Điện thoại");
+            grid.Columns.Add("TaxOrCid", "MST / CCCD");
             grid.Columns.Add("Type", "Nhóm khách hàng");
             grid.Columns.Add("Address", "Địa chỉ");
             grid.Columns.Add("Status", "Trạng thái");
 
             UiTheme.SetGridCol(grid, "Code", 70f, 68);
-            UiTheme.SetGridCol(grid, "Name", 150f, 130);
-            UiTheme.SetGridCol(grid, "Phone", 94f, 88);
-            UiTheme.SetGridCol(grid, "Type", 128f, 115);
-            UiTheme.SetGridCol(grid, "Address", 195f, 150);
-            UiTheme.SetGridCol(grid, "Status", 112f, 108);
+            UiTheme.SetGridCol(grid, "Name", 142f, 122);
+            UiTheme.SetGridCol(grid, "Phone", 92f, 84);
+            UiTheme.SetGridCol(grid, "TaxOrCid", 104f, 92);
+            UiTheme.SetGridCol(grid, "Type", 122f, 110);
+            UiTheme.SetGridCol(grid, "Address", 180f, 140);
+            UiTheme.SetGridCol(grid, "Status", 110f, 102);
 
-            foreach (Customer c in filtered)
+            foreach (Customer c in allItems)
             {
-                grid.Rows.Add(c.Id, c.CustomerCode, c.FullName, c.Phone, c.CustomerTypeName, c.Address, UiTheme.TranslateActiveStatus(c.Status));
+                string idDoc = !string.IsNullOrWhiteSpace(c.TaxCode) ? c.TaxCode : (!string.IsNullOrWhiteSpace(c.CitizenId) ? c.CitizenId : "-");
+                grid.Rows.Add(c.Id, c.CustomerCode, c.FullName, c.Phone, idDoc, c.CustomerTypeName, c.Address, UiTheme.TranslateActiveStatus(c.Status));
             }
         }
 
@@ -169,12 +174,16 @@ namespace AquaBill.WinForms.Forms
         {
             Customer sel = GetSelected();
             if (sel == null) return;
+            string next = sel.Status == "active" ? "inactive" : "active";
+            if (UiTheme.ShowMessage(
+                string.Format("Xác nhận chuyển khách hàng {0} ({1}) sang trạng thái {2}?", sel.CustomerCode, sel.FullName, UiTheme.TranslateActiveStatus(next)),
+                "Xác nhận", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes)
+            {
+                return;
+            }
             try
             {
-                string next = sel.Status == "active" ? "inactive" : "active";
                 AppRepositories.ToggleCustomerStatus(sel.Id, next);
-                string actor = AuthService.CurrentUser != null ? AuthService.CurrentUser.FullName : "Hệ thống";
-                AppRepositories.LogActivity(actor, "Đổi trạng thái KH " + sel.CustomerCode + " -> " + UiTheme.TranslateActiveStatus(next), "customer", sel.Id);
                 UiTheme.ShowMessage("Đã cập nhật trạng thái khách hàng " + sel.CustomerCode + ".", "AquaBill", MessageBoxButtons.OK, MessageBoxIcon.Information);
                 LoadData();
             }
@@ -207,22 +216,24 @@ namespace AquaBill.WinForms.Forms
             {
                 dlg.Text = isNew ? "Thêm khách hàng mới" : "Cập nhật khách hàng " + existing.CustomerCode;
                 dlg.Width = 510;
-                dlg.Height = 405;
+                dlg.Height = 495;
                 UiTheme.StyleModalDialog(dlg);
 
                 TextBox tCode = AddField(dlg, "Mã khách hàng *", 20, isNew ? "KH-" + new Random().Next(100, 999) : existing.CustomerCode);
                 tCode.ReadOnly = !isNew;
-                TextBox tName = AddField(dlg, "Tên khách hàng *", 70, isNew ? "" : existing.FullName);
-                TextBox tPhone = AddField(dlg, "Số điện thoại *", 120, isNew ? "" : existing.Phone);
-                TextBox tEmail = AddField(dlg, "Email", 170, isNew ? "" : existing.Email);
-                TextBox tAddr = AddField(dlg, "Địa chỉ *", 220, isNew ? "" : existing.Address);
+                TextBox tName = AddField(dlg, "Tên khách hàng *", 68, isNew ? "" : existing.FullName);
+                TextBox tPhone = AddField(dlg, "Số điện thoại *", 116, isNew ? "" : existing.Phone);
+                TextBox tEmail = AddField(dlg, "Email", 164, isNew ? "" : existing.Email);
+                TextBox tAddr = AddField(dlg, "Địa chỉ *", 212, isNew ? "" : existing.Address);
+                TextBox tTax = AddField(dlg, "Mã số thuế", 260, isNew ? "" : existing.TaxCode);
+                TextBox tCid = AddField(dlg, "Số CCCD / ĐD", 308, isNew ? "" : existing.CitizenId);
 
-                Label lblType = new Label { Text = "Nhóm khách hàng", Location = new Point(20, 274), AutoSize = true, Font = UiTheme.FontBold };
-                ComboBox cboType = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Location = new Point(180, 270), Width = 290, DataSource = types, DisplayMember = "Name", ValueMember = "Id" };
+                Label lblType = new Label { Text = "Nhóm khách hàng", Location = new Point(20, 362), AutoSize = true, Font = UiTheme.FontBold };
+                ComboBox cboType = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Location = new Point(180, 358), Width = 290, DataSource = types, DisplayMember = "Name", ValueMember = "Id" };
                 if (!isNew) cboType.SelectedValue = existing.CustomerTypeId;
 
                 ErpButton btnSave = new ErpButton { Text = "Lưu thông tin", Kind = ErpButtonKind.Primary, Width = 140 };
-                UiTheme.AlignBottomRight(dlg, btnSave, 316, 24);
+                UiTheme.AlignBottomRight(dlg, btnSave, 408, 24);
                 btnSave.Click += delegate
                 {
                     if (string.IsNullOrWhiteSpace(tCode.Text) || string.IsNullOrWhiteSpace(tName.Text) || string.IsNullOrWhiteSpace(tPhone.Text) || string.IsNullOrWhiteSpace(tAddr.Text))
@@ -230,6 +241,7 @@ namespace AquaBill.WinForms.Forms
                         UiTheme.ShowMessage("Vui lòng điền đầy đủ các trường bắt buộc (*).", "Lỗi nhập liệu");
                         return;
                     }
+                    btnSave.Enabled = false;
                     try
                     {
                         Customer model = new Customer
@@ -240,17 +252,21 @@ namespace AquaBill.WinForms.Forms
                             Phone = tPhone.Text,
                             Email = tEmail.Text,
                             Address = tAddr.Text,
+                            TaxCode = tTax.Text,
+                            CitizenId = tCid.Text,
                             CustomerTypeId = Convert.ToInt32(cboType.SelectedValue),
                             RegisteredAt = isNew ? DateTime.Today : existing.RegisteredAt,
                             Status = isNew ? "active" : existing.Status
                         };
                         AppRepositories.SaveCustomer(model, isNew);
-                        string actor = AuthService.CurrentUser != null ? AuthService.CurrentUser.FullName : "Hệ thống";
-                        AppRepositories.LogActivity(actor, (isNew ? "Thêm KH " : "Cập nhật KH ") + model.CustomerCode, "customer", null);
                         dlg.DialogResult = DialogResult.OK;
                         dlg.Close();
                     }
                     catch (Exception ex) { UiTheme.ShowMessage(ex.Message, "AquaBill", MessageBoxButtons.OK, MessageBoxIcon.Error); }
+                    finally
+                    {
+                        if (!dlg.IsDisposed) btnSave.Enabled = true;
+                    }
                 };
 
                 dlg.Controls.AddRange(new Control[] { lblType, cboType, btnSave });
@@ -275,18 +291,8 @@ namespace AquaBill.WinForms.Forms
 
         private void OnExportExcelClick(object sender, EventArgs e)
         {
-            if (allItems == null || allItems.Count == 0)
-            {
-                UiTheme.ShowMessage("Không có khách hàng để xuất Excel.", "AquaBill");
-                return;
-            }
-            string q = (txtSearch.Text ?? string.Empty).Trim().ToLowerInvariant();
+            string kw = (txtSearch.Text ?? string.Empty).Trim();
             string st = UiTheme.GetOptionValue(cboStatus, "all");
-            List<Customer> snapshot = allItems.Where(c =>
-                (string.IsNullOrEmpty(q) || c.CustomerCode.ToLowerInvariant().Contains(q) || c.FullName.ToLowerInvariant().Contains(q) || c.Phone.Contains(q)) &&
-                (st == "all" || c.Status == st)
-            ).ToList();
-            if (snapshot.Count == 0) { UiTheme.ShowMessage("Không có khách hàng phù hợp bộ lọc.", "AquaBill"); return; }
 
             using (SaveFileDialog sfd = new SaveFileDialog { Filter = "Excel Workbook (*.xlsx)|*.xlsx", FileName = "AquaBill_KhachHang.xlsx" })
             {
@@ -297,6 +303,8 @@ namespace AquaBill.WinForms.Forms
                     new ExcelColumnDef("Mã KH", ExcelCellFormat.Text, ExcelAlign.Center, false, x => ((Customer)x).CustomerCode),
                     new ExcelColumnDef("Họ tên / Đơn vị", ExcelCellFormat.Text, ExcelAlign.Left, false, x => ((Customer)x).FullName),
                     new ExcelColumnDef("Điện thoại", ExcelCellFormat.Text, ExcelAlign.Center, false, x => ((Customer)x).Phone),
+                    new ExcelColumnDef("Mã số thuế", ExcelCellFormat.Text, ExcelAlign.Center, false, x => ((Customer)x).TaxCode),
+                    new ExcelColumnDef("CCCD", ExcelCellFormat.Text, ExcelAlign.Center, false, x => ((Customer)x).CitizenId),
                     new ExcelColumnDef("Email", ExcelCellFormat.Text, ExcelAlign.Left, false, x => ((Customer)x).Email),
                     new ExcelColumnDef("Địa chỉ", ExcelCellFormat.Text, ExcelAlign.Left, false, x => ((Customer)x).Address),
                     new ExcelColumnDef("Nhóm KH", ExcelCellFormat.Text, ExcelAlign.Left, false, x => ((Customer)x).CustomerTypeName),
@@ -308,6 +316,9 @@ namespace AquaBill.WinForms.Forms
                     this,
                     delegate
                     {
+                        List<Customer> snapshot = AppRepositories.GetCustomersPaged(kw, null, st, 1, 5000).Items;
+                        if (snapshot.Count == 0)
+                            throw new InvalidOperationException("Không có khách hàng phù hợp bộ lọc để xuất Excel.");
                         ExcelService.ExportWorkbook(path, "DANH SÁCH KHÁCH HÀNG AQUABILL",
                             string.Format("Ngày xuất: {0:dd/MM/yyyy HH:mm} | Tổng số khách hàng: {1}", DateTime.Now, snapshot.Count), cols, snapshot);
                         return true;

@@ -1,3 +1,16 @@
+-- ============================================================================
+-- AquaBill - Script tổng hợp SSMS 2022 (An toàn, Idempotent, Không DROP TABLE)
+-- Bao gồm: 01_schema_sqlserver.sql + 02_seed_sqlserver.sql + 03_procedures_views.sql
+-- Lưu ý: Chỉ chứa danh mục cốt lõi, không chứa tài khoản mật khẩu yếu mặc định.
+-- ============================================================================
+
+-- ============================================================================
+-- AquaBill - Lược đồ cơ sở dữ liệu SQL Server (An toàn, Idempotent, Không DROP)
+-- Phiên bản schema: v2.0 (Baseline + Enterprise Hardening)
+-- Lưu ý: Script này KHÔNG xóa bảng hiện có. Để nâng cấp DB đang vận hành,
+--        hãy dùng bộ script trong thư mục database/migrations/.
+-- ============================================================================
+
 IF DB_ID(N'AquaBill') IS NULL
 BEGIN
     CREATE DATABASE AquaBill;
@@ -11,213 +24,400 @@ SET ANSI_NULLS ON;
 SET QUOTED_IDENTIFIER ON;
 GO
 
-IF OBJECT_ID(N'dbo.activity_logs', N'U') IS NOT NULL DROP TABLE dbo.activity_logs;
-IF OBJECT_ID(N'dbo.system_settings', N'U') IS NOT NULL DROP TABLE dbo.system_settings;
-IF OBJECT_ID(N'dbo.payments', N'U') IS NOT NULL DROP TABLE dbo.payments;
-IF OBJECT_ID(N'dbo.invoice_details', N'U') IS NOT NULL DROP TABLE dbo.invoice_details;
-IF OBJECT_ID(N'dbo.invoices', N'U') IS NOT NULL DROP TABLE dbo.invoices;
-IF OBJECT_ID(N'dbo.tariff_tiers', N'U') IS NOT NULL DROP TABLE dbo.tariff_tiers;
-IF OBJECT_ID(N'dbo.water_tariffs', N'U') IS NOT NULL DROP TABLE dbo.water_tariffs;
-IF OBJECT_ID(N'dbo.meter_readings', N'U') IS NOT NULL DROP TABLE dbo.meter_readings;
-IF OBJECT_ID(N'dbo.billing_periods', N'U') IS NOT NULL DROP TABLE dbo.billing_periods;
-IF OBJECT_ID(N'dbo.meter_replacements', N'U') IS NOT NULL DROP TABLE dbo.meter_replacements;
-IF OBJECT_ID(N'dbo.water_meters', N'U') IS NOT NULL DROP TABLE dbo.water_meters;
-IF OBJECT_ID(N'dbo.customers', N'U') IS NOT NULL DROP TABLE dbo.customers;
-IF OBJECT_ID(N'dbo.customer_types', N'U') IS NOT NULL DROP TABLE dbo.customer_types;
-IF OBJECT_ID(N'dbo.users', N'U') IS NOT NULL DROP TABLE dbo.users;
-IF OBJECT_ID(N'dbo.roles', N'U') IS NOT NULL DROP TABLE dbo.roles;
+-- 1. Bảng theo dõi phiên bản migration
+IF OBJECT_ID(N'dbo.schema_migrations', N'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.schema_migrations (
+        migration_id VARCHAR(100)  NOT NULL PRIMARY KEY,
+        description  NVARCHAR(255) NOT NULL,
+        applied_at   DATETIME2     NOT NULL CONSTRAINT DF_schema_migrations_at DEFAULT (SYSDATETIME()),
+        applied_by   NVARCHAR(120) NULL
+    );
+END
 GO
 
-CREATE TABLE dbo.roles (
-    id          INT IDENTITY(1,1) PRIMARY KEY,
-    role_code   VARCHAR(30)   NOT NULL UNIQUE,
-    role_name   NVARCHAR(100) NOT NULL,
-    description NVARCHAR(255) NULL
-);
+-- 2. Danh mục vai trò
+IF OBJECT_ID(N'dbo.roles', N'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.roles (
+        id          INT IDENTITY(1,1) PRIMARY KEY,
+        role_code   VARCHAR(30)   NOT NULL UNIQUE,
+        role_name   NVARCHAR(100) NOT NULL,
+        description NVARCHAR(255) NULL
+    );
+END
 GO
 
-CREATE TABLE dbo.users (
-    id            INT IDENTITY(1,1) PRIMARY KEY,
-    username      VARCHAR(60)   NOT NULL UNIQUE,
-    password_hash VARCHAR(255)  NOT NULL,
-    full_name     NVARCHAR(120) NOT NULL,
-    email         VARCHAR(150)  NULL UNIQUE,
-    role_id       INT           NOT NULL,
-    status        VARCHAR(20)   NOT NULL CONSTRAINT DF_users_status DEFAULT ('active'),
-    last_login    DATETIME2     NULL,
-    created_at    DATETIME2     NOT NULL CONSTRAINT DF_users_created DEFAULT (SYSDATETIME()),
-    updated_at    DATETIME2     NOT NULL CONSTRAINT DF_users_updated DEFAULT (SYSDATETIME()),
-    CONSTRAINT FK_users_roles FOREIGN KEY (role_id) REFERENCES dbo.roles(id),
-    CONSTRAINT CK_users_status CHECK (status IN ('active', 'inactive'))
-);
+-- 3. Người dùng & chính sách bảo mật tài khoản
+IF OBJECT_ID(N'dbo.users', N'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.users (
+        id                   INT IDENTITY(1,1) PRIMARY KEY,
+        username             VARCHAR(60)   NOT NULL UNIQUE,
+        password_hash        VARCHAR(255)  NOT NULL,
+        full_name            NVARCHAR(120) NOT NULL,
+        email                VARCHAR(150)  NULL UNIQUE,
+        role_id              INT           NOT NULL,
+        status               VARCHAR(20)   NOT NULL CONSTRAINT DF_users_status DEFAULT ('active'),
+        last_login           DATETIME2     NULL,
+        failed_login_count   INT           NOT NULL CONSTRAINT DF_users_failed_login DEFAULT (0),
+        locked_until         DATETIME2     NULL,
+        must_change_password BIT           NOT NULL CONSTRAINT DF_users_must_change_pwd DEFAULT (0),
+        password_changed_at  DATETIME2     NULL,
+        created_at           DATETIME2     NOT NULL CONSTRAINT DF_users_created DEFAULT (SYSDATETIME()),
+        updated_at           DATETIME2     NOT NULL CONSTRAINT DF_users_updated DEFAULT (SYSDATETIME()),
+        CONSTRAINT FK_users_roles FOREIGN KEY (role_id) REFERENCES dbo.roles(id),
+        CONSTRAINT CK_users_status CHECK (status IN ('active', 'inactive'))
+    );
+END
 GO
 
-CREATE TABLE dbo.customer_types (
-    id          INT IDENTITY(1,1) PRIMARY KEY,
-    type_code   VARCHAR(20)   NOT NULL UNIQUE,
-    type_name   NVARCHAR(100) NOT NULL,
-    description NVARCHAR(255) NULL
-);
+-- 4. Loại khách hàng
+IF OBJECT_ID(N'dbo.customer_types', N'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.customer_types (
+        id          INT IDENTITY(1,1) PRIMARY KEY,
+        type_code   VARCHAR(20)   NOT NULL UNIQUE,
+        type_name   NVARCHAR(100) NOT NULL,
+        description NVARCHAR(255) NULL
+    );
+END
 GO
 
-CREATE TABLE dbo.customers (
-    id               INT IDENTITY(1,1) PRIMARY KEY,
-    customer_code    VARCHAR(30)   NOT NULL UNIQUE,
-    full_name        NVARCHAR(150) NOT NULL,
-    phone            VARCHAR(20)   NOT NULL,
-    email            VARCHAR(150)  NULL,
-    address          NVARCHAR(255) NOT NULL,
-    customer_type_id INT           NOT NULL,
-    registered_at    DATE          NOT NULL CONSTRAINT DF_customers_reg DEFAULT (CAST(GETDATE() AS DATE)),
-    status           VARCHAR(20)   NOT NULL CONSTRAINT DF_customers_status DEFAULT ('active'),
-    created_at       DATETIME2     NOT NULL CONSTRAINT DF_customers_created DEFAULT (SYSDATETIME()),
-    CONSTRAINT FK_customers_types FOREIGN KEY (customer_type_id) REFERENCES dbo.customer_types(id),
-    CONSTRAINT CK_customers_status CHECK (status IN ('active', 'inactive'))
-);
-CREATE INDEX IX_customers_type ON dbo.customers(customer_type_id);
-CREATE INDEX IX_customers_name ON dbo.customers(full_name);
+-- 5. Khách hàng (bổ sung tax_code / citizen_id cho chứng từ nội bộ & xuất HĐĐT sau này)
+IF OBJECT_ID(N'dbo.customers', N'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.customers (
+        id               INT IDENTITY(1,1) PRIMARY KEY,
+        customer_code    VARCHAR(30)   NOT NULL UNIQUE,
+        full_name        NVARCHAR(150) NOT NULL,
+        phone            VARCHAR(20)   NOT NULL,
+        email            VARCHAR(150)  NULL,
+        address          NVARCHAR(255) NOT NULL,
+        tax_code         VARCHAR(20)   NULL,
+        citizen_id       VARCHAR(20)   NULL,
+        customer_type_id INT           NOT NULL,
+        registered_at    DATE          NOT NULL CONSTRAINT DF_customers_reg DEFAULT (CAST(GETDATE() AS DATE)),
+        status           VARCHAR(20)   NOT NULL CONSTRAINT DF_customers_status DEFAULT ('active'),
+        created_at       DATETIME2     NOT NULL CONSTRAINT DF_customers_created DEFAULT (SYSDATETIME()),
+        CONSTRAINT FK_customers_types FOREIGN KEY (customer_type_id) REFERENCES dbo.customer_types(id),
+        CONSTRAINT CK_customers_status CHECK (status IN ('active', 'inactive'))
+    );
+END
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_customers_type' AND object_id = OBJECT_ID(N'dbo.customers'))
+    CREATE INDEX IX_customers_type ON dbo.customers(customer_type_id);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_customers_name' AND object_id = OBJECT_ID(N'dbo.customers'))
+    CREATE INDEX IX_customers_name ON dbo.customers(full_name);
 GO
 
-CREATE TABLE dbo.water_meters (
-    id              INT IDENTITY(1,1) PRIMARY KEY,
-    meter_code      VARCHAR(40)   NOT NULL UNIQUE,
-    serial_number   VARCHAR(60)   NOT NULL UNIQUE,
-    customer_id     INT           NOT NULL,
-    installed_at    DATE          NOT NULL,
-    initial_reading DECIMAL(12,2) NOT NULL CONSTRAINT DF_meters_init DEFAULT (0.00),
-    last_reading    DECIMAL(12,2) NOT NULL CONSTRAINT DF_meters_last DEFAULT (0.00),
-    status          VARCHAR(20)   NOT NULL CONSTRAINT DF_meters_status DEFAULT ('active'),
-    note            NVARCHAR(255) NULL,
-    created_at      DATETIME2     NOT NULL CONSTRAINT DF_meters_created DEFAULT (SYSDATETIME()),
-    CONSTRAINT FK_meters_customers FOREIGN KEY (customer_id) REFERENCES dbo.customers(id),
-    CONSTRAINT CK_meters_status CHECK (status IN ('active', 'broken', 'replaced'))
-);
-CREATE INDEX IX_meters_customer ON dbo.water_meters(customer_id);
+-- 6. Đồng hồ nước
+IF OBJECT_ID(N'dbo.water_meters', N'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.water_meters (
+        id              INT IDENTITY(1,1) PRIMARY KEY,
+        meter_code      VARCHAR(40)   NOT NULL UNIQUE,
+        serial_number   VARCHAR(60)   NOT NULL UNIQUE,
+        customer_id     INT           NOT NULL,
+        installed_at    DATE          NOT NULL,
+        initial_reading DECIMAL(12,2) NOT NULL CONSTRAINT DF_meters_init DEFAULT (0.00),
+        last_reading    DECIMAL(12,2) NOT NULL CONSTRAINT DF_meters_last DEFAULT (0.00),
+        status          VARCHAR(20)   NOT NULL CONSTRAINT DF_meters_status DEFAULT ('active'),
+        note            NVARCHAR(255) NULL,
+        created_at      DATETIME2     NOT NULL CONSTRAINT DF_meters_created DEFAULT (SYSDATETIME()),
+        CONSTRAINT FK_meters_customers FOREIGN KEY (customer_id) REFERENCES dbo.customers(id),
+        CONSTRAINT CK_meters_status CHECK (status IN ('active', 'broken', 'replaced'))
+    );
+END
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_meters_customer' AND object_id = OBJECT_ID(N'dbo.water_meters'))
+    CREATE INDEX IX_meters_customer ON dbo.water_meters(customer_id);
 GO
 
-CREATE TABLE dbo.billing_periods (
-    id          INT IDENTITY(1,1) PRIMARY KEY,
-    period_code VARCHAR(15)   NOT NULL UNIQUE,
-    period_name NVARCHAR(80)  NOT NULL,
-    start_date  DATE          NOT NULL,
-    end_date    DATE          NOT NULL,
-    status      VARCHAR(20)   NOT NULL CONSTRAINT DF_periods_status DEFAULT ('open'),
-    CONSTRAINT CK_periods_status CHECK (status IN ('open', 'closed'))
-);
+-- 7. Kỳ ghi chỉ số & lập hóa đơn
+IF OBJECT_ID(N'dbo.billing_periods', N'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.billing_periods (
+        id          INT IDENTITY(1,1) PRIMARY KEY,
+        period_code VARCHAR(15)   NOT NULL UNIQUE,
+        period_name NVARCHAR(80)  NOT NULL,
+        start_date  DATE          NOT NULL,
+        end_date    DATE          NOT NULL,
+        status      VARCHAR(20)   NOT NULL CONSTRAINT DF_periods_status DEFAULT ('open'),
+        CONSTRAINT CK_periods_status CHECK (status IN ('open', 'closed'))
+    );
+END
 GO
 
-CREATE TABLE dbo.meter_readings (
-    id                INT IDENTITY(1,1) PRIMARY KEY,
-    water_meter_id    INT           NOT NULL,
-    billing_period_id INT           NOT NULL,
-    previous_reading  DECIMAL(12,2) NOT NULL,
-    current_reading   DECIMAL(12,2) NOT NULL,
-    consumption       DECIMAL(12,2) NOT NULL,
-    reading_type      VARCHAR(30)   NOT NULL CONSTRAINT DF_readings_type DEFAULT ('normal'),
-    meter_max_scale   DECIMAL(12,2) NULL,
-    reading_date      DATE          NOT NULL,
-    recorded_by       INT           NULL,
-    note              NVARCHAR(255) NULL,
-    created_at        DATETIME2     NOT NULL CONSTRAINT DF_readings_created DEFAULT (SYSDATETIME()),
-    CONSTRAINT UQ_meter_period UNIQUE (water_meter_id, billing_period_id),
-    CONSTRAINT FK_readings_meter FOREIGN KEY (water_meter_id) REFERENCES dbo.water_meters(id),
-    CONSTRAINT FK_readings_period FOREIGN KEY (billing_period_id) REFERENCES dbo.billing_periods(id),
-    CONSTRAINT FK_readings_user FOREIGN KEY (recorded_by) REFERENCES dbo.users(id),
-    CONSTRAINT CK_readings_type CHECK (reading_type IN ('normal', 'rollover', 'replacement', 'broken_estimate')),
-    CONSTRAINT CK_readings_consumption CHECK (consumption >= 0)
-);
-CREATE INDEX IX_readings_period ON dbo.meter_readings(billing_period_id);
+-- 8. Chỉ số đồng hồ (hỗ trợ void an toàn thay cho xóa cứng & cộng dồn thay đồng hồ)
+IF OBJECT_ID(N'dbo.meter_readings', N'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.meter_readings (
+        id                          INT IDENTITY(1,1) PRIMARY KEY,
+        water_meter_id              INT           NOT NULL,
+        billing_period_id           INT           NOT NULL,
+        previous_reading            DECIMAL(12,2) NOT NULL,
+        current_reading             DECIMAL(12,2) NOT NULL,
+        replacement_old_consumption DECIMAL(12,2) NOT NULL CONSTRAINT DF_readings_repl_old DEFAULT (0.00),
+        consumption                 DECIMAL(12,2) NOT NULL,
+        reading_type                VARCHAR(30)   NOT NULL CONSTRAINT DF_readings_type DEFAULT ('normal'),
+        meter_max_scale             DECIMAL(12,2) NULL,
+        reading_date                DATE          NOT NULL,
+        recorded_by                 INT           NULL,
+        note                        NVARCHAR(255) NULL,
+        is_voided                   BIT           NOT NULL CONSTRAINT DF_readings_voided DEFAULT (0),
+        void_reason                 NVARCHAR(255) NULL,
+        voided_at                   DATETIME2     NULL,
+        voided_by                   INT           NULL,
+        created_at                  DATETIME2     NOT NULL CONSTRAINT DF_readings_created DEFAULT (SYSDATETIME()),
+        CONSTRAINT FK_readings_meter FOREIGN KEY (water_meter_id) REFERENCES dbo.water_meters(id),
+        CONSTRAINT FK_readings_period FOREIGN KEY (billing_period_id) REFERENCES dbo.billing_periods(id),
+        CONSTRAINT FK_readings_user FOREIGN KEY (recorded_by) REFERENCES dbo.users(id),
+        CONSTRAINT FK_readings_voided_by FOREIGN KEY (voided_by) REFERENCES dbo.users(id),
+        CONSTRAINT CK_readings_type CHECK (reading_type IN ('normal', 'rollover', 'replacement', 'broken_estimate')),
+        CONSTRAINT CK_readings_consumption CHECK (consumption >= 0),
+        CONSTRAINT CK_readings_repl_old CHECK (replacement_old_consumption >= 0)
+    );
+END
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'UX_readings_meter_period_active' AND object_id = OBJECT_ID(N'dbo.meter_readings'))
+    CREATE UNIQUE INDEX UX_readings_meter_period_active ON dbo.meter_readings(water_meter_id, billing_period_id) WHERE is_voided = 0;
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_readings_period' AND object_id = OBJECT_ID(N'dbo.meter_readings'))
+    CREATE INDEX IX_readings_period ON dbo.meter_readings(billing_period_id);
 GO
 
-CREATE TABLE dbo.water_tariffs (
-    id               INT IDENTITY(1,1) PRIMARY KEY,
-    tariff_code      VARCHAR(40)   NOT NULL UNIQUE,
-    tariff_name      NVARCHAR(150) NOT NULL,
-    customer_type_id INT           NOT NULL,
-    tax_rate         DECIMAL(6,4)  NOT NULL CONSTRAINT DF_tariffs_tax DEFAULT (0.0500),
-    env_fee_rate     DECIMAL(6,4)  NOT NULL CONSTRAINT DF_tariffs_env DEFAULT (0.1000),
-    effective_from   DATE          NOT NULL,
-    effective_to     DATE          NULL,
-    status           VARCHAR(20)   NOT NULL CONSTRAINT DF_tariffs_status DEFAULT ('active'),
-    created_at       DATETIME2     NOT NULL CONSTRAINT DF_tariffs_created DEFAULT (SYSDATETIME()),
-    CONSTRAINT FK_tariffs_type FOREIGN KEY (customer_type_id) REFERENCES dbo.customer_types(id),
-    CONSTRAINT CK_tariffs_status CHECK (status IN ('active', 'inactive'))
-);
+-- 9. Nhật ký thay đồng hồ giữa kỳ
+IF OBJECT_ID(N'dbo.meter_replacements', N'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.meter_replacements (
+        id                      INT IDENTITY(1,1) PRIMARY KEY,
+        customer_id             INT           NOT NULL,
+        old_meter_id            INT           NOT NULL,
+        new_meter_id            INT           NOT NULL,
+        replaced_at             DATE          NOT NULL,
+        old_last_billed_reading DECIMAL(12,2) NOT NULL,
+        old_final_reading       DECIMAL(12,2) NOT NULL,
+        old_unbilled_consumption DECIMAL(12,2) NOT NULL,
+        new_initial_reading     DECIMAL(12,2) NOT NULL,
+        consumed_in_reading_id  INT           NULL,
+        reason                  NVARCHAR(255) NULL,
+        replaced_by             INT           NULL,
+        created_at              DATETIME2     NOT NULL CONSTRAINT DF_replacements_created DEFAULT (SYSDATETIME()),
+        CONSTRAINT FK_repl_customer FOREIGN KEY (customer_id) REFERENCES dbo.customers(id),
+        CONSTRAINT FK_repl_old_meter FOREIGN KEY (old_meter_id) REFERENCES dbo.water_meters(id),
+        CONSTRAINT FK_repl_new_meter FOREIGN KEY (new_meter_id) REFERENCES dbo.water_meters(id),
+        CONSTRAINT FK_repl_reading FOREIGN KEY (consumed_in_reading_id) REFERENCES dbo.meter_readings(id),
+        CONSTRAINT FK_repl_user FOREIGN KEY (replaced_by) REFERENCES dbo.users(id),
+        CONSTRAINT CK_repl_unbilled CHECK (old_unbilled_consumption >= 0)
+    );
+END
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_repl_new_meter_pending' AND object_id = OBJECT_ID(N'dbo.meter_replacements'))
+    CREATE INDEX IX_repl_new_meter_pending ON dbo.meter_replacements(new_meter_id) WHERE consumed_in_reading_id IS NULL;
 GO
 
-CREATE TABLE dbo.tariff_tiers (
-    id         INT IDENTITY(1,1) PRIMARY KEY,
-    tariff_id  INT           NOT NULL,
-    tier_order INT           NOT NULL,
-    min_usage  DECIMAL(12,2) NOT NULL,
-    max_usage  DECIMAL(12,2) NULL,
-    unit_price DECIMAL(14,2) NOT NULL,
-    CONSTRAINT UQ_tariff_tier UNIQUE (tariff_id, tier_order),
-    CONSTRAINT FK_tiers_tariff FOREIGN KEY (tariff_id) REFERENCES dbo.water_tariffs(id) ON DELETE CASCADE,
-    CONSTRAINT CK_tiers_price CHECK (unit_price >= 0)
-);
+-- 10. Biểu giá nước & phê duyệt Maker-Checker
+IF OBJECT_ID(N'dbo.water_tariffs', N'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.water_tariffs (
+        id               INT IDENTITY(1,1) PRIMARY KEY,
+        tariff_code      VARCHAR(40)   NOT NULL UNIQUE,
+        tariff_name      NVARCHAR(150) NOT NULL,
+        customer_type_id INT           NOT NULL,
+        tax_rate         DECIMAL(6,4)  NOT NULL CONSTRAINT DF_tariffs_tax DEFAULT (0.0500),
+        env_fee_rate     DECIMAL(6,4)  NOT NULL CONSTRAINT DF_tariffs_env DEFAULT (0.1000),
+        effective_from   DATE          NOT NULL,
+        effective_to     DATE          NULL,
+        status           VARCHAR(20)   NOT NULL CONSTRAINT DF_tariffs_status DEFAULT ('active'),
+        approval_status  VARCHAR(20)   NOT NULL CONSTRAINT DF_tariffs_approval DEFAULT ('approved'),
+        created_by       INT           NULL,
+        approved_by      INT           NULL,
+        approved_at      DATETIME2     NULL,
+        approval_note    NVARCHAR(255) NULL,
+        created_at       DATETIME2     NOT NULL CONSTRAINT DF_tariffs_created DEFAULT (SYSDATETIME()),
+        CONSTRAINT FK_tariffs_type FOREIGN KEY (customer_type_id) REFERENCES dbo.customer_types(id),
+        CONSTRAINT FK_tariffs_created_by FOREIGN KEY (created_by) REFERENCES dbo.users(id),
+        CONSTRAINT FK_tariffs_approved_by FOREIGN KEY (approved_by) REFERENCES dbo.users(id),
+        CONSTRAINT CK_tariffs_status CHECK (status IN ('active', 'inactive')),
+        CONSTRAINT CK_tariffs_approval CHECK (approval_status IN ('pending', 'approved', 'rejected')),
+        CONSTRAINT CK_tariffs_dates CHECK (effective_to IS NULL OR effective_to >= effective_from)
+    );
+END
 GO
 
-CREATE TABLE dbo.invoices (
-    id                INT IDENTITY(1,1) PRIMARY KEY,
-    invoice_code      VARCHAR(40)   NOT NULL UNIQUE,
-    customer_id       INT           NOT NULL,
-    meter_reading_id  INT           NOT NULL,
-    billing_period_id INT           NOT NULL,
-    tariff_id         INT           NOT NULL,
-    previous_reading  DECIMAL(12,2) NOT NULL,
-    current_reading   DECIMAL(12,2) NOT NULL,
-    consumption       DECIMAL(12,2) NOT NULL,
-    water_amount      DECIMAL(18,2) NOT NULL,
-    tax_amount        DECIMAL(18,2) NOT NULL,
-    env_fee_amount    DECIMAL(18,2) NOT NULL,
-    total_amount      DECIMAL(18,2) NOT NULL,
-    paid_amount       DECIMAL(18,2) NOT NULL CONSTRAINT DF_invoices_paid DEFAULT (0.00),
-    issue_date        DATE          NOT NULL,
-    due_date          DATE          NULL,
-    status            VARCHAR(20)   NOT NULL CONSTRAINT DF_invoices_status DEFAULT ('issued'),
-    note              NVARCHAR(255) NULL,
-    created_at        DATETIME2     NOT NULL CONSTRAINT DF_invoices_created DEFAULT (SYSDATETIME()),
-    CONSTRAINT FK_invoices_customer FOREIGN KEY (customer_id) REFERENCES dbo.customers(id),
-    CONSTRAINT FK_invoices_reading FOREIGN KEY (meter_reading_id) REFERENCES dbo.meter_readings(id),
-    CONSTRAINT FK_invoices_period FOREIGN KEY (billing_period_id) REFERENCES dbo.billing_periods(id),
-    CONSTRAINT FK_invoices_tariff FOREIGN KEY (tariff_id) REFERENCES dbo.water_tariffs(id),
-    CONSTRAINT CK_invoices_status CHECK (status IN ('draft', 'issued', 'unpaid', 'partial', 'paid', 'overdue', 'cancelled')),
-    CONSTRAINT CK_invoices_amounts CHECK (total_amount >= 0 AND paid_amount >= 0 AND paid_amount <= total_amount)
-);
-CREATE INDEX IX_invoices_customer ON dbo.invoices(customer_id);
-CREATE INDEX IX_invoices_status ON dbo.invoices(status);
-CREATE UNIQUE INDEX UX_invoices_active_reading ON dbo.invoices(meter_reading_id) WHERE status <> 'cancelled';
+-- 11. Bậc giá lũy tiến
+IF OBJECT_ID(N'dbo.tariff_tiers', N'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.tariff_tiers (
+        id         INT IDENTITY(1,1) PRIMARY KEY,
+        tariff_id  INT           NOT NULL,
+        tier_order INT           NOT NULL,
+        min_usage  DECIMAL(12,2) NOT NULL,
+        max_usage  DECIMAL(12,2) NULL,
+        unit_price DECIMAL(14,2) NOT NULL,
+        CONSTRAINT UQ_tariff_tier UNIQUE (tariff_id, tier_order),
+        CONSTRAINT FK_tiers_tariff FOREIGN KEY (tariff_id) REFERENCES dbo.water_tariffs(id) ON DELETE CASCADE,
+        CONSTRAINT CK_tiers_price CHECK (unit_price >= 0)
+    );
+END
 GO
 
-CREATE TABLE dbo.invoice_details (
-    id         INT IDENTITY(1,1) PRIMARY KEY,
-    invoice_id INT           NOT NULL,
-    tier_order INT           NOT NULL,
-    range_label NVARCHAR(80) NOT NULL,
-    quantity   DECIMAL(12,2) NOT NULL,
-    unit_price DECIMAL(14,2) NOT NULL,
-    amount     DECIMAL(18,2) NOT NULL,
-    CONSTRAINT FK_inv_details_invoice FOREIGN KEY (invoice_id) REFERENCES dbo.invoices(id) ON DELETE CASCADE
-);
+-- 12. Sequence đánh số chứng từ an toàn khi đồng thời
+IF OBJECT_ID(N'dbo.seq_invoice_code', N'SO') IS NULL
+    CREATE SEQUENCE dbo.seq_invoice_code AS BIGINT START WITH 1001 INCREMENT BY 1;
 GO
 
-CREATE TABLE dbo.payments (
-    id               INT IDENTITY(1,1) PRIMARY KEY,
-    transaction_code VARCHAR(40)   NOT NULL UNIQUE,
-    invoice_id       INT           NOT NULL,
-    amount           DECIMAL(18,2) NOT NULL,
-    payment_method   VARCHAR(30)   NOT NULL CONSTRAINT DF_payments_method DEFAULT ('bank_transfer'),
-    paid_at          DATETIME2     NOT NULL CONSTRAINT DF_payments_paid DEFAULT (SYSDATETIME()),
-    collected_by     INT           NULL,
-    note             NVARCHAR(255) NULL,
-    CONSTRAINT FK_payments_invoice FOREIGN KEY (invoice_id) REFERENCES dbo.invoices(id),
-    CONSTRAINT FK_payments_user FOREIGN KEY (collected_by) REFERENCES dbo.users(id),
-    CONSTRAINT CK_payments_method CHECK (payment_method IN ('cash', 'bank_transfer', 'e_wallet')),
-    CONSTRAINT CK_payments_amount CHECK (amount > 0)
-);
-CREATE INDEX IX_payments_invoice ON dbo.payments(invoice_id);
+IF OBJECT_ID(N'dbo.seq_payment_tx_code', N'SO') IS NULL
+    CREATE SEQUENCE dbo.seq_payment_tx_code AS BIGINT START WITH 1001 INCREMENT BY 1;
 GO
+
+-- 13. Hóa đơn / Phiếu báo tiền nước & Maker-Checker hủy hóa đơn
+IF OBJECT_ID(N'dbo.invoices', N'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.invoices (
+        id                    INT IDENTITY(1,1) PRIMARY KEY,
+        invoice_code          VARCHAR(40)   NOT NULL UNIQUE,
+        customer_id           INT           NOT NULL,
+        meter_reading_id      INT           NOT NULL,
+        billing_period_id     INT           NOT NULL,
+        tariff_id             INT           NOT NULL,
+        previous_reading      DECIMAL(12,2) NOT NULL,
+        current_reading       DECIMAL(12,2) NOT NULL,
+        consumption           DECIMAL(12,2) NOT NULL,
+        water_amount          DECIMAL(18,2) NOT NULL,
+        tax_amount            DECIMAL(18,2) NOT NULL,
+        env_fee_amount        DECIMAL(18,2) NOT NULL,
+        total_amount          DECIMAL(18,2) NOT NULL,
+        paid_amount           DECIMAL(18,2) NOT NULL CONSTRAINT DF_invoices_paid DEFAULT (0.00),
+        issue_date            DATE          NOT NULL,
+        due_date              DATE          NULL,
+        status                VARCHAR(20)   NOT NULL CONSTRAINT DF_invoices_status DEFAULT ('issued'),
+        approval_status       VARCHAR(20)   NOT NULL CONSTRAINT DF_invoices_approval DEFAULT ('approved'),
+        created_by            INT           NULL,
+        cancel_requested_by   INT           NULL,
+        cancel_requested_at   DATETIME2     NULL,
+        cancel_reason         NVARCHAR(255) NULL,
+        cancel_approved_by    INT           NULL,
+        cancel_approved_at    DATETIME2     NULL,
+        e_invoice_provider    VARCHAR(50)   NULL,
+        e_invoice_status      VARCHAR(30)   NOT NULL CONSTRAINT DF_invoices_einv_status DEFAULT ('not_issued'),
+        e_invoice_lookup_code VARCHAR(100)  NULL,
+        note                  NVARCHAR(255) NULL,
+        created_at            DATETIME2     NOT NULL CONSTRAINT DF_invoices_created DEFAULT (SYSDATETIME()),
+        CONSTRAINT FK_invoices_customer FOREIGN KEY (customer_id) REFERENCES dbo.customers(id),
+        CONSTRAINT FK_invoices_reading FOREIGN KEY (meter_reading_id) REFERENCES dbo.meter_readings(id),
+        CONSTRAINT FK_invoices_period FOREIGN KEY (billing_period_id) REFERENCES dbo.billing_periods(id),
+        CONSTRAINT FK_invoices_tariff FOREIGN KEY (tariff_id) REFERENCES dbo.water_tariffs(id),
+        CONSTRAINT FK_invoices_created_by FOREIGN KEY (created_by) REFERENCES dbo.users(id),
+        CONSTRAINT FK_invoices_cancel_req_by FOREIGN KEY (cancel_requested_by) REFERENCES dbo.users(id),
+        CONSTRAINT FK_invoices_cancel_app_by FOREIGN KEY (cancel_approved_by) REFERENCES dbo.users(id),
+        CONSTRAINT CK_invoices_status CHECK (status IN ('draft', 'issued', 'unpaid', 'partial', 'paid', 'overdue', 'cancelled')),
+        CONSTRAINT CK_invoices_approval CHECK (approval_status IN ('approved', 'cancel_pending', 'cancel_approved', 'cancel_rejected')),
+        CONSTRAINT CK_invoices_einv_status CHECK (e_invoice_status IN ('not_issued', 'pending', 'issued', 'failed', 'cancelled')),
+        CONSTRAINT CK_invoices_amounts CHECK (total_amount >= 0 AND paid_amount >= 0 AND paid_amount <= total_amount)
+    );
+END
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_invoices_customer' AND object_id = OBJECT_ID(N'dbo.invoices'))
+    CREATE INDEX IX_invoices_customer ON dbo.invoices(customer_id);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_invoices_status' AND object_id = OBJECT_ID(N'dbo.invoices'))
+    CREATE INDEX IX_invoices_status ON dbo.invoices(status);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_invoices_period' AND object_id = OBJECT_ID(N'dbo.invoices'))
+    CREATE INDEX IX_invoices_period ON dbo.invoices(billing_period_id);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'UX_invoices_active_reading' AND object_id = OBJECT_ID(N'dbo.invoices'))
+    CREATE UNIQUE INDEX UX_invoices_active_reading ON dbo.invoices(meter_reading_id) WHERE status <> 'cancelled';
+GO
+
+-- 14. Chi tiết từng bậc hóa đơn
+IF OBJECT_ID(N'dbo.invoice_details', N'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.invoice_details (
+        id          INT IDENTITY(1,1) PRIMARY KEY,
+        invoice_id  INT           NOT NULL,
+        tier_order  INT           NOT NULL,
+        range_label NVARCHAR(80)  NOT NULL,
+        quantity    DECIMAL(12,2) NOT NULL,
+        unit_price  DECIMAL(14,2) NOT NULL,
+        amount      DECIMAL(18,2) NOT NULL,
+        CONSTRAINT FK_inv_details_invoice FOREIGN KEY (invoice_id) REFERENCES dbo.invoices(id) ON DELETE CASCADE
+    );
+END
+GO
+
+-- 15. Thanh toán
+IF OBJECT_ID(N'dbo.payments', N'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.payments (
+        id               INT IDENTITY(1,1) PRIMARY KEY,
+        transaction_code VARCHAR(40)   NOT NULL UNIQUE,
+        invoice_id       INT           NOT NULL,
+        amount           DECIMAL(18,2) NOT NULL,
+        payment_method   VARCHAR(30)   NOT NULL CONSTRAINT DF_payments_method DEFAULT ('bank_transfer'),
+        paid_at          DATETIME2     NOT NULL CONSTRAINT DF_payments_paid DEFAULT (SYSDATETIME()),
+        collected_by     INT           NULL,
+        note             NVARCHAR(255) NULL,
+        CONSTRAINT FK_payments_invoice FOREIGN KEY (invoice_id) REFERENCES dbo.invoices(id),
+        CONSTRAINT FK_payments_user FOREIGN KEY (collected_by) REFERENCES dbo.users(id),
+        CONSTRAINT CK_payments_method CHECK (payment_method IN ('cash', 'bank_transfer', 'e_wallet')),
+        CONSTRAINT CK_payments_amount CHECK (amount > 0)
+    );
+END
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_payments_invoice' AND object_id = OBJECT_ID(N'dbo.payments'))
+    CREATE INDEX IX_payments_invoice ON dbo.payments(invoice_id);
+GO
+
+-- 16. Cấu hình hệ thống tập trung trên DB
+IF OBJECT_ID(N'dbo.system_settings', N'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.system_settings (
+        setting_key   VARCHAR(80)   NOT NULL PRIMARY KEY,
+        setting_value NVARCHAR(500) NOT NULL,
+        description   NVARCHAR(255) NULL,
+        updated_by    INT           NULL,
+        updated_at    DATETIME2     NOT NULL CONSTRAINT DF_settings_updated DEFAULT (SYSDATETIME()),
+        CONSTRAINT FK_settings_user FOREIGN KEY (updated_by) REFERENCES dbo.users(id)
+    );
+END
+GO
+
+-- 17. Nhật ký kiểm toán (Audit Log tập trung trên SQL Server)
+IF OBJECT_ID(N'dbo.audit_logs', N'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.audit_logs (
+        id           BIGINT IDENTITY(1,1) PRIMARY KEY,
+        user_id      INT           NULL,
+        username     VARCHAR(60)   NULL,
+        user_role    VARCHAR(30)   NULL,
+        action       VARCHAR(80)   NOT NULL,
+        entity_name  VARCHAR(60)   NOT NULL,
+        entity_id    VARCHAR(60)   NULL,
+        summary      NVARCHAR(500) NOT NULL,
+        details      NVARCHAR(MAX) NULL,
+        machine_name NVARCHAR(100) NULL,
+        created_at   DATETIME2     NOT NULL CONSTRAINT DF_audit_created DEFAULT (SYSDATETIME()),
+        CONSTRAINT FK_audit_user FOREIGN KEY (user_id) REFERENCES dbo.users(id)
+    );
+END
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_audit_created' AND object_id = OBJECT_ID(N'dbo.audit_logs'))
+    CREATE INDEX IX_audit_created ON dbo.audit_logs(created_at DESC);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_audit_entity' AND object_id = OBJECT_ID(N'dbo.audit_logs'))
+    CREATE INDEX IX_audit_entity ON dbo.audit_logs(entity_name, entity_id);
+GO
+
+-- Đánh dấu các migration nền tảng đã có mặt khi tạo mới từ schema v2.0
+IF NOT EXISTS (SELECT 1 FROM dbo.schema_migrations WHERE migration_id = '001_baseline_schema')
+    INSERT INTO dbo.schema_migrations (migration_id, description, applied_by)
+    VALUES ('001_baseline_schema', N'Lược đồ cơ sở AquaBill v1', SYSTEM_USER);
+IF NOT EXISTS (SELECT 1 FROM dbo.schema_migrations WHERE migration_id = '002_enterprise_hardening')
+    INSERT INTO dbo.schema_migrations (migration_id, description, applied_by)
+    VALUES ('002_enterprise_hardening', N'Nâng cấp Enterprise v2: Audit, Settings, Replacement, Void Reading, Maker-Checker, Sequence', SYSTEM_USER);
+GO
+
+-- ============================================================================
+-- AquaBill - Dữ liệu danh mục nền tảng (Production-Safe, Idempotent)
+-- Lưu ý bảo mật:
+--   - File này CHỈ nạp danh mục cốt lõi (roles, customer_types, system_settings).
+--   - KHÔNG nạp tài khoản mật khẩu yếu mặc định (như 123456) hay dữ liệu giả.
+--   - Sau khi triển khai mới, quản trị viên DB tạo tài khoản Admin ban đầu
+--     với mật khẩu mạnh ngẫu nhiên và đặt must_change_password = 1.
+--   - Để nạp dữ liệu mẫu phục vụ môi trường DEV / ĐÁNH GIÁ, xem:
+--     database/dev/99_dev_reset_and_seed.sql
+-- ============================================================================
 
 USE AquaBill;
 GO
@@ -227,140 +427,73 @@ SET QUOTED_IDENTIFIER ON;
 SET NOCOUNT ON;
 GO
 
-SET IDENTITY_INSERT dbo.roles ON;
-INSERT INTO dbo.roles (id, role_code, role_name, description) VALUES
-(1, 'admin',      N'Quản trị hệ thống',    N'Toàn quyền quản trị hệ thống, phân quyền, cấu hình và điều hành mọi nghiệp vụ'),
-(2, 'staff',      N'Nhân viên CSKH',       N'Quản lý hồ sơ khách hàng, nhóm khách hàng và đồng hồ nước'),
-(3, 'reader',     N'Nhân viên ghi chỉ số', N'Ghi nhận và nhập chỉ số tiêu thụ nước định kỳ'),
-(4, 'accountant', N'Nhân viên kế toán',   N'Soạn biểu giá, lập/phát hành hóa đơn, thu tiền và thu nợ'),
-(5, 'manager',    N'Ban quản lý',         N'Giám sát vận hành toàn hệ thống (11/13 màn hình), phê duyệt biểu giá/hủy HĐ và báo cáo (dưới quyền Admin)');
-SET IDENTITY_INSERT dbo.roles OFF;
+-- 1. Vai trò chuẩn (RBAC)
+IF NOT EXISTS (SELECT 1 FROM dbo.roles WHERE role_code = 'admin')
+    INSERT INTO dbo.roles (role_code, role_name, description) VALUES ('admin', N'Quản trị hệ thống', N'Toàn quyền quản trị hệ thống, phân quyền, cấu hình và điều hành mọi nghiệp vụ');
+IF NOT EXISTS (SELECT 1 FROM dbo.roles WHERE role_code = 'staff')
+    INSERT INTO dbo.roles (role_code, role_name, description) VALUES ('staff', N'Nhân viên CSKH', N'Quản lý hồ sơ khách hàng, nhóm khách hàng và đồng hồ nước');
+IF NOT EXISTS (SELECT 1 FROM dbo.roles WHERE role_code = 'reader')
+    INSERT INTO dbo.roles (role_code, role_name, description) VALUES ('reader', N'Nhân viên ghi chỉ số', N'Ghi nhận và nhập chỉ số tiêu thụ nước định kỳ');
+IF NOT EXISTS (SELECT 1 FROM dbo.roles WHERE role_code = 'accountant')
+    INSERT INTO dbo.roles (role_code, role_name, description) VALUES ('accountant', N'Nhân viên kế toán', N'Soạn biểu giá, lập/phát hành phiếu báo/hóa đơn, thu tiền và thu nợ');
+IF NOT EXISTS (SELECT 1 FROM dbo.roles WHERE role_code = 'manager')
+    INSERT INTO dbo.roles (role_code, role_name, description) VALUES ('manager', N'Ban quản lý', N'Giám sát vận hành, phê duyệt Maker-Checker (biểu giá/hủy chứng từ) và xem báo cáo');
 GO
 
-DECLARE @SeedHash VARCHAR(255) = 'SHA256:' + LOWER(CONVERT(VARCHAR(64), HASHBYTES('SHA2_256', N'AquaBill@2026:123456'), 2));
-
-SET IDENTITY_INSERT dbo.users ON;
-INSERT INTO dbo.users (id, username, password_hash, full_name, email, role_id, status, last_login) VALUES
-(1, 'ngogiahuy',      @SeedHash, N'Ngô Gia Huy',      'huy.ngo@aquabill.vn',     4, 'active', '2026-12-02 07:45:00'),
-(2, 'kieugiahuy',     @SeedHash, N'Kiều Gia Huy',     'kieugiahuy0710@gmail.com', 1, 'active', '2026-12-02 08:00:00'),
-(3, 'nguyenduyanh',   @SeedHash, N'Nguyễn Duy Anh',   'anh.nguyen@aquabill.vn',  5, 'active', '2026-12-01 17:20:00'),
-(4, 'nguyentrungduc', @SeedHash, N'Nguyễn Trung Đức', 'duc.nguyen@aquabill.vn',  2, 'active', '2026-12-01 16:05:00'),
-(5, 'dinhtiendat',    @SeedHash, N'Đinh Tiến Đạt',    'dat.dinh@aquabill.vn',    3, 'active', '2026-12-02 06:55:00');
-SET IDENTITY_INSERT dbo.users OFF;
+-- 2. Nhóm khách hàng chuẩn
+IF NOT EXISTS (SELECT 1 FROM dbo.customer_types WHERE type_code = 'SH')
+    INSERT INTO dbo.customer_types (type_code, type_name, description) VALUES ('SH', N'Hộ sinh hoạt', N'Khách hàng sử dụng nước sinh hoạt gia đình');
+IF NOT EXISTS (SELECT 1 FROM dbo.customer_types WHERE type_code = 'KD')
+    INSERT INTO dbo.customer_types (type_code, type_name, description) VALUES ('KD', N'Kinh doanh dịch vụ', N'Nhà hàng, khách sạn, cửa hàng dịch vụ');
+IF NOT EXISTS (SELECT 1 FROM dbo.customer_types WHERE type_code = 'SX')
+    INSERT INTO dbo.customer_types (type_code, type_name, description) VALUES ('SX', N'Sản xuất công nghiệp', N'Nhà máy, xưởng sản xuất');
+IF NOT EXISTS (SELECT 1 FROM dbo.customer_types WHERE type_code = 'HC')
+    INSERT INTO dbo.customer_types (type_code, type_name, description) VALUES ('HC', N'Cơ quan hành chính', N'Trường học, bệnh viện, cơ quan nhà nước');
 GO
 
-SET IDENTITY_INSERT dbo.customer_types ON;
-INSERT INTO dbo.customer_types (id, type_code, type_name, description) VALUES
-(1, 'SH', N'Hộ sinh hoạt',         N'Khách hàng sử dụng nước sinh hoạt gia đình'),
-(2, 'KD', N'Kinh doanh dịch vụ',   N'Nhà hàng, khách sạn, cửa hàng dịch vụ'),
-(3, 'SX', N'Sản xuất công nghiệp', N'Nhà máy, xưởng sản xuất'),
-(4, 'HC', N'Cơ quan hành chính',   N'Trường học, bệnh viện, cơ quan nhà nước');
-SET IDENTITY_INSERT dbo.customer_types OFF;
+-- 3. Cấu hình hệ thống mặc định trên DB
+IF OBJECT_ID(N'dbo.system_settings', N'U') IS NOT NULL
+BEGIN
+    IF NOT EXISTS (SELECT 1 FROM dbo.system_settings WHERE setting_key = 'companyName')
+        INSERT INTO dbo.system_settings (setting_key, setting_value, description) VALUES ('companyName', N'CÔNG TY CẤP NƯỚC SẠCH AQUABILL', N'Tên đơn vị cấp nước');
+    IF NOT EXISTS (SELECT 1 FROM dbo.system_settings WHERE setting_key = 'taxCode')
+        INSERT INTO dbo.system_settings (setting_key, setting_value, description) VALUES ('taxCode', N'CHƯA CẬP NHẬT MST', N'Mã số thuế doanh nghiệp');
+    IF NOT EXISTS (SELECT 1 FROM dbo.system_settings WHERE setting_key = 'hotline')
+        INSERT INTO dbo.system_settings (setting_key, setting_value, description) VALUES ('hotline', N'1900-0000', N'Số tổng đài CSKH');
+    IF NOT EXISTS (SELECT 1 FROM dbo.system_settings WHERE setting_key = 'address')
+        INSERT INTO dbo.system_settings (setting_key, setting_value, description) VALUES ('address', N'Địa chỉ đơn vị cấp nước', N'Địa chỉ trụ sở');
+    IF NOT EXISTS (SELECT 1 FROM dbo.system_settings WHERE setting_key = 'defaultVat')
+        INSERT INTO dbo.system_settings (setting_key, setting_value, description) VALUES ('defaultVat', N'5', N'Thuế suất GTGT mặc định (%) - cần Kế toán xác nhận theo Luật 48/2024/QH15');
+    IF NOT EXISTS (SELECT 1 FROM dbo.system_settings WHERE setting_key = 'defaultEnvFee')
+        INSERT INTO dbo.system_settings (setting_key, setting_value, description) VALUES ('defaultEnvFee', N'10', N'Phí BVMT nước thải sinh hoạt mặc định (%) - NĐ 53/2020/NĐ-CP & HĐND tỉnh');
+    IF NOT EXISTS (SELECT 1 FROM dbo.system_settings WHERE setting_key = 'dueDays')
+        INSERT INTO dbo.system_settings (setting_key, setting_value, description) VALUES ('dueDays', N'15', N'Số ngày hạn thanh toán mặc định');
+    IF NOT EXISTS (SELECT 1 FROM dbo.system_settings WHERE setting_key = 'anomalyThresholdMultiplier')
+        INSERT INTO dbo.system_settings (setting_key, setting_value, description) VALUES ('anomalyThresholdMultiplier', N'2.5', N'Hệ số cảnh báo tiêu thụ bất thường so với trung bình các kỳ trước');
+    IF NOT EXISTS (SELECT 1 FROM dbo.system_settings WHERE setting_key = 'enableAnomalyWarning')
+        INSERT INTO dbo.system_settings (setting_key, setting_value, description) VALUES ('enableAnomalyWarning', N'true', N'Bật/tắt cảnh báo tiêu thụ bất thường khi ghi chỉ số');
+    IF NOT EXISTS (SELECT 1 FROM dbo.system_settings WHERE setting_key = 'enableMakerChecker')
+        INSERT INTO dbo.system_settings (setting_key, setting_value, description) VALUES ('enableMakerChecker', N'true', N'Bật kiểm soát 2 lớp (Maker-Checker) cho biểu giá & hủy chứng từ');
+END
 GO
 
-SET IDENTITY_INSERT dbo.customers ON;
-INSERT INTO dbo.customers (id, customer_code, full_name, phone, email, address, customer_type_id, registered_at, status) VALUES
-(1, 'KH-001', N'Nguyễn Văn An',            '0912345601', 'an.nguyen@gmail.com',         N'Số 12 Phố Huế, Hai Bà Trưng, Hà Nội',     1, '2024-03-15', 'active'),
-(2, 'KH-002', N'Trần Thị Bích Ngọc',       '0987654302', 'ngoc.tran@gmail.com',         N'45 Nguyễn Trãi, Thanh Xuân, Hà Nội',       1, '2024-05-10', 'active'),
-(3, 'KH-003', N'Nhà hàng Sen Việt',        '0904112233', 'ketoan@senviet.vn',           N'88 Trần Duy Hưng, Cầu Giấy, Hà Nội',       2, '2024-06-22', 'active'),
-(4, 'KH-004', N'Phạm Minh Tuấn',           '0936889900', 'tuan.pham@outlook.com',       N'19 Láng Hạ, Đống Đa, Hà Nội',              1, '2025-01-08', 'active'),
-(5, 'KH-005', N'Xưởng In Hoàn Kiếm',       '0915778899', 'inhoankiem@company.vn',       N'KCN Vĩnh Tuy, Hoàng Mai, Hà Nội',          3, '2024-09-01', 'active'),
-(6, 'KH-006', N'Trường Tiểu học Kim Liên', '0243852110', 'vanphong@kimlien.edu.vn',     N'14 Hoàng Tích Trí, Đống Đa, Hà Nội',       4, '2023-11-20', 'active'),
-(7, 'KH-007', N'Lê Hoàng Nam',             '0977334455', 'nam.le@gmail.com',            N'102 Giải Phóng, Hai Bà Trưng, Hà Nội',     1, '2025-02-14', 'inactive'),
-(8, 'KH-008', N'Khách sạn Thăng Long',     '0902556677', 'finance@thanglonghotel.vn',   N'27 Lý Thường Kiệt, Hoàn Kiếm, Hà Nội',     2, '2024-04-03', 'active');
-SET IDENTITY_INSERT dbo.customers OFF;
-GO
-
-SET IDENTITY_INSERT dbo.water_meters ON;
-INSERT INTO dbo.water_meters (id, meter_code, serial_number, customer_id, installed_at, initial_reading, last_reading, status, note) VALUES
-(1, 'DH-1001', 'SN-VN-2024-001', 1, '2024-03-16',   0.00, 1275.00, 'active', N'Đồng hồ cơ DN15'),
-(2, 'DH-1002', 'SN-VN-2024-002', 2, '2024-05-11',  10.00,  518.00, 'active', N'Đồng hồ cơ DN15'),
-(3, 'DH-1003', 'SN-VN-2024-003', 3, '2024-06-23',   0.00, 2480.00, 'active', N'Đồng hồ lưu lượng lớn DN25'),
-(4, 'DH-1004', 'SN-VN-2025-004', 4, '2025-01-09',   0.00,  432.00, 'active', N'Vị trí hộp kỹ thuật tầng 1'),
-(5, 'DH-1005', 'SN-VN-2024-005', 5, '2024-09-02', 100.00, 5120.00, 'active', N'Đồng hồ công nghiệp DN40'),
-(6, 'DH-1006', 'SN-VN-2023-006', 6, '2023-11-21',   0.00, 3890.00, 'active', N'Kiểm định định kỳ 12/2025'),
-(7, 'DH-1007', 'SN-VN-2025-007', 7, '2025-02-15',   0.00,  140.00, 'broken', N'Chờ thay mới đồng hồ'),
-(8, 'DH-1008', 'SN-VN-2024-008', 8, '2024-04-04',   0.00, 6410.00, 'active', N'Đồng hồ DN32');
-SET IDENTITY_INSERT dbo.water_meters OFF;
-GO
-
-SET IDENTITY_INSERT dbo.billing_periods ON;
-INSERT INTO dbo.billing_periods (id, period_code, period_name, start_date, end_date, status) VALUES
-(1, '11/2026', N'Kỳ tháng 11/2026', '2026-11-01', '2026-11-30', 'closed'),
-(2, '12/2026', N'Kỳ tháng 12/2026', '2026-12-01', '2026-12-31', 'open');
-SET IDENTITY_INSERT dbo.billing_periods OFF;
-GO
-
-SET IDENTITY_INSERT dbo.meter_readings ON;
-INSERT INTO dbo.meter_readings (id, water_meter_id, billing_period_id, previous_reading, current_reading, consumption, reading_type, meter_max_scale, reading_date, recorded_by, note) VALUES
-( 9, 8, 1, 6100.00, 6250.00, 150.00, 'normal', NULL, '2026-11-30', 5, N'Kỳ 11/2026'),
-(12, 1, 2, 1250.00, 1275.00,  25.00, 'normal', NULL, '2026-12-01', 5, N'Bình thường'),
-(13, 2, 2,  500.00,  518.00,  18.00, 'normal', NULL, '2026-12-01', 5, N''),
-(14, 3, 2, 2395.00, 2480.00,  85.00, 'normal', NULL, '2026-12-01', 5, N''),
-(15, 4, 2,  410.00,  432.00,  22.00, 'normal', NULL, '2026-12-02', 5, N'Chờ lập hóa đơn'),
-(16, 5, 2, 4980.00, 5120.00, 140.00, 'normal', NULL, '2026-12-02', 5, N''),
-(17, 8, 2, 6250.00, 6410.00, 160.00, 'normal', NULL, '2026-12-02', 5, N'Chờ lập hóa đơn');
-SET IDENTITY_INSERT dbo.meter_readings OFF;
-GO
-
-SET IDENTITY_INSERT dbo.water_tariffs ON;
-INSERT INTO dbo.water_tariffs (id, tariff_code, tariff_name, customer_type_id, tax_rate, env_fee_rate, effective_from, effective_to, status) VALUES
-(1, 'BG-SH-2026', N'Biểu giá nước sinh hoạt 2026',       1, 0.0500, 0.1000, '2026-01-01', NULL, 'active'),
-(2, 'BG-KD-2026', N'Biểu giá kinh doanh dịch vụ 2026',   2, 0.0500, 0.1000, '2026-01-01', NULL, 'active'),
-(3, 'BG-SX-2026', N'Biểu giá sản xuất công nghiệp 2026', 3, 0.0500, 0.1000, '2026-01-01', NULL, 'active'),
-(4, 'BG-HC-2026', N'Biểu giá cơ quan hành chính 2026',   4, 0.0500, 0.1000, '2026-01-01', NULL, 'active');
-SET IDENTITY_INSERT dbo.water_tariffs OFF;
-GO
-
-INSERT INTO dbo.tariff_tiers (tariff_id, tier_order, min_usage, max_usage, unit_price) VALUES
-(1, 1,   0.00,  10.00,  5000.00),
-(1, 2,  10.00,  20.00,  6000.00),
-(1, 3,  20.00,  30.00,  7000.00),
-(1, 4,  30.00,  NULL,   8000.00),
-(2, 1,   0.00,  50.00, 12000.00),
-(2, 2,  50.00,  NULL,  15000.00),
-(3, 1,   0.00, 100.00,  9500.00),
-(3, 2, 100.00,  NULL,  11500.00),
-(4, 1,   0.00,  NULL,   8500.00);
-GO
-
-SET IDENTITY_INSERT dbo.invoices ON;
-INSERT INTO dbo.invoices (id, invoice_code, customer_id, meter_reading_id, billing_period_id, tariff_id, previous_reading, current_reading, consumption, water_amount, tax_amount, env_fee_amount, total_amount, paid_amount, issue_date, due_date, status, note) VALUES
-(101, 'HD-202612-0101', 1, 12, 2, 1, 1250.00, 1275.00,  25.00,  145000.00,   7250.00,  14500.00,  166750.00,  166750.00, '2026-12-01', '2026-12-15', 'paid',    N'Đã thanh toán'),
-(102, 'HD-202612-0102', 2, 13, 2, 1,  500.00,  518.00,  18.00,   98000.00,   4900.00,   9800.00,  112700.00,   50000.00, '2026-12-01', '2026-12-15', 'partial', N'Đặt cọc một phần'),
-(103, 'HD-202612-0103', 3, 14, 2, 2, 2395.00, 2480.00,  85.00, 1125000.00,  56250.00, 112500.00, 1293750.00,       0.00, '2026-12-01', '2026-12-15', 'unpaid',  N'Chờ thanh toán'),
-(104, 'HD-202612-0104', 5, 16, 2, 3, 4980.00, 5120.00, 140.00, 1410000.00,  70500.00, 141000.00, 1621500.00, 1621500.00, '2026-12-02', '2026-12-16', 'paid',    N'Thanh toán đủ qua UNC'),
-(105, 'HD-202611-0098', 8,  9, 1, 2, 6100.00, 6250.00, 150.00, 2100000.00, 105000.00, 210000.00, 2415000.00,       0.00, '2026-11-02', '2026-11-18', 'overdue', N'Quá hạn kỳ 11/2026');
-SET IDENTITY_INSERT dbo.invoices OFF;
-GO
-
-INSERT INTO dbo.invoice_details (invoice_id, tier_order, range_label, quantity, unit_price, amount) VALUES
-(101, 1, N'0 - 10 m³',        10.00,  5000.00,   50000.00),
-(101, 2, N'Trên 10 - 20 m³',  10.00,  6000.00,   60000.00),
-(101, 3, N'Trên 20 - 30 m³',   5.00,  7000.00,   35000.00),
-(102, 1, N'0 - 10 m³',        10.00,  5000.00,   50000.00),
-(102, 2, N'Trên 10 - 20 m³',   8.00,  6000.00,   48000.00),
-(103, 1, N'0 - 50 m³',        50.00, 12000.00,  600000.00),
-(103, 2, N'Trên 50 m³',       35.00, 15000.00,  525000.00),
-(104, 1, N'0 - 100 m³',      100.00,  9500.00,  950000.00),
-(104, 2, N'Trên 100 m³',      40.00, 11500.00,  460000.00),
-(105, 1, N'0 - 50 m³',        50.00, 12000.00,  600000.00),
-(105, 2, N'Trên 50 m³',      100.00, 15000.00, 1500000.00);
-GO
-
-SET IDENTITY_INSERT dbo.payments ON;
-INSERT INTO dbo.payments (id, transaction_code, invoice_id, amount, payment_method, paid_at, collected_by, note) VALUES
-(1, 'GD-202612-001', 101,  166750.00, 'bank_transfer', '2026-12-02 09:15:00', 1, N'Chuyển khoản Vietcombank'),
-(2, 'GD-202612-002', 102,   50000.00, 'cash',          '2026-12-02 10:30:00', 1, N'Đặt cọc một phần tại quầy'),
-(3, 'GD-202612-003', 104, 1621500.00, 'bank_transfer', '2026-12-02 14:20:00', 1, N'Thanh toán đủ qua UNC');
-SET IDENTITY_INSERT dbo.payments OFF;
-GO
+-- ============================================================================
+-- AquaBill - Views và Stored Procedures (Chuẩn v2, An toàn đồng thời)
+-- ============================================================================
 
 USE AquaBill;
 GO
 
 SET ANSI_NULLS ON;
 SET QUOTED_IDENTIFIER ON;
+GO
+
+IF OBJECT_ID(N'dbo.seq_payment_tx_code', N'SO') IS NULL
+    CREATE SEQUENCE dbo.seq_payment_tx_code AS BIGINT START WITH 1001 INCREMENT BY 1;
+GO
+
+IF OBJECT_ID(N'dbo.seq_invoice_code', N'SO') IS NULL
+    CREATE SEQUENCE dbo.seq_invoice_code AS BIGINT START WITH 1001 INCREMENT BY 1;
 GO
 
 CREATE OR ALTER VIEW dbo.vw_InvoiceSummary
@@ -373,6 +506,8 @@ SELECT
     c.full_name        AS customer_name,
     c.phone            AS customer_phone,
     c.address          AS customer_address,
+    c.tax_code         AS customer_tax_code,
+    c.citizen_id       AS customer_citizen_id,
     ct.id              AS customer_type_id,
     ct.type_name       AS customer_type_name,
     i.meter_reading_id,
@@ -393,6 +528,9 @@ SELECT
     i.issue_date,
     i.due_date,
     i.status,
+    i.approval_status,
+    i.e_invoice_status,
+    i.e_invoice_lookup_code,
     i.note,
     i.created_at
 FROM dbo.invoices i
@@ -411,6 +549,8 @@ SELECT
     v.customer_name,
     v.customer_phone,
     v.customer_address,
+    v.customer_tax_code,
+    v.customer_citizen_id,
     v.customer_type_name,
     v.period,
     v.tariff_code,
@@ -427,6 +567,7 @@ SELECT
     v.issue_date,
     v.due_date,
     v.status,
+    v.e_invoice_status,
     d.tier_order,
     d.range_label,
     d.quantity,
@@ -500,14 +641,24 @@ BEGIN
         THROW 50001, N'Số tiền thanh toán phải lớn hơn 0.', 1;
     END
 
+    IF @payment_method NOT IN ('cash', 'bank_transfer', 'e_wallet')
+    BEGIN
+        THROW 50006, N'Phương thức thanh toán không hợp lệ.', 1;
+    END
+
     BEGIN TRANSACTION;
 
-    DECLARE @total_amount DECIMAL(18,2), @paid_amount DECIMAL(18,2), @status VARCHAR(20), @remaining DECIMAL(18,2);
+    DECLARE @total_amount DECIMAL(18,2),
+            @paid_amount DECIMAL(18,2),
+            @status VARCHAR(20),
+            @approval_status VARCHAR(20),
+            @remaining DECIMAL(18,2);
 
     SELECT
-        @total_amount = total_amount,
-        @paid_amount  = paid_amount,
-        @status       = status
+        @total_amount    = total_amount,
+        @paid_amount     = paid_amount,
+        @status          = status,
+        @approval_status = approval_status
     FROM dbo.invoices WITH (UPDLOCK, ROWLOCK)
     WHERE id = @invoice_id;
 
@@ -518,14 +669,19 @@ BEGIN
 
     IF @status IN ('draft', 'cancelled')
     BEGIN
-        THROW 50003, N'Không thể thanh toán hóa đơn bản nháp hoặc đã hủy.', 1;
+        THROW 50003, N'Không thể thanh toán chứng từ bản nháp hoặc đã hủy.', 1;
+    END
+
+    IF @approval_status = 'cancel_pending'
+    BEGIN
+        THROW 50007, N'Chứng từ đang chờ duyệt hủy (Maker-Checker), không thể thu tiền.', 1;
     END
 
     SET @remaining = @total_amount - @paid_amount;
 
     IF @remaining <= 0 OR @status = 'paid'
     BEGIN
-        THROW 50004, N'Hóa đơn này đã được thanh toán đủ trước đó.', 1;
+        THROW 50004, N'Chứng từ này đã được thanh toán đủ trước đó.', 1;
     END
 
     IF @amount > @remaining
@@ -533,7 +689,8 @@ BEGIN
         THROW 50005, N'Số tiền thanh toán vượt quá công nợ còn lại.', 1;
     END
 
-    SET @transaction_code = 'GD-' + FORMAT(GETDATE(), 'yyyyMM') + '-' + RIGHT('0000' + CAST(ABS(CHECKSUM(NEWID())) % 10000 AS VARCHAR(4)), 4);
+    DECLARE @seqVal BIGINT = NEXT VALUE FOR dbo.seq_payment_tx_code;
+    SET @transaction_code = 'GD-' + FORMAT(GETDATE(), 'yyyyMM') + '-' + RIGHT('000000' + CAST(@seqVal AS VARCHAR(20)), 6);
 
     INSERT INTO dbo.payments (transaction_code, invoice_id, amount, payment_method, paid_at, collected_by, note)
     VALUES (@transaction_code, @invoice_id, @amount, @payment_method, SYSDATETIME(), @collected_by, @note);

@@ -273,6 +273,66 @@ namespace AquaBill.WinForms.Forms
             return code ?? string.Empty;
         }
 
+        public static string TranslateApprovalStatus(string code)
+        {
+            string c = (code ?? string.Empty).Trim().ToLowerInvariant();
+            if (c == "pending") return "Chờ phê duyệt";
+            if (c == "approved") return "Đã phê duyệt";
+            if (c == "rejected") return "Đã từ chối";
+            if (c == "cancel_pending") return "Chờ duyệt hủy";
+            if (c == "cancel_approved") return "Đã duyệt hủy";
+            if (c == "cancel_rejected") return "Từ chối hủy";
+            return code ?? string.Empty;
+        }
+
+        public static bool ShowInputPrompt(IWin32Window owner, string title, string promptLabel, out string value, bool required = true)
+        {
+            value = string.Empty;
+            using (Form dlg = new Form { Text = title, Width = 460, Height = 205 })
+            {
+                StyleModalDialog(dlg);
+                Label lbl = new Label { Text = promptLabel, Location = new Point(20, 20), AutoSize = true, MaximumSize = new Size(408, 0), Font = FontBold };
+                TextBox txt = new TextBox { Location = new Point(20, 52), Width = 406, BorderStyle = BorderStyle.FixedSingle, Font = FontBody };
+                ErpButton btnOk = new ErpButton { Text = "Xác nhận", Kind = ErpButtonKind.Primary, Width = 120 };
+                ErpButton btnCancel = new ErpButton { Text = "Hủy", Kind = ErpButtonKind.Secondary, Width = 96 };
+                btnOk.Location = new Point(dlg.ClientSize.Width - 20 - btnOk.Width - 10 - btnCancel.Width, 108);
+                btnCancel.Location = new Point(dlg.ClientSize.Width - 20 - btnCancel.Width, 108);
+
+                string captured = string.Empty;
+                Action submitPrompt = delegate
+                {
+                    if (required && string.IsNullOrWhiteSpace(txt.Text))
+                    {
+                        ShowMessage("Vui lòng nhập nội dung bắt buộc.", "Thiếu thông tin", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                        return;
+                    }
+                    captured = (txt.Text ?? string.Empty).Trim();
+                    dlg.DialogResult = DialogResult.OK;
+                    dlg.Close();
+                };
+                btnOk.Click += delegate { submitPrompt(); };
+                btnCancel.Click += delegate
+                {
+                    dlg.DialogResult = DialogResult.Cancel;
+                    dlg.Close();
+                };
+
+                dlg.Controls.AddRange(new Control[] { lbl, txt, btnOk, btnCancel });
+                dlg.KeyPreview = true;
+                dlg.KeyDown += delegate(object s, KeyEventArgs e)
+                {
+                    if (e.KeyCode == Keys.Enter) { e.SuppressKeyPress = true; submitPrompt(); }
+                    else if (e.KeyCode == Keys.Escape) { e.SuppressKeyPress = true; dlg.DialogResult = DialogResult.Cancel; dlg.Close(); }
+                };
+                if (dlg.ShowDialog(owner) == DialogResult.OK)
+                {
+                    value = captured;
+                    return true;
+                }
+                return false;
+            }
+        }
+
         public static string TranslatePaymentMethod(string code)
         {
             string c = (code ?? string.Empty).Trim().ToLowerInvariant();
@@ -1186,6 +1246,86 @@ namespace AquaBill.WinForms.Forms
             public override Color ImageMarginGradientMiddle { get { return Background; } }
             public override Color ImageMarginGradientEnd { get { return Background; } }
             public override Color SeparatorDark { get { return Border; } }
+        }
+    }
+
+    public sealed class UiPagerBar : Panel
+    {
+        private readonly AquaBill.WinForms.Components.ErpButton btnPrev;
+        private readonly AquaBill.WinForms.Components.ErpButton btnNext;
+        private readonly Label lblInfo;
+        private int currentPage = 1;
+        private int totalPages = 1;
+
+        public event Action<int> PageChanged;
+
+        public UiPagerBar()
+        {
+            Dock = DockStyle.Bottom;
+            Height = 42;
+            BackColor = UiTheme.SurfaceAlt;
+            Padding = new Padding(12, 6, 12, 6);
+
+            lblInfo = new Label
+            {
+                Dock = DockStyle.Fill,
+                TextAlign = ContentAlignment.MiddleLeft,
+                Font = UiTheme.FontSubtitle,
+                ForeColor = UiTheme.TextSecondary,
+                Text = "Trang 1 / 1 (0 bản ghi)"
+            };
+
+            FlowLayoutPanel rightFlow = new FlowLayoutPanel
+            {
+                Dock = DockStyle.Right,
+                AutoSize = true,
+                WrapContents = false,
+                BackColor = UiTheme.SurfaceAlt
+            };
+
+            btnPrev = new AquaBill.WinForms.Components.ErpButton
+            {
+                Text = "< Trước",
+                Kind = AquaBill.WinForms.Components.ErpButtonKind.Secondary,
+                Width = 84,
+                Height = 28,
+                Margin = new Padding(0, 0, 6, 0),
+                Enabled = false
+            };
+            btnPrev.Click += delegate
+            {
+                if (currentPage > 1 && PageChanged != null) PageChanged(currentPage - 1);
+            };
+
+            btnNext = new AquaBill.WinForms.Components.ErpButton
+            {
+                Text = "Sau >",
+                Kind = AquaBill.WinForms.Components.ErpButtonKind.Secondary,
+                Width = 84,
+                Height = 28,
+                Margin = new Padding(0),
+                Enabled = false
+            };
+            btnNext.Click += delegate
+            {
+                if (currentPage < totalPages && PageChanged != null) PageChanged(currentPage + 1);
+            };
+
+            rightFlow.Controls.AddRange(new Control[] { btnPrev, btnNext });
+            Controls.Add(lblInfo);
+            Controls.Add(rightFlow);
+        }
+
+        public void SetState(int pageIndex, int pageSize, int totalCount)
+        {
+            currentPage = Math.Max(1, pageIndex);
+            int safeSize = Math.Max(1, pageSize);
+            totalPages = Math.Max(1, (int)Math.Ceiling((double)totalCount / safeSize));
+            if (currentPage > totalPages) currentPage = totalPages;
+
+            lblInfo.Text = string.Format("Trang {0} / {1}   (Tổng {2:N0} bản ghi)", currentPage, totalPages, totalCount);
+            btnPrev.Enabled = currentPage > 1;
+            btnNext.Enabled = currentPage < totalPages;
         }
     }
 }
