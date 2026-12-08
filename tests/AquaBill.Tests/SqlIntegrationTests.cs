@@ -13,9 +13,9 @@ namespace AquaBill.Tests
 {
     public static class SqlIntegrationTests
     {
-        private const string TestDbName = "AquaBill_Test_Runner";
         private static readonly string MasterConnStr = @"Data Source=.\SQLEXPRESS;Initial Catalog=master;Integrated Security=True;TrustServerCertificate=True;";
-        private static readonly string TestConnStr = @"Data Source=.\SQLEXPRESS;Initial Catalog=AquaBill_Test_Runner;Integrated Security=True;TrustServerCertificate=True;";
+        private static string _createdTestDbName;
+        private static string _testConnStr;
 
         private static string LocateDatabaseDir()
         {
@@ -53,27 +53,38 @@ namespace AquaBill.Tests
 
         private static void SetupDisposableDatabase()
         {
+            string uniqueDbName = "AquaBill_Test_" + DateTime.UtcNow.ToString("yyyyMMddHHmmss") + "_" + Guid.NewGuid().ToString("N").Substring(0, 8);
+            string escapedDbName = uniqueDbName.Replace("]", "]]");
+
             using (SqlConnection master = new SqlConnection(MasterConnStr))
             {
                 master.Open();
-                using (SqlCommand dropIfExists = new SqlCommand(@"
-                    IF DB_ID(N'AquaBill_Test_Runner') IS NOT NULL
-                    BEGIN
-                        ALTER DATABASE [AquaBill_Test_Runner] SET SINGLE_USER WITH ROLLBACK IMMEDIATE;
-                        DROP DATABASE [AquaBill_Test_Runner];
-                    END
-                    CREATE DATABASE [AquaBill_Test_Runner];", master))
+                using (SqlCommand chkExists = new SqlCommand("SELECT DB_ID(@db);", master))
                 {
-                    dropIfExists.CommandTimeout = 60;
-                    dropIfExists.ExecuteNonQuery();
+                    chkExists.Parameters.AddWithValue("@db", uniqueDbName);
+                    object existingId = chkExists.ExecuteScalar();
+                    if (existingId != null && existingId != DBNull.Value)
+                    {
+                        throw new InvalidOperationException("Cơ sở dữ liệu tạm '" + uniqueDbName + "' đã tồn tại trước khi kiểm thử, từ chối ghi đè.");
+                    }
                 }
+
+                using (SqlCommand createCmd = new SqlCommand("CREATE DATABASE [" + escapedDbName + "];", master))
+                {
+                    createCmd.CommandTimeout = 60;
+                    createCmd.ExecuteNonQuery();
+                }
+
+                // Chỉ ghi nhận tên DB cần dọn sau khi CREATE DATABASE tạo mới thành công bởi chính lượt chạy này
+                _createdTestDbName = uniqueDbName;
+                _testConnStr = string.Format(@"Data Source=.\SQLEXPRESS;Initial Catalog={0};Integrated Security=True;TrustServerCertificate=True;", uniqueDbName);
             }
 
             string dbDir = LocateDatabaseDir();
-            using (SqlConnection conn = new SqlConnection(TestConnStr))
+            using (SqlConnection conn = new SqlConnection(_testConnStr))
             {
                 conn.Open();
-                Assert.AreEqual(TestDbName, conn.Database);
+                Assert.AreEqual(_createdTestDbName, conn.Database);
 
                 ExecuteSqlScriptBatches(conn, Path.Combine(dbDir, "migrations", "001_baseline_schema.sql"));
                 ExecuteSqlScriptBatches(conn, Path.Combine(dbDir, "migrations", "002_enterprise_hardening.sql"));
@@ -118,7 +129,7 @@ namespace AquaBill.Tests
                 }
             }
 
-            DbHelper.SetConnectionStringOverrideForTesting(TestConnStr);
+            DbHelper.SetConnectionStringOverrideForTesting(_testConnStr);
             Assert.IsTrue(DbSchemaCapabilities.Current().IsV2FullyMigrated, "Schema v2 phải đầy đủ tất cả bảng/cột nâng cấp.");
         }
 
@@ -126,19 +137,30 @@ namespace AquaBill.Tests
         {
             try { AuthService.Logout(); } catch { }
             DbHelper.SetConnectionStringOverrideForTesting(null);
+
+            string dbToDrop = _createdTestDbName;
+            _createdTestDbName = null;
+            _testConnStr = null;
+            if (string.IsNullOrWhiteSpace(dbToDrop) || dbToDrop.Equals("AquaBill", StringComparison.OrdinalIgnoreCase))
+            {
+                return;
+            }
+
+            string escapedDb = dbToDrop.Replace("]", "]]");
             try
             {
                 SqlConnection.ClearAllPools();
                 using (SqlConnection master = new SqlConnection(MasterConnStr))
                 {
                     master.Open();
-                    using (SqlCommand cmd = new SqlCommand(@"
-                        IF DB_ID(N'AquaBill_Test_Runner') IS NOT NULL
+                    using (SqlCommand cmd = new SqlCommand(string.Format(@"
+                        IF DB_ID(@db) IS NOT NULL
                         BEGIN
-                            ALTER DATABASE [AquaBill_Test_Runner] SET SINGLE_USER WITH ROLLBACK IMMEDIATE;
-                            DROP DATABASE [AquaBill_Test_Runner];
-                        END", master))
+                            ALTER DATABASE [{0}] SET SINGLE_USER WITH ROLLBACK IMMEDIATE;
+                            DROP DATABASE [{0}];
+                        END", escapedDb), master))
                     {
+                        cmd.Parameters.AddWithValue("@db", dbToDrop);
                         cmd.CommandTimeout = 60;
                         cmd.ExecuteNonQuery();
                     }
@@ -146,7 +168,7 @@ namespace AquaBill.Tests
             }
             catch (Exception ex)
             {
-                Console.WriteLine("  [WARN] Không dọn được DB tạm: " + ex.Message);
+                Console.WriteLine("  [WARN] Không dọn được DB tạm '" + dbToDrop + "': " + ex.Message);
             }
         }
 

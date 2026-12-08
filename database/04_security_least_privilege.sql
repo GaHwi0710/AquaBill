@@ -53,9 +53,25 @@ DENY DELETE, UPDATE, INSERT ON dbo.schema_migrations TO db_aquabill_app;
 GO
 
 /*
--- Ví dụ tạo Login/User tách riêng trên SQL Server (Quản trị viên tự đặt mật khẩu mạnh):
-CREATE LOGIN [aquabill_svc] WITH PASSWORD = N'<MẬT_KHẨU_MẠNH_Ít_NHẤT_16_KÝ_TỰ>', CHECK_POLICY = ON, CHECK_EXPIRATION = ON;
-USE AquaBill;
-CREATE USER [aquabill_svc] FOR LOGIN [aquabill_svc];
-ALTER ROLE db_aquabill_app ADD MEMBER [aquabill_svc];
+-- ============================================================================
+-- GÁN QUYỀN TỐI THIỂU KHỚP VỚI PHƯƠNG THỨC XÁC THỰC TRONG App.config
+-- ============================================================================
+-- Cách 1 (KHUYẾN NGHỊ - Khớp mặc định Integrated Security=True trong App.config):
+--   Tạo Login Windows/Domain cho nhóm người dùng vận hành (KHÔNG cấp sysadmin/db_owner
+--   vì sysadmin sẽ bỏ qua các lệnh DENY ở trên):
+--
+--   CREATE LOGIN [DOMAIN\AquaBill_Operators] FROM WINDOWS;
+--   USE AquaBill;
+--   CREATE USER [DOMAIN\AquaBill_Operators] FOR LOGIN [DOMAIN\AquaBill_Operators];
+--   ALTER ROLE db_aquabill_app ADD MEMBER [DOMAIN\AquaBill_Operators];
+--
+-- Cách 2 (Khi triển khai LAN không dùng Active Directory Domain):
+--   Chuyển App.config từ Integrated Security=True sang
+--   User ID=aquabill_svc;Password=<MẬT_KHẨU>;Encrypt=True;TrustServerCertificate=False;
+--   rồi bật DPAPI trong Cài đặt hệ thống:
+--
+--   CREATE LOGIN [aquabill_svc] WITH PASSWORD = N'<MẬT_KHẨU_MẠNH_ÍT_NHẤT_16_KÝ_TỰ>', CHECK_POLICY = ON, CHECK_EXPIRATION = ON;
+--   USE AquaBill;
+--   CREATE USER [aquabill_svc] FOR LOGIN [aquabill_svc];
+--   ALTER ROLE db_aquabill_app ADD MEMBER [aquabill_svc];
 */

@@ -17,14 +17,16 @@ Tài liệu này mô tả cấu hình triển khai thực tế, nâng cấp cơ 
   - Cài đặt **chứng thư số TLS** hợp lệ (CA nội bộ hoặc chứng thư tin cậy) trên SQL Server Configuration Manager và bật **Force Encryption**.
   - Áp dụng script phân quyền tối thiểu [database/04_security_least_privilege.sql](../../database/04_security_least_privilege.sql) để tạo role `db_aquabill_app` (cấm `DELETE` trên `audit_logs`, `invoices`, `invoice_details`, `payments`, `meter_readings`, `schema_migrations`).
 - **Các máy trạm (`AquaBill.exe`):**
-  - Cập nhật `connectionStrings["AquaBillSqlServer"]` trong `AquaBill.exe.config`:
+  - **Phương án chuẩn (Khớp `Integrated Security=True` trong `App.config` khi có Active Directory Domain hoặc Windows Auth):**
+    - Giữ `Integrated Security=True;Encrypt=True;TrustServerCertificate=False;` (không lưu mật khẩu SQL trong file config).
+    - Trên SQL Server, gắn nhóm Windows/Domain vận hành (không thuộc `sysadmin` / `db_owner`) vào role `db_aquabill_app` theo **Cách 1** trong [04_security_least_privilege.sql](../../database/04_security_least_privilege.sql).
     ```xml
     <add name="AquaBillSqlServer"
-         connectionString="Data Source=SQL-PROD-01,1433;Initial Catalog=AquaBill;User ID=aquabill_svc;Password=<MẬT_KHẨU_MẠNH>;Encrypt=True;TrustServerCertificate=False;Connect Timeout=15;"
+         connectionString="Data Source=SQL-PROD-01,1433;Initial Catalog=AquaBill;Integrated Security=True;Encrypt=True;TrustServerCertificate=False;Connect Timeout=15;"
          providerName="System.Data.SqlClient" />
     ```
-  - Hoặc dùng **Active Directory Domain Authentication** (`Integrated Security=True;Encrypt=True;TrustServerCertificate=False;`) nếu doanh nghiệp có Windows Domain.
-  - Quản trị viên chạy ứng dụng trên máy trạm và bật **Mã hóa chuỗi kết nối (DPAPI)** trong `Cài đặt hệ thống` (`SettingsControl`) để bảo vệ chuỗi kết nối theo máy trạm/người dùng Windows.
+  - **Phương án thay thế (LAN Workgroup không có Domain – dùng SQL Login):**
+    - Tạo SQL Login riêng `[aquabill_svc]` gắn vào `db_aquabill_app` theo **Cách 2** trong `04_security_least_privilege.sql`, bỏ `Integrated Security=True` trong `AquaBill.exe.config`, thay bằng `User ID=aquabill_svc;Password=<MẬT_KHẨU_MẠNH>;Encrypt=True;TrustServerCertificate=False;` rồi bật **Mã hóa chuỗi kết nối (DPAPI)** trong `SettingsControl`.
   - Giữ `<add key="AllowRememberPassword" value="false" />` để không lưu thông tin đăng nhập cục bộ trên máy dùng chung.
 
 ---
@@ -73,7 +75,7 @@ Tài liệu này mô tả cấu hình triển khai thực tế, nâng cấp cơ 
   - Phiên bản assembly quản lý tại [src/AquaBill.WinForms/Properties/AssemblyInfo.cs](../../src/AquaBill.WinForms/Properties/AssemblyInfo.cs) (`2.0.0.0`).
   - Trước mỗi đợt phát hành bản cập nhật WinForms:
     1. Chạy `MSBuild.exe AquaBill.sln /t:Rebuild /p:Configuration=Release` (0 errors).
-    2. Chạy toàn bộ bộ kiểm thử `tests\AquaBill.Tests\bin\Release\AquaBill.Tests.exe` (chỉ chạy tích hợp trên DB tạm cô lập `AquaBill_Test_Runner`, bắt buộc **100% PASS**).
+    2. Chạy toàn bộ bộ kiểm thử `tests\AquaBill.Tests\bin\Release\AquaBill.Tests.exe` (mỗi lần chạy tự tạo DB duy nhất `AquaBill_Test_<timestamp>_<id>` và chỉ dọn DB do chính lượt chạy đó tạo, bắt buộc **100% PASS**).
     3. Nếu có bản nâng cấp lược đồ, sao lưu toàn bộ DB + giữ bản thực thi (`AquaBill.exe`, `AquaBill.exe.config`) phiên bản cũ để sẵn sàng **Rollback** ứng dụng nếu phát sinh sự cố giao diện.
 
 ---

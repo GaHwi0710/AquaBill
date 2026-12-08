@@ -18,8 +18,8 @@ namespace AquaBill.WinForms.Forms
         {
             Text = "Quản lý Kỳ cước & Rà soát quá hạn";
             AutoScaleMode = AutoScaleMode.None;
-            Width = 680;
-            Height = 470;
+            Width = 760;
+            Height = 520;
             UiTheme.StyleModalDialog(this);
             BuildUi();
             LoadData();
@@ -32,34 +32,69 @@ namespace AquaBill.WinForms.Forms
             ErpCard topBar = new ErpCard
             {
                 Dock = DockStyle.Top,
-                Height = 62,
+                AutoSize = true,
+                AutoSizeMode = AutoSizeMode.GrowAndShrink,
                 Padding = new Padding(12, 10, 12, 10)
             };
 
-            FlowLayoutPanel flow = new FlowLayoutPanel
+            FlowLayoutPanel topFlow = new FlowLayoutPanel
             {
-                Dock = DockStyle.Fill,
+                Dock = DockStyle.Top,
+                AutoSize = true,
+                AutoSizeMode = AutoSizeMode.GrowAndShrink,
                 WrapContents = true,
-                BackColor = UiTheme.Surface
+                BackColor = UiTheme.Surface,
+                Margin = new Padding(0)
             };
 
-            Label lCode = new Label { Text = "Mã kỳ (MM/yyyy):", AutoSize = true, Font = UiTheme.FontBold, Margin = new Padding(0, 8, 6, 0) };
-            txtCode = new TextBox { Width = 86, Text = DateTime.Today.ToString("MM/yyyy"), BorderStyle = BorderStyle.FixedSingle, Font = UiTheme.FontBody, Margin = new Padding(0, 5, 10, 0) };
+            Label lCode = new Label { Text = "Mã kỳ (MM/yyyy):", AutoSize = true, Font = UiTheme.FontBold, Margin = new Padding(0, 8, 6, 4) };
+            txtCode = new TextBox { Width = 92, Text = DateTime.Today.ToString("MM/yyyy"), BorderStyle = BorderStyle.FixedSingle, Font = UiTheme.FontBody, Margin = new Padding(0, 5, 12, 4) };
 
-            Label lName = new Label { Text = "Tên kỳ:", AutoSize = true, Font = UiTheme.FontBold, Margin = new Padding(0, 8, 6, 0) };
-            txtName = new TextBox { Width = 148, Text = "Kỳ tháng " + DateTime.Today.ToString("MM/yyyy"), BorderStyle = BorderStyle.FixedSingle, Font = UiTheme.FontBody, Margin = new Padding(0, 5, 10, 0) };
+            Label lName = new Label { Text = "Tên kỳ:", AutoSize = true, Font = UiTheme.FontBold, Margin = new Padding(0, 8, 6, 4) };
+            txtName = new TextBox { Width = 200, Text = "Kỳ tháng " + DateTime.Today.ToString("MM/yyyy"), BorderStyle = BorderStyle.FixedSingle, Font = UiTheme.FontBody, Margin = new Padding(0, 5, 12, 4) };
 
-            ErpButton btnOpen = new ErpButton { Text = "Mở kỳ mới", Kind = ErpButtonKind.Primary, Width = 104, Height = 32, Enabled = canManage, Margin = new Padding(0, 2, 8, 0) };
+            ErpButton btnOpen = new ErpButton { Text = "Mở kỳ mới", Kind = ErpButtonKind.Primary, Width = 112, Height = 34, Enabled = canManage, Margin = new Padding(0, 2, 0, 2) };
             btnOpen.Click += OnOpenPeriodClick;
 
-            ErpButton btnClose = new ErpButton { Text = "Khóa sổ kỳ", Kind = ErpButtonKind.Secondary, Width = 106, Height = 32, Enabled = canManage, Margin = new Padding(0, 2, 8, 0) };
-            btnClose.Click += OnClosePeriodClick;
+            topFlow.Controls.AddRange(new Control[] { lCode, txtCode, lName, txtName, btnOpen });
+            topBar.Controls.Add(topFlow);
 
-            ErpButton btnOverdue = new ErpButton { Text = "Cập nhật quá hạn", Kind = ErpButtonKind.Secondary, Width = 132, Height = 32, Enabled = canManage, Margin = new Padding(0, 2, 0, 0) };
+            Panel bottomBar = new Panel
+            {
+                Dock = DockStyle.Bottom,
+                Height = 54,
+                BackColor = UiTheme.SurfaceAlt,
+                Padding = new Padding(12, 9, 12, 9)
+            };
+
+            FlowLayoutPanel leftActions = new FlowLayoutPanel
+            {
+                Dock = DockStyle.Left,
+                AutoSize = true,
+                WrapContents = false,
+                BackColor = UiTheme.SurfaceAlt
+            };
+
+            ErpButton btnClosePeriod = new ErpButton { Text = "Khóa sổ kỳ đã chọn", Kind = ErpButtonKind.Secondary, Width = 148, Height = 34, Enabled = canManage, Margin = new Padding(0, 0, 8, 0) };
+            btnClosePeriod.Click += OnClosePeriodClick;
+
+            ErpButton btnOverdue = new ErpButton { Text = "Cập nhật hóa đơn quá hạn", Kind = ErpButtonKind.Secondary, Width = 182, Height = 34, Enabled = canManage, Margin = new Padding(0) };
             btnOverdue.Click += OnMarkOverdueClick;
 
-            flow.Controls.AddRange(new Control[] { lCode, txtCode, lName, txtName, btnOpen, btnClose, btnOverdue });
-            topBar.Controls.Add(flow);
+            leftActions.Controls.AddRange(new Control[] { btnClosePeriod, btnOverdue });
+
+            ErpButton btnCloseDlg = new ErpButton
+            {
+                Text = "Đóng",
+                Kind = ErpButtonKind.Secondary,
+                Dock = DockStyle.Right,
+                Width = 92,
+                Height = 34
+            };
+            btnCloseDlg.Click += delegate { DialogResult = DialogResult.Cancel; Close(); };
+
+            bottomBar.Controls.Add(leftActions);
+            bottomBar.Controls.Add(btnCloseDlg);
 
             grid = new DataGridView();
             UiTheme.StyleGrid(grid);
@@ -68,6 +103,7 @@ namespace AquaBill.WinForms.Forms
             Controls.Add(gridCard);
             Controls.Add(new Panel { Dock = DockStyle.Top, Height = 10, BackColor = UiTheme.Background });
             Controls.Add(topBar);
+            Controls.Add(bottomBar);
         }
 
         private void LoadData()

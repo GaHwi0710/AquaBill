@@ -45,7 +45,7 @@ Nhóm thực hiện gồm 05 thành viên, mỗi thành viên đảm nhiệm m�
 | **Xác thực & Kiểm toán** | `PasswordHasher.cs`, `AuthService.cs`, `AppLogger.cs` | Băm mật khẩu **PBKDF2-SHA256 (120.000 vòng)** (tự động nâng cấp tài khoản hash cũ khi đăng nhập), khóa tạm sau 5 lần nhập sai, ép đổi mật khẩu ban đầu (`must_change_password`), kiểm tra độ mạnh mật khẩu và ghi `dbo.audit_logs` |
 | **Nhập / Xuất Excel** | `ExcelService.cs` (OpenXML thuần) | Nhập/xuất `.xlsx` & `.csv`, chặn macro `.xlsm`/`vbaProject.bin`, vô hiệu hóa DTD XML, chống Formula/CSV Injection, giới hạn tối đa 5.000 dòng/lần nhập và ghi audit log khi xuất |
 | **Báo cáo & In ấn** | `CrystalReportService.cs` (`PrintDocument` / `PrintPreviewDialog` & tùy chọn SAP Crystal Reports 2022) + `IEInvoiceProvider` | Xem trước và in **10 mẫu chứng từ/báo cáo nội bộ** (Phiếu báo tiền nước nội bộ, Biên lai 06-TT, Phiếu thu 01-TT theo TT 99/2025/TT-BTC, Giấy báo nợ, Sổ ghi chỉ số...). Đã loại bỏ chữ ký số giả và tách riêng interface `IEInvoiceProvider` để tích hợp HĐĐT hợp pháp sau này |
-| **Kiểm thử & Build** | Visual Studio 2022 `MSBuild.exe` + `AquaBill.Tests` | Bộ kiểm thử đơn vị (Unit) và tích hợp SQL Server trên DB tạm cô lập `AquaBill_Test_Runner` |
+| **Kiểm thử & Build** | Visual Studio 2022 `MSBuild.exe` + `AquaBill.Tests` | Bộ kiểm thử đơn vị (Unit) và tích hợp SQL Server trên DB tạm duy nhất mỗi lần chạy (`AquaBill_Test_<timestamp>_<id>`) |
 
 ---
 
@@ -417,7 +417,7 @@ AquaBill/
   & 'E:\VisualStudio\2022\Community\MSBuild\Current\Bin\MSBuild.exe' AquaBill.sln /t:Rebuild /p:Configuration=Release
   .\src\AquaBill.WinForms\bin\Release\AquaBill.exe
   ```
-- **Chạy bộ kiểm thử tự động (chạy trên DB tạm cô lập `AquaBill_Test_Runner`, không chạm vào DB `AquaBill`):**
+- **Chạy bộ kiểm thử tự động (mỗi lần chạy tạo DB tạm duy nhất `AquaBill_Test_<timestamp>_<id>`, không đụng vào DB `AquaBill` hay DB khác):**
   ```powershell
   .\tests\AquaBill.Tests\bin\Release\AquaBill.Tests.exe
   ```

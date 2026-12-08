@@ -450,10 +450,15 @@ namespace AquaBill.WinForms.Forms
             Size oldClient = dlg.ClientSize;
             const int hdrH = 48;
 
+            bool hasDockedChildren = false;
             Dictionary<Control, AnchorStyles> savedAnchors = new Dictionary<Control, AnchorStyles>();
             foreach (Control c in dlg.Controls)
             {
-                if (c.Dock == DockStyle.None)
+                if (c.Dock != DockStyle.None)
+                {
+                    hasDockedChildren = true;
+                }
+                else
                 {
                     savedAnchors[c] = c.Anchor;
                     c.Anchor = AnchorStyles.Top | AnchorStyles.Left;
@@ -463,7 +468,7 @@ namespace AquaBill.WinForms.Forms
             dlg.SuspendLayout();
             dlg.FormBorderStyle = FormBorderStyle.None;
             dlg.BackColor = Surface;
-            dlg.Padding = new Padding(1);
+            dlg.Padding = hasDockedChildren ? new Padding(1, 1, 1, 1) : new Padding(1);
 
             int maxRight = 0;
             int maxBottom = 0;
@@ -490,15 +495,22 @@ namespace AquaBill.WinForms.Forms
             {
                 kv.Key.Anchor = kv.Value;
             }
-            dlg.ResumeLayout(true);
 
             Panel headerBar = new Panel
             {
                 Location = new Point(1, 1),
                 Size = new Size(dlg.Width - 2, hdrH),
-                Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right,
                 BackColor = PrimaryDark
             };
+            if (hasDockedChildren)
+            {
+                headerBar.Dock = DockStyle.Top;
+                headerBar.Height = hdrH;
+            }
+            else
+            {
+                headerBar.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
+            }
 
             Label lblTitle = new Label
             {
@@ -546,6 +558,16 @@ namespace AquaBill.WinForms.Forms
             headerBar.Controls.Add(lblTitle);
             headerBar.Controls.Add(btnClose);
             dlg.Controls.Add(headerBar);
+            if (hasDockedChildren)
+            {
+                // DockStyle.Top đặt ở cuối danh sách Z-order (SendToBack) để đứng trên cùng không bị Dock.Fill che
+                headerBar.SendToBack();
+            }
+            else
+            {
+                headerBar.BringToFront();
+            }
+            dlg.ResumeLayout(true);
 
             dlg.Paint += delegate(object s, PaintEventArgs e)
             {
