@@ -9,6 +9,7 @@ namespace AquaBill.WinForms.Data
     public static class DbHelper
     {
         private static string _connectionStringOverride;
+        private static string _runtimeConnectionString;
 
         public static int CommandTimeoutSeconds
         {
@@ -30,6 +31,12 @@ namespace AquaBill.WinForms.Data
             DbSchemaCapabilities.Invalidate();
         }
 
+        internal static void RefreshConnectionStringCache(string connectionString = null)
+        {
+            _runtimeConnectionString = string.IsNullOrWhiteSpace(connectionString) ? null : connectionString;
+            DbSchemaCapabilities.Invalidate();
+        }
+
         public static string GetConnectionString()
         {
             if (!string.IsNullOrWhiteSpace(_connectionStringOverride))
@@ -37,11 +44,41 @@ namespace AquaBill.WinForms.Data
                 return _connectionStringOverride;
             }
 
-            ConnectionStringSettings cfg = ConfigurationManager.ConnectionStrings["AquaBillSqlServer"];
-            if (cfg != null && !string.IsNullOrWhiteSpace(cfg.ConnectionString))
+            if (!string.IsNullOrWhiteSpace(_runtimeConnectionString))
             {
-                return cfg.ConnectionString;
+                return _runtimeConnectionString;
             }
+
+            try
+            {
+                ConnectionStringSettings cfg = ConfigurationManager.ConnectionStrings["AquaBillSqlServer"];
+                if (cfg != null && !string.IsNullOrWhiteSpace(cfg.ConnectionString))
+                {
+                    _runtimeConnectionString = cfg.ConnectionString;
+                    return _runtimeConnectionString;
+                }
+            }
+            catch (ConfigurationErrorsException)
+            {
+                // Fallback khi .NET ConfigurationManager bị lệch cache sau khi Protect/Unprotect section DPAPI trong runtime
+            }
+
+            try
+            {
+                Configuration exeConfig = ConfigurationManager.OpenExeConfiguration(ConfigurationUserLevel.None);
+                ConnectionStringsSection csSec = exeConfig.GetSection("connectionStrings") as ConnectionStringsSection;
+                ConnectionStringSettings exeCfg = csSec != null ? csSec.ConnectionStrings["AquaBillSqlServer"] : null;
+                if (exeCfg != null && !string.IsNullOrWhiteSpace(exeCfg.ConnectionString))
+                {
+                    _runtimeConnectionString = exeCfg.ConnectionString;
+                    return _runtimeConnectionString;
+                }
+            }
+            catch (Exception ex)
+            {
+                AppLogger.Warn("DbHelper.GetConnectionString", "Không đọc được chuỗi kết nối từ OpenExeConfiguration.", ex);
+            }
+
             return @"Data Source=.\SQLEXPRESS;Initial Catalog=AquaBill;Integrated Security=True;TrustServerCertificate=True;";
         }
 

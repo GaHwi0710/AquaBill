@@ -265,30 +265,30 @@ namespace AquaBill.WinForms.Forms
             using (Form dlg = new Form())
             {
                 dlg.Text = "Soạn biểu giá lũy tiến mới";
-                dlg.Width = 650;
-                dlg.Height = 560;
+                dlg.Width = 680;
+                dlg.Height = 570;
                 UiTheme.StyleModalDialog(dlg);
 
                 Label l1 = new Label { Text = "Mã biểu giá *", Location = new Point(20, 20), AutoSize = true, Font = UiTheme.FontBold };
                 TextBox tCode = new TextBox { Location = new Point(155, 17), Width = 175, Text = "BG-NEW-" + new Random().Next(100, 999), BorderStyle = BorderStyle.FixedSingle };
 
                 Label l3 = new Label { Text = "Nhóm KH *", Location = new Point(350, 20), AutoSize = true, Font = UiTheme.FontBold };
-                ComboBox cboType = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Location = new Point(430, 16), Width = 190, DataSource = types, DisplayMember = "Name", ValueMember = "Id" };
+                ComboBox cboType = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Location = new Point(445, 16), Width = 205, DataSource = types, DisplayMember = "Name", ValueMember = "Id" };
 
                 Label l2 = new Label { Text = "Tên biểu giá *", Location = new Point(20, 56), AutoSize = true, Font = UiTheme.FontBold };
-                TextBox tName = new TextBox { Location = new Point(155, 53), Width = 465, Text = "Biểu giá mới " + DateTime.Today.Year, BorderStyle = BorderStyle.FixedSingle };
+                TextBox tName = new TextBox { Location = new Point(155, 53), Width = 495, Text = "Biểu giá mới " + DateTime.Today.Year, BorderStyle = BorderStyle.FixedSingle };
 
                 Label lVat = new Label { Text = "Thuế GTGT (%)", Location = new Point(20, 94), AutoSize = true, Font = UiTheme.FontBold };
-                NumericUpDown nVat = new NumericUpDown { Location = new Point(155, 90), Width = 96, DecimalPlaces = 2, Maximum = 50, Value = cfg.DefaultVat };
+                NumericUpDown nVat = new NumericUpDown { Location = new Point(155, 90), Width = 100, DecimalPlaces = 2, Maximum = 50, Value = cfg.DefaultVat };
 
-                Label lEnv = new Label { Text = "Phí BVMT (%)", Location = new Point(275, 94), AutoSize = true, Font = UiTheme.FontBold };
-                NumericUpDown nEnv = new NumericUpDown { Location = new Point(378, 90), Width = 96, DecimalPlaces = 2, Maximum = 50, Value = cfg.DefaultEnvFee };
+                Label lEnv = new Label { Text = "Phí BVMT (%)", Location = new Point(315, 94), AutoSize = true, Font = UiTheme.FontBold };
+                NumericUpDown nEnv = new NumericUpDown { Location = new Point(445, 90), Width = 100, DecimalPlaces = 2, Maximum = 50, Value = cfg.DefaultEnvFee };
 
                 Label lFrom = new Label { Text = "Hiệu lực từ *", Location = new Point(20, 130), AutoSize = true, Font = UiTheme.FontBold };
-                DateTimePicker dtFrom = new DateTimePicker { Location = new Point(155, 126), Width = 150, Format = DateTimePickerFormat.Short, Value = DateTime.Today };
+                DateTimePicker dtFrom = new DateTimePicker { Location = new Point(155, 126), Width = 145, Format = DateTimePickerFormat.Short, Value = DateTime.Today };
 
-                CheckBox chkTo = new CheckBox { Text = "Đến ngày", Location = new Point(325, 130), AutoSize = true, Font = UiTheme.FontBold };
-                DateTimePicker dtTo = new DateTimePicker { Location = new Point(420, 126), Width = 150, Format = DateTimePickerFormat.Short, Value = DateTime.Today.AddYears(1), Enabled = false };
+                CheckBox chkTo = new CheckBox { Text = "Đến ngày", Location = new Point(330, 130), AutoSize = true, Font = UiTheme.FontBold };
+                DateTimePicker dtTo = new DateTimePicker { Location = new Point(445, 126), Width = 150, Format = DateTimePickerFormat.Short, Value = DateTime.Today.AddYears(1), Enabled = false };
                 chkTo.CheckedChanged += delegate { dtTo.Enabled = chkTo.Checked; };
 
                 Label lTiers = new Label { Text = "Bảng bậc tiêu thụ (mức trên bậc cuối để trống nếu không giới hạn):", Location = new Point(20, 168), AutoSize = true, Font = UiTheme.FontBold };
@@ -296,20 +296,21 @@ namespace AquaBill.WinForms.Forms
                 DataGridView tierGrid = new DataGridView
                 {
                     Location = new Point(20, 194),
-                    Size = new Size(600, 210),
-                    AllowUserToAddRows = false,
-                    AllowUserToDeleteRows = false,
-                    RowHeadersVisible = false,
-                    SelectionMode = DataGridViewSelectionMode.FullRowSelect,
-                    BackgroundColor = UiTheme.Surface,
-                    AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill
+                    Size = new Size(630, 215)
                 };
+                UiTheme.StyleGrid(tierGrid);
+                tierGrid.ReadOnly = false;
+                tierGrid.BorderStyle = BorderStyle.FixedSingle;
+                tierGrid.ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.AutoSize;
                 tierGrid.Columns.Add("Order", "Bậc");
                 tierGrid.Columns.Add("Min", "Từ (m³)");
                 tierGrid.Columns.Add("Max", "Đến (m³ - trống = ∞)");
                 tierGrid.Columns.Add("Price", "Đơn giá (VNĐ)");
                 tierGrid.Columns["Order"].ReadOnly = true;
-                tierGrid.Columns["Order"].Width = 60;
+                tierGrid.Columns["Order"].FillWeight = 40;
+                tierGrid.Columns["Min"].FillWeight = 75;
+                tierGrid.Columns["Max"].FillWeight = 115;
+                tierGrid.Columns["Price"].FillWeight = 95;
 
                 tierGrid.Rows.Add(1, "0", "10", "5000");
                 tierGrid.Rows.Add(2, "10", "20", "6000");

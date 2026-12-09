@@ -146,25 +146,30 @@ namespace AquaBill.WinForms.Services
         {
             RequireRole("admin");
             Configuration config = ConfigurationManager.OpenExeConfiguration(ConfigurationUserLevel.None);
-            ConfigurationSection sec = config.GetSection("connectionStrings");
-            if (sec == null) throw new InvalidOperationException("Không tìm thấy cấu hình connectionStrings.");
+            ConnectionStringsSection csSec = config.GetSection("connectionStrings") as ConnectionStringsSection;
+            if (csSec == null) throw new InvalidOperationException("Không tìm thấy cấu hình connectionStrings.");
 
-            if (encrypt && !sec.SectionInformation.IsProtected)
+            ConnectionStringSettings connSetting = csSec.ConnectionStrings["AquaBillSqlServer"];
+            string plainConnStr = connSetting != null ? connSetting.ConnectionString : null;
+
+            if (encrypt && !csSec.SectionInformation.IsProtected)
             {
-                sec.SectionInformation.ProtectSection("DataProtectionConfigurationProvider");
-                sec.SectionInformation.ForceSave = true;
+                csSec.SectionInformation.ProtectSection("DataProtectionConfigurationProvider");
+                csSec.SectionInformation.ForceSave = true;
                 config.Save(ConfigurationSaveMode.Modified);
-                ConfigurationManager.RefreshSection("connectionStrings");
             }
-            else if (!encrypt && sec.SectionInformation.IsProtected)
+            else if (!encrypt && csSec.SectionInformation.IsProtected)
             {
-                sec.SectionInformation.UnprotectSection();
-                sec.SectionInformation.ForceSave = true;
+                csSec.SectionInformation.UnprotectSection();
+                csSec.SectionInformation.ForceSave = true;
                 config.Save(ConfigurationSaveMode.Modified);
-                ConfigurationManager.RefreshSection("connectionStrings");
             }
+
+            DbHelper.RefreshConnectionStringCache(plainConnStr);
+            try { ConfigurationManager.RefreshSection("connectionStrings"); } catch { }
+
             LogCurrentActor(encrypt ? "Mã hóa chuỗi kết nối SQL (DPAPI)" : "Giải mã chuỗi kết nối SQL", "settings", null);
-            return sec.SectionInformation.IsProtected;
+            return csSec.SectionInformation.IsProtected;
         }
 
         // ===================== CUSTOMER TYPES =====================
