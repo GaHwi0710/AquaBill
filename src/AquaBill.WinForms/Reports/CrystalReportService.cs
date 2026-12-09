@@ -827,9 +827,13 @@ namespace AquaBill.WinForms.Reports
                     {
                         float rowH = 25f;
                         tx = innerX;
+                        int tierOrd = DbHelper.SafeInt(row, "tier_order");
+                        string tierDesc = tierOrd > 0
+                            ? string.Format("Bậc {0}: {1}", tierOrd, DbHelper.SafeString(row, "range_label"))
+                            : "Không phát sinh tiêu thụ (0 m³)";
                         string[] vals = {
                             stt.ToString(),
-                            string.Format("Bậc {0}: {1}", DbHelper.SafeInt(row, "tier_order"), DbHelper.SafeString(row, "range_label")),
+                            tierDesc,
                             "m³",
                             string.Format("{0:#,##0.##}", DbHelper.SafeDecimal(row, "quantity")),
                             string.Format("{0:#,##0.##}", DbHelper.SafeDecimal(row, "unit_price")),

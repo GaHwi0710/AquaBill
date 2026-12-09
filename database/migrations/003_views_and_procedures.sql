@@ -93,7 +93,7 @@ SELECT
     d.unit_price,
     d.amount           AS tier_amount
 FROM dbo.vw_InvoiceSummary v
-INNER JOIN dbo.invoice_details d ON d.invoice_id = v.id;
+LEFT JOIN dbo.invoice_details d ON d.invoice_id = v.id;
 GO
 
 CREATE OR ALTER VIEW dbo.vw_DebtAging

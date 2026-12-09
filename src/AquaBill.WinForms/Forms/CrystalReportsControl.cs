@@ -492,7 +492,7 @@ namespace AquaBill.WinForms.Forms
 
             if (lblPreviewTitle != null)
             {
-                if (selectedReportIndex == 0) lblPreviewTitle.Text = "Xem trước: Hóa đơn GTGT Tiền nước";
+                if (selectedReportIndex == 0) lblPreviewTitle.Text = "Xem trước: Phiếu báo Tiền nước & Bảng kê (Nội bộ)";
                 else if (selectedReportIndex == 1) lblPreviewTitle.Text = "Xem trước: Doanh thu & Sản lượng";
                 else if (selectedReportIndex == 2) lblPreviewTitle.Text = "Xem trước: Công nợ (Mẫu S31-DN)";
                 else if (selectedReportIndex == 3) lblPreviewTitle.Text = "Xem trước: Bảng kê Bán ra (01-1/GTGT)";

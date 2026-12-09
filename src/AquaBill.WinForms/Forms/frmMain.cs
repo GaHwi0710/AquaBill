@@ -131,7 +131,7 @@ namespace AquaBill.WinForms.Forms
                 mnuInvoices.Click += delegate { NavigateTo("invoices", delegate { return new InvoicesControl(); }); };
                 ToolStripMenuItem mnuPayments = new ToolStripMenuItem("Thanh toán");
                 mnuPayments.Click += delegate { NavigateTo("payments", delegate { return new PaymentsControl(); }); };
-                ToolStripMenuItem mnuDebts = new ToolStripMenuItem("Công nợ quá hạn");
+                ToolStripMenuItem mnuDebts = new ToolStripMenuItem("Công nợ");
                 mnuDebts.Click += delegate { NavigateTo("debts", delegate { return new DebtsControl(); }); };
                 mnuBiz.DropDownItems.AddRange(new ToolStripItem[] { mnuTariffs, mnuInvoices, mnuPayments, mnuDebts });
             }
@@ -351,7 +351,7 @@ namespace AquaBill.WinForms.Forms
                     AddSidebarItem("tariffs", "Biểu giá bậc thang", ErpIcon.Layers, delegate { return new TariffsControl(); });
                     AddSidebarItem("invoices", "Hóa đơn tiền nước", ErpIcon.Invoice, delegate { return new InvoicesControl(); });
                     AddSidebarItem("payments", "Thanh toán", ErpIcon.CreditCard, delegate { return new PaymentsControl(); });
-                    AddSidebarItem("debts", "Công nợ quá hạn", ErpIcon.AlertClock, delegate { return new DebtsControl(); });
+                    AddSidebarItem("debts", "Công nợ", ErpIcon.AlertClock, delegate { return new DebtsControl(); });
                 }
             }
 
