@@ -428,8 +428,16 @@ AquaBill/
 
 ---
 
-## 9. Trạng thái dữ liệu mẫu & Chính sách bảo mật tài khoản
+## 9. Tài khoản đăng nhập mẫu
 
-- Từ phiên bản **v2.0**, bộ cài đặt chuẩn (`02_seed_sqlserver.sql`) **không** nạp sẵn 5 tài khoản mật khẩu yếu `123456` hay dữ liệu khách hàng giả lập nhằm tránh rủi ro bảo mật khi triển khai thật.
-- Danh sách 5 vai trò RBAC (`admin`, `accountant`, `manager`, `staff`, `reader`) giữ nguyên phân quyền kiểm soát truy cập; tài khoản mới tạo qua `UsersControl` bắt buộc mật khẩu mạnh (>= 8 ký tự gồm chữ hoa, chữ thường, chữ số) và lưu bằng **PBKDF2-SHA256 (120.000 vòng)** kèm cờ buộc đổi mật khẩu ở lần đăng nhập đầu tiên.
-- Dữ liệu mẫu phục vụ minh họa/học tập cũ được tách riêng vào [database/dev/99_dev_reset_and_seed.sql](database/dev/99_dev_reset_and_seed.sql) và bị khóa mặc định (`@ConfirmDevReset = 0`).
+Khi khởi tạo database từ `database\AquaBill_Full_SSMS2022.sql` hoặc `database\02_seed_sqlserver.sql`, hệ thống nạp sẵn **5 tài khoản mặc định** tương ứng với 5 vai trò (mật khẩu chung: **`123456`**, tự động nâng cấp sang **PBKDF2-SHA256 120.000 vòng** ngay lần đăng nhập đầu tiên):
+
+| Vai trò (`role_code`) | Tên đăng nhập (`username`) | Mật khẩu mặc định | Họ và tên |
+|---|---|---|---|
+| `admin` (Quản trị hệ thống) | `kieugiahuy` | `123456` | Kiều Gia Huy |
+| `accountant` (Nhân viên kế toán) | `ngogiahuy` | `123456` | Ngô Gia Huy |
+| `staff` (Nhân viên CSKH) | `nguyentrungduc` | `123456` | Nguyễn Trung Đức |
+| `reader` (Nhân viên ghi chỉ số) | `dinhtiendat` | `123456` | Đinh Tiến Đạt |
+| `manager` (Ban quản lý) | `nguyenduyanh` | `123456` | Nguyễn Duy Anh |
+
+- Dữ liệu mẫu đầy đủ (khách hàng, đồng hồ, chỉ số, biểu giá, hóa đơn) phục vụ minh họa/học tập nằm tại [database/dev/99_dev_reset_and_seed.sql](database/dev/99_dev_reset_and_seed.sql) (mở file và đổi `@ConfirmDevReset = 1` để chạy trên môi trường DEV).

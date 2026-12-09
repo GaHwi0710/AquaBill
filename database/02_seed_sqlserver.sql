@@ -1,12 +1,7 @@
 -- ============================================================================
--- AquaBill - Dữ liệu danh mục nền tảng (Production-Safe, Idempotent)
--- Lưu ý bảo mật:
---   - File này CHỈ nạp danh mục cốt lõi (roles, customer_types, system_settings).
---   - KHÔNG nạp tài khoản mật khẩu yếu mặc định (như 123456) hay dữ liệu giả.
---   - Sau khi triển khai mới, quản trị viên DB tạo tài khoản Admin ban đầu
---     với mật khẩu mạnh ngẫu nhiên và đặt must_change_password = 1.
---   - Để nạp dữ liệu mẫu phục vụ môi trường DEV / ĐÁNH GIÁ, xem:
---     database/dev/99_dev_reset_and_seed.sql
+-- AquaBill - Dữ liệu danh mục nền tảng & Tài khoản mặc định (Idempotent)
+-- Tài khoản mặc định (5 vai trò RBAC) sử dụng mật khẩu chung: 123456
+-- (Tự động nâng cấp lên PBKDF2-SHA256 120.000 vòng ngay khi đăng nhập lần đầu)
 -- ============================================================================
 
 USE AquaBill;
@@ -65,4 +60,28 @@ BEGIN
     IF NOT EXISTS (SELECT 1 FROM dbo.system_settings WHERE setting_key = 'enableMakerChecker')
         INSERT INTO dbo.system_settings (setting_key, setting_value, description) VALUES ('enableMakerChecker', N'true', N'Bật kiểm soát 2 lớp (Maker-Checker) cho biểu giá & hủy chứng từ');
 END
+GO
+
+-- 4. Tài khoản người dùng mặc định (mật khẩu chung: 123456)
+DECLARE @DefaultPwdHash VARCHAR(255) = 'SHA256:' + LOWER(CONVERT(VARCHAR(64), HASHBYTES('SHA2_256', N'AquaBill@2026:123456'), 2));
+
+IF NOT EXISTS (SELECT 1 FROM dbo.users WHERE username = 'kieugiahuy')
+    INSERT INTO dbo.users (username, password_hash, full_name, email, role_id, status, must_change_password)
+    VALUES ('kieugiahuy', @DefaultPwdHash, N'Kiều Gia Huy', 'kieugiahuy@aquabill.local', (SELECT TOP 1 id FROM dbo.roles WHERE role_code = 'admin'), 'active', 0);
+
+IF NOT EXISTS (SELECT 1 FROM dbo.users WHERE username = 'ngogiahuy')
+    INSERT INTO dbo.users (username, password_hash, full_name, email, role_id, status, must_change_password)
+    VALUES ('ngogiahuy', @DefaultPwdHash, N'Ngô Gia Huy', 'ngogiahuy@aquabill.local', (SELECT TOP 1 id FROM dbo.roles WHERE role_code = 'accountant'), 'active', 0);
+
+IF NOT EXISTS (SELECT 1 FROM dbo.users WHERE username = 'nguyentrungduc')
+    INSERT INTO dbo.users (username, password_hash, full_name, email, role_id, status, must_change_password)
+    VALUES ('nguyentrungduc', @DefaultPwdHash, N'Nguyễn Trung Đức', 'nguyentrungduc@aquabill.local', (SELECT TOP 1 id FROM dbo.roles WHERE role_code = 'staff'), 'active', 0);
+
+IF NOT EXISTS (SELECT 1 FROM dbo.users WHERE username = 'dinhtiendat')
+    INSERT INTO dbo.users (username, password_hash, full_name, email, role_id, status, must_change_password)
+    VALUES ('dinhtiendat', @DefaultPwdHash, N'Đinh Tiến Đạt', 'dinhtiendat@aquabill.local', (SELECT TOP 1 id FROM dbo.roles WHERE role_code = 'reader'), 'active', 0);
+
+IF NOT EXISTS (SELECT 1 FROM dbo.users WHERE username = 'nguyenduyanh')
+    INSERT INTO dbo.users (username, password_hash, full_name, email, role_id, status, must_change_password)
+    VALUES ('nguyenduyanh', @DefaultPwdHash, N'Nguyễn Duy Anh', 'nguyenduyanh@aquabill.local', (SELECT TOP 1 id FROM dbo.roles WHERE role_code = 'manager'), 'active', 0);
 GO

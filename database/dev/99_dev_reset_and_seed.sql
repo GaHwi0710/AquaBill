@@ -60,16 +60,16 @@ BEGIN
 END
 GO
 
--- Tài khoản DEV/TEST nội bộ (mật khẩu tạm cho mục đích demo cục bộ; ép đổi ngay khi đăng nhập nếu bật kiểm tra)
-DECLARE @DevHash VARCHAR(255) = 'SHA256:' + LOWER(CONVERT(VARCHAR(64), HASHBYTES('SHA2_256', N'AquaBill@2026:DevOnly#2026'), 2));
+-- Tài khoản DEV/TEST nội bộ (mật khẩu chung: 123456; tự động nâng cấp lên PBKDF2-SHA256 khi đăng nhập)
+DECLARE @DevHash VARCHAR(255) = 'SHA256:' + LOWER(CONVERT(VARCHAR(64), HASHBYTES('SHA2_256', N'AquaBill@2026:123456'), 2));
 
 SET IDENTITY_INSERT dbo.users ON;
 INSERT INTO dbo.users (id, username, password_hash, full_name, email, role_id, status, must_change_password) VALUES
-(1, 'dev_accountant', @DevHash, N'Kế toán mẫu (Dev)',       'accountant.dev@example.local', 4, 'active', 1),
-(2, 'dev_admin',      @DevHash, N'Quản trị mẫu (Dev)',      'admin.dev@example.local',      1, 'active', 1),
-(3, 'dev_manager',    @DevHash, N'Quản lý mẫu (Dev)',       'manager.dev@example.local',    5, 'active', 1),
-(4, 'dev_staff',      @DevHash, N'CSKH mẫu (Dev)',          'staff.dev@example.local',      2, 'active', 1),
-(5, 'dev_reader',     @DevHash, N'Ghi chỉ số mẫu (Dev)',    'reader.dev@example.local',     3, 'active', 1);
+(1, 'ngogiahuy',      @DevHash, N'Ngô Gia Huy',       'ngogiahuy@aquabill.local',      4, 'active', 0),
+(2, 'kieugiahuy',     @DevHash, N'Kiều Gia Huy',      'kieugiahuy@aquabill.local',     1, 'active', 0),
+(3, 'nguyenduyanh',   @DevHash, N'Nguyễn Duy Anh',    'nguyenduyanh@aquabill.local',   5, 'active', 0),
+(4, 'nguyentrungduc', @DevHash, N'Nguyễn Trung Đức',  'nguyentrungduc@aquabill.local', 2, 'active', 0),
+(5, 'dinhtiendat',    @DevHash, N'Đinh Tiến Đạt',     'dinhtiendat@aquabill.local',    3, 'active', 0);
 SET IDENTITY_INSERT dbo.users OFF;
 GO
 

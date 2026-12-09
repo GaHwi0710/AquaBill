@@ -288,15 +288,21 @@ namespace AquaBill.WinForms.Forms
         public static bool ShowInputPrompt(IWin32Window owner, string title, string promptLabel, out string value, bool required = true)
         {
             value = string.Empty;
-            using (Form dlg = new Form { Text = title, Width = 460, Height = 205 })
+            using (Form dlg = new Form { Text = title, Width = 460, Height = 220 })
             {
                 StyleModalDialog(dlg);
                 Label lbl = new Label { Text = promptLabel, Location = new Point(20, 20), AutoSize = true, MaximumSize = new Size(408, 0), Font = FontBold };
-                TextBox txt = new TextBox { Location = new Point(20, 52), Width = 406, BorderStyle = BorderStyle.FixedSingle, Font = FontBody };
+                Size lblSize = lbl.GetPreferredSize(new Size(408, 0));
+                int txtY = 20 + Math.Max(24, lblSize.Height) + 12;
+
+                TextBox txt = new TextBox { Location = new Point(20, txtY), Width = 406, BorderStyle = BorderStyle.FixedSingle, Font = FontBody };
                 ErpButton btnOk = new ErpButton { Text = "Xác nhận", Kind = ErpButtonKind.Primary, Width = 120 };
                 ErpButton btnCancel = new ErpButton { Text = "Hủy", Kind = ErpButtonKind.Secondary, Width = 96 };
-                btnOk.Location = new Point(dlg.ClientSize.Width - 20 - btnOk.Width - 10 - btnCancel.Width, 108);
-                btnCancel.Location = new Point(dlg.ClientSize.Width - 20 - btnCancel.Width, 108);
+
+                int btnY = txtY + Math.Max(34, txt.Height) + 18;
+                btnOk.Location = new Point(dlg.ClientSize.Width - 20 - btnOk.Width - 10 - btnCancel.Width, btnY);
+                btnCancel.Location = new Point(dlg.ClientSize.Width - 20 - btnCancel.Width, btnY);
+                dlg.ClientSize = new Size(dlg.ClientSize.Width, btnY + btnOk.Height + 22);
 
                 string captured = string.Empty;
                 Action submitPrompt = delegate
