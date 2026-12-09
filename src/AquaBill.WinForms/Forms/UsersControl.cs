@@ -205,23 +205,23 @@ namespace AquaBill.WinForms.Forms
                 UiTheme.ShowMessage("Chưa có dữ liệu vai trò.", "AquaBill");
                 return;
             }
-            using (Form dlg = new Form { Text = "Tạo tài khoản nhân viên mới", Width = 475, Height = 335 })
+            using (Form dlg = new Form { Text = "Tạo tài khoản nhân viên mới", Width = 530, Height = 335 })
             {
                 UiTheme.StyleModalDialog(dlg);
                 Label l1 = new Label { Text = "Tên đăng nhập *", Location = new Point(20, 24), AutoSize = true, Font = UiTheme.FontBold };
-                TextBox tUser = new TextBox { Location = new Point(175, 20), Width = 260, BorderStyle = BorderStyle.FixedSingle };
+                TextBox tUser = new TextBox { Location = new Point(245, 20), Width = 250, BorderStyle = BorderStyle.FixedSingle };
 
                 Label l2 = new Label { Text = "Mật khẩu * (hoa+thường+số)", Location = new Point(20, 64), AutoSize = true, Font = UiTheme.FontBold };
-                TextBox tPass = new TextBox { Location = new Point(195, 60), Width = 240, UseSystemPasswordChar = true, Text = "", BorderStyle = BorderStyle.FixedSingle };
+                TextBox tPass = new TextBox { Location = new Point(245, 60), Width = 250, UseSystemPasswordChar = true, Text = "", BorderStyle = BorderStyle.FixedSingle };
 
                 Label l3 = new Label { Text = "Họ và tên *", Location = new Point(20, 104), AutoSize = true, Font = UiTheme.FontBold };
-                TextBox tName = new TextBox { Location = new Point(195, 100), Width = 240, BorderStyle = BorderStyle.FixedSingle };
+                TextBox tName = new TextBox { Location = new Point(245, 100), Width = 250, BorderStyle = BorderStyle.FixedSingle };
 
                 Label l4 = new Label { Text = "Email", Location = new Point(20, 144), AutoSize = true, Font = UiTheme.FontBold };
-                TextBox tEmail = new TextBox { Location = new Point(195, 140), Width = 240, BorderStyle = BorderStyle.FixedSingle };
+                TextBox tEmail = new TextBox { Location = new Point(245, 140), Width = 250, BorderStyle = BorderStyle.FixedSingle };
 
                 Label l5 = new Label { Text = "Vai trò", Location = new Point(20, 184), AutoSize = true, Font = UiTheme.FontBold };
-                ComboBox cboRole = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Location = new Point(195, 180), Width = 240, DataSource = rolesDt, DisplayMember = "role_name", ValueMember = "id" };
+                ComboBox cboRole = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Location = new Point(245, 180), Width = 250, DataSource = rolesDt, DisplayMember = "role_name", ValueMember = "id" };
 
                 ErpButton btnSave = new ErpButton { Text = "Tạo tài khoản", Kind = ErpButtonKind.Primary, Width = 148 };
                 UiTheme.AlignBottomRight(dlg, btnSave, 236, 24);
