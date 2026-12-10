@@ -14,9 +14,6 @@ namespace AquaBill.WinForms.Forms
     {
         private DataGridView grid;
         private List<WaterTariff> allTariffs = new List<WaterTariff>();
-        private NumericUpDown numSimUsage;
-        private ComboBox cboSimType;
-        private Label lblSimResult;
 
         public TariffsControl()
         {
@@ -32,22 +29,6 @@ namespace AquaBill.WinForms.Forms
                 "AquaBill  /  Nghiệp vụ  /  Biểu giá bậc thang",
                 "Quản lý biểu giá bậc thang (Maker–Checker)",
                 "Cấu hình bậc giá lũy tiến linh hoạt (1–6 bậc), VAT, phí BVMT riêng theo nhóm và phê duyệt 2 lớp.");
-
-            ErpCard simCard = new ErpCard { Dock = DockStyle.Top };
-            Panel spacer1 = new Panel { Dock = DockStyle.Top, Height = 10, BackColor = UiTheme.Background };
-            FlowLayoutPanel simFlow = UiTheme.CreateToolbarFlow(simCard);
-
-            Label lSim = new Label { Text = "Mô phỏng tính tiền (m³):", AutoSize = true, Font = UiTheme.FontBold, ForeColor = UiTheme.TextPrimary, Margin = new Padding(2, 10, 8, 2) };
-            cboSimType = new ComboBox();
-            ErpCard simTypeWrap = UiTheme.CreateComboWrapper(cboSimType, 188, new Padding(0, 2, 8, 2));
-            numSimUsage = new NumericUpDown { Maximum = 99999, DecimalPlaces = 2, Value = 25 };
-            ErpCard simNumWrap = UiTheme.CreateNumericWrapper(numSimUsage, 96, new Padding(0, 2, 8, 2));
-            ErpButton btnSim = new ErpButton { Text = "Tính thử", Kind = ErpButtonKind.Primary, Width = 96, Height = 36, Margin = new Padding(0, 2, 12, 2) };
-            btnSim.Click += OnSimulateClick;
-            lblSimResult = new Label { AutoSize = true, Font = UiTheme.FontBold, ForeColor = UiTheme.Primary, Margin = new Padding(0, 10, 4, 2) };
-            lblSimResult.TextChanged += delegate { UiTheme.RefreshToolbarLayout(simCard, simFlow); };
-            simFlow.Controls.AddRange(new Control[] { lSim, simTypeWrap, simNumWrap, btnSim, lblSimResult });
-            UiTheme.RegisterFlexToolbarControl(simCard, simFlow, simTypeWrap, 188, 300);
 
             ErpCard toolbar = new ErpCard { Dock = DockStyle.Top };
             Panel spacer2 = new Panel { Dock = DockStyle.Top, Height = 10, BackColor = UiTheme.Background };
@@ -81,15 +62,7 @@ namespace AquaBill.WinForms.Forms
             Controls.Add(gridCard);
             Controls.Add(spacer2);
             Controls.Add(toolbar);
-            Controls.Add(spacer1);
-            Controls.Add(simCard);
             Controls.Add(header);
-        }
-
-        private class TariffBundle
-        {
-            public List<CustomerType> Types { get; set; }
-            public List<WaterTariff> Tariffs { get; set; }
         }
 
         private void LoadData()
@@ -98,19 +71,11 @@ namespace AquaBill.WinForms.Forms
                 this,
                 delegate
                 {
-                    return new TariffBundle
-                    {
-                        Types = AppRepositories.GetCustomerTypes(),
-                        Tariffs = AppRepositories.GetTariffs()
-                    };
+                    return AppRepositories.GetTariffs();
                 },
-                delegate(TariffBundle b)
+                delegate(List<WaterTariff> tariffs)
                 {
-                    cboSimType.DataSource = b.Types;
-                    cboSimType.DisplayMember = "Name";
-                    cboSimType.ValueMember = "Id";
-
-                    allTariffs = b.Tariffs;
+                    allTariffs = tariffs;
                     grid.Rows.Clear();
                     grid.Columns.Clear();
                     grid.Columns.Add("Id", "ID");
@@ -168,25 +133,6 @@ namespace AquaBill.WinForms.Forms
             if (grid.SelectedRows.Count == 0) { UiTheme.ShowMessage("Vui lòng chọn một biểu giá.", "AquaBill"); return null; }
             int id = Convert.ToInt32(grid.SelectedRows[0].Cells["Id"].Value);
             return allTariffs.FirstOrDefault(x => x.Id == id);
-        }
-
-        private void OnSimulateClick(object sender, EventArgs e)
-        {
-            if (cboSimType.SelectedValue == null)
-            {
-                lblSimResult.Text = "Vui lòng chọn nhóm khách hàng.";
-                return;
-            }
-            try
-            {
-                int typeId = Convert.ToInt32(cboSimType.SelectedValue);
-                WaterTariff t = AppRepositories.GetActiveTariffForCustomerType(typeId, DateTime.Today);
-                if (t == null) { lblSimResult.Text = "Chưa có biểu giá đã duyệt và đang hiệu lực hôm nay."; return; }
-                BillingPreviewResult res = BillingCalculator.CalculateWaterBill(numSimUsage.Value, t);
-                lblSimResult.Text = string.Format("{0}: Tổng {1:N0} đ (Nước {2:N0} + VAT {3:N0} + BVMT {4:N0})",
-                    t.TariffCode, res.TotalAmount, res.WaterAmount, res.TaxAmount, res.EnvFeeAmount);
-            }
-            catch (Exception ex) { lblSimResult.Text = ex.Message; }
         }
 
         private void OnApproveClick(object sender, EventArgs e)

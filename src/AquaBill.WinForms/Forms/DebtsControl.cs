@@ -30,7 +30,7 @@ namespace AquaBill.WinForms.Forms
         private void BuildUi()
         {
             ScreenHeader header = new ScreenHeader(
-                "AquaBill  /  Nghiệp vụ  /  Công nợ quá hạn",
+                "AquaBill  /  Nghiệp vụ  /  Công nợ",
                 "Theo dõi & Thu hồi công nợ",
                 "Tổng hợp hóa đơn còn dư nợ, thu nợ nhanh và in báo cáo công nợ.");
 

@@ -89,10 +89,12 @@ namespace AquaBill.Tests
                 ExecuteSqlScriptBatches(conn, Path.Combine(dbDir, "migrations", "001_baseline_schema.sql"));
                 ExecuteSqlScriptBatches(conn, Path.Combine(dbDir, "migrations", "002_enterprise_hardening.sql"));
                 ExecuteSqlScriptBatches(conn, Path.Combine(dbDir, "migrations", "003_views_and_procedures.sql"));
+                ExecuteSqlScriptBatches(conn, Path.Combine(dbDir, "migrations", "004_exclude_cancel_pending_debts.sql"));
 
-                // Kiểm chứng idempotency: chạy lại migration 002 và 003 lần thứ hai phải thành công không lỗi
+                // Kiểm chứng idempotency: chạy lại migration 002, 003 và 004 lần thứ hai phải thành công không lỗi
                 ExecuteSqlScriptBatches(conn, Path.Combine(dbDir, "migrations", "002_enterprise_hardening.sql"));
                 ExecuteSqlScriptBatches(conn, Path.Combine(dbDir, "migrations", "003_views_and_procedures.sql"));
+                ExecuteSqlScriptBatches(conn, Path.Combine(dbDir, "migrations", "004_exclude_cancel_pending_debts.sql"));
 
                 // Nạp dữ liệu danh mục cơ bản & dữ liệu test tổng hợp (không đụng DB thật)
                 ExecuteSqlScriptBatches(conn, Path.Combine(dbDir, "migrations", "001_baseline_schema.sql")); // kiểm lại an toàn không DROP
@@ -341,6 +343,14 @@ namespace AquaBill.Tests
                     // Kế toán không được tự gọi UpdateInvoiceStatus("cancelled") (chỉ gửi Đề nghị hủy)
                     Assert.Throws<UnauthorizedAccessException>(() => AppRepositories.UpdateInvoiceStatus(invWrong, "cancelled"));
                     AppRepositories.RequestInvoiceCancel(invWrong, "Nhân viên đọc nhầm số 190 thay vì 155");
+
+                    List<DebtRow> debtsWhileCancelPending = AppRepositories.GetDebtRows();
+                    Assert.IsFalse(debtsWhileCancelPending.Exists(d => d.InvoiceId == invWrong), "Hóa đơn chờ hủy không được xuất hiện trong danh sách công nợ.");
+                    PagedResult<DebtRow> pagedDebts = AppRepositories.GetDebtRowsPaged(null, 1, 200);
+                    Assert.IsFalse(pagedDebts.Items.Exists(d => d.InvoiceId == invWrong), "Hóa đơn chờ hủy không được xuất hiện trong công nợ phân trang.");
+                    Assert.AreEqual(debtsWhileCancelPending.Count, pagedDebts.TotalCount, "Bộ đếm công nợ phải khớp danh sách sau khi loại hóa đơn chờ hủy.");
+                    DataTable debtReport = AquaBill.WinForms.Reports.CrystalReportService.LoadDebtReportTable();
+                    Assert.IsFalse(debtReport.Select("invoice_id = " + invWrong).Length > 0, "Báo cáo công nợ không được chứa hóa đơn chờ hủy.");
 
                     // Kế toán gửi yêu cầu hủy không được tự phê duyệt và không thể thu tiền khi đang cancel_pending
                     Assert.Throws<UnauthorizedAccessException>(() => AppRepositories.ApproveInvoiceCancel(invWrong, "Tự duyệt"));

@@ -623,6 +623,7 @@ SELECT
     END AS overdue_days
 FROM dbo.vw_InvoiceSummary v
 WHERE v.status IN ('issued', 'unpaid', 'partial', 'overdue')
+  AND v.approval_status <> 'cancel_pending'
   AND v.remaining_amount > 0;
 GO
 
