@@ -63,6 +63,7 @@
     <Compile Include="Components\VectorIcons.cs" />
     <Compile Include="Components\ErpControls.cs" />
     <Compile Include="Forms\UiTheme.cs" />
+    <Compile Include="Forms\BrandAssets.cs" />
     <Compile Include="Forms\ChangePasswordDialog.cs" />
     <Compile Include="Forms\BillingPeriodsDialog.cs" />
     <Compile Include="Forms\DangNhap.cs" />
@@ -82,6 +83,9 @@
     <Compile Include="Forms\SettingsControl.cs" />
   </ItemGroup>
   <ItemGroup>
+    <EmbeddedResource Include="..\..\logo.png">
+      <LogicalName>AquaBill.WinForms.logo.png</LogicalName>
+    </EmbeddedResource>
     <None Include="App.config" />
     <None Include="Reports\AquaBillReportDataSet.xsd" />
   </ItemGroup>

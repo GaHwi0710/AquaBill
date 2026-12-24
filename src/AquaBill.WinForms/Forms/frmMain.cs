@@ -192,26 +192,14 @@ namespace AquaBill.WinForms.Forms
             };
             btnCollapse.Click += delegate { ToggleSidebar(); };
 
-            Panel logoMark = new Panel { Location = new Point(54, 14), Size = new Size(36, 36), BackColor = UiTheme.Surface };
-            logoMark.Paint += delegate(object s, PaintEventArgs e)
-            {
-                Graphics g = e.Graphics;
-                g.SmoothingMode = SmoothingMode.AntiAlias;
-                RectangleF rect = new RectangleF(0, 0, 35, 35);
-                using (GraphicsPath gp = VectorIcons.CreateRoundRect(rect, 8f))
-                using (LinearGradientBrush br = new LinearGradientBrush(rect, UiTheme.Primary, UiTheme.Accent, 45f))
-                {
-                    g.FillPath(br, gp);
-                }
-                VectorIcons.Draw(g, ErpIcon.Drop, new RectangleF(8f, 8f, 19f, 19f), Color.White, 1.9f);
-            };
+            PictureBox logoMark = new PictureBox { Location = new Point(54, 10), Size = new Size(44, 44), BackColor = UiTheme.Surface, Image = BrandAssets.Logo, SizeMode = PictureBoxSizeMode.Zoom };
 
             Label lblAppTitle = new Label
             {
                 Text = "AquaBill",
                 Font = new Font("Segoe UI", 12.5f, FontStyle.Bold),
                 ForeColor = UiTheme.TextPrimary,
-                Location = new Point(98, 9),
+                Location = new Point(106, 9),
                 AutoSize = true
             };
             Label lblAppSub = new Label
@@ -219,7 +207,7 @@ namespace AquaBill.WinForms.Forms
                 Text = "Quản lý Nước sạch  •  Việt Nam",
                 Font = new Font("Segoe UI", 8.2f),
                 ForeColor = UiTheme.Primary,
-                Location = new Point(99, lblAppTitle.Top + lblAppTitle.PreferredHeight + 1),
+                Location = new Point(107, lblAppTitle.Top + lblAppTitle.PreferredHeight + 1),
                 AutoSize = true
             };
 

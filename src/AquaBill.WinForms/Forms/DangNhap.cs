@@ -70,16 +70,9 @@ namespace AquaBill.WinForms.Forms
                     g.FillEllipse(wave1, -60, leftPanel.Height - 190, 320, 320);
                     g.FillEllipse(wave2, 140, leftPanel.Height - 140, 280, 280);
                 }
-                RectangleF badge = new RectangleF(32f, 40f, 48f, 48f);
-                using (GraphicsPath gp = VectorIcons.CreateRoundRect(badge, 12f))
-                using (LinearGradientBrush bb = new LinearGradientBrush(badge, UiTheme.Primary, UiTheme.Accent, 45f))
-                using (Pen borderPen = new Pen(Color.FromArgb(130, 186, 230, 253), 1f))
-                {
-                    g.FillPath(bb, gp);
-                    g.DrawPath(borderPen, gp);
-                }
-                VectorIcons.Draw(g, ErpIcon.Drop, new RectangleF(43f, 51f, 26f, 26f), Color.White, 2f);
             };
+
+            PictureBox logo = new PictureBox { Image = BrandAssets.Logo, SizeMode = PictureBoxSizeMode.Zoom, BackColor = Color.Transparent, Location = new Point(32, 40), Size = new Size(48, 48) };
 
             Label lblBrand = new Label
             {
@@ -126,7 +119,7 @@ namespace AquaBill.WinForms.Forms
                 Anchor = AnchorStyles.Bottom | AnchorStyles.Left
             };
 
-            leftPanel.Controls.AddRange(new Control[] { lblBrand, lblSubBrand, lblPitch, lblDbStatus });
+            leftPanel.Controls.AddRange(new Control[] { logo, lblBrand, lblSubBrand, lblPitch, lblDbStatus });
 
             Panel rightArea = new Panel
             {

@@ -735,14 +735,9 @@ namespace AquaBill.WinForms.Reports
                     DateTime? dueDate = DbHelper.SafeNullableDate(head, "due_date");
                     string invCode = DbHelper.SafeString(head, "invoice_code");
 
-                    // Logo giọt nước + thông tin đơn vị cấp nước
+                    // Logo đơn vị + thông tin đơn vị cấp nước
                     RectangleF logoBox = new RectangleF(innerX, cy + 2f, 44f, 44f);
-                    using (GraphicsPath gp = VectorIcons.CreateRoundRect(logoBox, 10f))
-                    using (LinearGradientBrush lbr = new LinearGradientBrush(logoBox, UiTheme.Primary, UiTheme.Accent, 45f))
-                    {
-                        g.FillPath(lbr, gp);
-                    }
-                    VectorIcons.Draw(g, ErpIcon.Drop, new RectangleF(logoBox.X + 10f, logoBox.Y + 10f, 24f, 24f), Color.White, 2f);
+                    if (BrandAssets.Logo != null) g.DrawImage(BrandAssets.Logo, logoBox);
 
                     float centerBlockX = innerX + 52f;
                     float rightBoxW = 204f;

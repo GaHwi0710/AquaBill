@@ -13,12 +13,12 @@ namespace AquaBill.WinForms.Forms
     public static class UiTheme
     {
 
-        public static readonly Color Primary = Color.FromArgb(2, 132, 199);
-        public static readonly Color PrimaryHover = Color.FromArgb(3, 105, 161);
-        public static readonly Color PrimaryDark = Color.FromArgb(12, 74, 110);
-        public static readonly Color Secondary = Color.FromArgb(11, 61, 96);
-        public static readonly Color Accent = Color.FromArgb(14, 165, 233);
-        public static readonly Color AccentLight = Color.FromArgb(56, 189, 248);
+        public static readonly Color Primary = Color.FromArgb(20, 158, 153);
+        public static readonly Color PrimaryHover = Color.FromArgb(15, 133, 132);
+        public static readonly Color PrimaryDark = Color.FromArgb(20, 57, 86);
+        public static readonly Color Secondary = Color.FromArgb(18, 48, 74);
+        public static readonly Color Accent = Color.FromArgb(31, 184, 173);
+        public static readonly Color AccentLight = Color.FromArgb(103, 218, 207);
         public static readonly Color Background = Color.FromArgb(240, 247, 255);
         public static readonly Color Surface = Color.White;
         public static readonly Color SurfaceTint = Color.FromArgb(224, 242, 254);
